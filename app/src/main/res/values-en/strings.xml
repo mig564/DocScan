@@ -210,4 +210,17 @@
         <item quantity="other">%d pages</item>
     </plurals>
     <string name="rename_file">Rename file</string>
+
+    <!-- Delete confirmation -->
+    <string name="confirm_delete_document_title">Delete document?</string>
+    <string name="confirm_delete_document_body">“%1$s” and all its pages will be deleted. This can\'t be undone.</string>
+    <string name="confirm_delete_folder_title">Delete folder?</string>
+    <string name="confirm_delete_folder_body_empty">The folder “%1$s” is empty and will be deleted.</string>
+    <plurals name="confirm_delete_folder_body">
+        <item quantity="one">The folder “%1$s” will be deleted. Its document will be moved to Unsorted.</item>
+        <item quantity="other">The folder “%1$s” will be deleted. Its %2$d documents will be moved to Unsorted.</item>
+    </plurals>
+    <string name="confirm_purge_title">Remove damaged files?</string>
+    <string name="confirm_purge_body">They will be permanently deleted. If you think you can recover them from a phone backup, cancel.</string>
+    <string name="confirm_purge_action">Remove</string>
 </resources>

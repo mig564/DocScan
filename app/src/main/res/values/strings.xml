@@ -257,4 +257,18 @@
     <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
     <string name="msg_share_failed">Condivisione non riuscita: %1$s</string>
     <string name="rename_file">Rinomina file</string>
+
+    <!-- Conferma eliminazione -->
+    <string name="confirm_delete_document_title">Eliminare il documento?</string>
+    <string name="confirm_delete_document_body">«%1$s» verrà eliminato con tutte le sue pagine. Non si può annullare.</string>
+    <string name="confirm_delete_folder_title">Eliminare la cartella?</string>
+    <string name="confirm_delete_folder_body_empty">La cartella «%1$s» è vuota e verrà eliminata.</string>
+    <plurals name="confirm_delete_folder_body">
+        <item quantity="one">La cartella «%1$s» verrà eliminata. Il documento che contiene sarà spostato in Da ordinare.</item>
+        <item quantity="many">La cartella «%1$s» verrà eliminata. I %2$d documenti che contiene saranno spostati in Da ordinare.</item>
+        <item quantity="other">La cartella «%1$s» verrà eliminata. I %2$d documenti che contiene saranno spostati in Da ordinare.</item>
+    </plurals>
+    <string name="confirm_purge_title">Rimuovere i file danneggiati?</string>
+    <string name="confirm_purge_body">Verranno cancellati definitivamente. Se pensi di poterli recuperare da un backup del telefono, annulla.</string>
+    <string name="confirm_purge_action">Rimuovi</string>
 </resources>

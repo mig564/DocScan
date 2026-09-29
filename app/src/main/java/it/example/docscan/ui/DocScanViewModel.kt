@@ -102,6 +102,8 @@ data class UiState(
     val movingDoc: DocumentRecord? = null,
     /** Documento in fase di rinomina, con la bozza del nuovo titolo. */
     val renaming: DocumentRecord? = null,
+    /** Eliminazione in attesa di conferma: finché è qui non si è cancellato nulla. */
+    val confirmingDelete: DeleteRequest? = null,
 ) {
     companion object {
         /**
@@ -202,6 +204,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     fun goBack() {
         val s = _state.value
         when {
+            s.confirmingDelete != null -> cancelDelete()
             s.renaming != null -> cancelRename()
             s.renamingFolder != null -> cancelFolderRename()
             s.creatingFolder -> cancelFolderCreate()
@@ -738,7 +741,42 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Elimina un documento e i suoi file. */
+    // ------------------------------------------------ Conferma eliminazione
+
+    /**
+     * Chiede conferma prima di eliminare un documento. Il menu delle azioni si
+     * chiude: il dialogo prende il suo posto, come fanno rinomina e sposta.
+     */
+    fun askDeleteDocument(record: DocumentRecord) =
+        _state.update { it.copy(actionsFor = null, confirmingDelete = DeleteRequest.Document(record)) }
+
+    /** Chiede conferma prima di eliminare una cartella, dicendo quanti documenti sposta. */
+    fun askDeleteFolder(folder: Folder) = _state.update { s ->
+        val count = s.records.count { it.folderId == folder.id }
+        s.copy(confirmingDelete = DeleteRequest.Folder(folder, count))
+    }
+
+    /** Chiede conferma prima di rimuovere i file danneggiati. */
+    fun askPurgeUnreadable() {
+        if (_state.value.unreadable.isEmpty()) return
+        _state.update { it.copy(confirmingDelete = DeleteRequest.Unreadable) }
+    }
+
+    /** Chiude il dialogo senza cancellare nulla. */
+    fun cancelDelete() = _state.update { it.copy(confirmingDelete = null) }
+
+    /** Esegue l'eliminazione confermata. */
+    fun confirmDelete() {
+        val request = _state.value.confirmingDelete ?: return
+        _state.update { it.copy(confirmingDelete = null) }
+        when (request) {
+            is DeleteRequest.Document -> deleteDocument(request.record)
+            is DeleteRequest.Folder -> deleteFolder(request.folder)
+            DeleteRequest.Unreadable -> purgeUnreadable()
+        }
+    }
+
+    /** Elimina un documento e i suoi file. Da chiamare solo dopo la conferma. */
     fun deleteDocument(record: DocumentRecord) {
         viewModelScope.launch {
             repo.deleteRecord(record)
