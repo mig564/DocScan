@@ -29,6 +29,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import it.example.docscan.data.SettingsStore
+import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
 import it.example.docscan.ui.ExportStage
@@ -151,6 +152,7 @@ class MainActivity : ComponentActivity() {
                         state.showSettings ||
                         state.actionsFor != null ||
                         state.renaming != null ||
+                        state.confirmingDelete != null ||
                         state.screen != Screen.LIBRARY
                     BackHandler(enabled = canGoBack) { vm.goBack() }
 
@@ -175,10 +177,10 @@ class MainActivity : ComponentActivity() {
                                     onFilterChange = vm::setFilter,
                                     onToggleEditing = vm::toggleEditing,
                                     onOpenDocument = vm::openDocument,
-                                    onDeleteFolder = vm::deleteFolder,
+                                    onDeleteFolder = vm::askDeleteFolder,
                                     onMoveFolder = vm::moveFolder,
                                     onRenameFolder = vm::startFolderRename,
-                                    onPurgeUnreadable = vm::purgeUnreadable,
+                                    onPurgeUnreadable = vm::askPurgeUnreadable,
                                     onCreateFolder = vm::startFolderCreate,
                                     onOpenSettings = vm::openSettings,
                                     onOpenFolder = vm::openFolder,
@@ -245,7 +247,7 @@ class MainActivity : ComponentActivity() {
                                             onFieldChange = { i, value -> vm.updateField(doc, i, value) },
                                             onFieldAdd = { l, v -> vm.addField(doc, l, v) },
                                             onFieldRemove = { i -> vm.removeField(doc, i) },
-                                            onDelete = { vm.deleteDocument(doc) },
+                                            onDelete = { vm.askDeleteDocument(doc) },
                                             onShare = { vm.shareDocument(doc) },
                                             onCopyAll = { vm.copyAllText(doc) },
                                             onConfirmAll = { vm.confirmAllFields(doc) },
@@ -305,7 +307,7 @@ class MainActivity : ComponentActivity() {
                             onRename = { vm.startRename(doc) },
                             onMove = { vm.startMove(doc) },
                             onShare = { vm.shareDocument(doc) },
-                            onDelete = { vm.deleteDocument(doc) },
+                            onDelete = { vm.askDeleteDocument(doc) },
                             onDismiss = vm::hideActions,
                         )
                     }
@@ -315,6 +317,14 @@ class MainActivity : ComponentActivity() {
                             record = doc,
                             onConfirm = { vm.renameDocument(doc, it) },
                             onDismiss = vm::cancelRename,
+                        )
+                    }
+
+                    state.confirmingDelete?.let { request ->
+                        DeleteConfirmDialog(
+                            request = request,
+                            onConfirm = vm::confirmDelete,
+                            onDismiss = vm::cancelDelete,
                         )
                     }
 
