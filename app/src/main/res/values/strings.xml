@@ -207,6 +207,8 @@
     <string name="folder_documents">Documenti e moduli</string>
     <string name="folder_cards">Carte</string>
     <string name="folder_receipts">Ricevute</string>
+    <!-- Nome provvisorio di una cartella ricreata dai documenti quando l'elenco delle cartelle è illeggibile. -->
+    <string name="folder_recovered">Cartella recuperata %d</string>
     <string name="folder_invoices">Fatture</string>
     <string name="folder_contracts">Contratti</string>
 

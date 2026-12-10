@@ -269,6 +269,68 @@ class ParserTest {
         assertTrue(FieldExtractor.redactPaymentNumbers(text).contains("2026000123456789"))
     }
 
+    @Test
+    fun `le cifre che seguono il PAN sulla stessa riga non lo salvano dal mascheramento`() {
+        // Regressione: la regex avida inglobava scadenza e rate, il totale non
+        // passava Luhn e la carta restava in chiaro.
+        for (line in listOf(
+            "Carta 4539 5787 6362 1486 12 rate",
+            "4539 5787 6362 1486 08/29",
+            "4539 5787 6362 1486 123",
+            "VISA 4539578763621486 08 29",
+            "4539-5787-6362-1486",
+        )) {
+            val out = FieldExtractor.redactPaymentNumbers(line)
+            assertFalse("PAN in chiaro in: $out", out.contains("4539") || out.contains("5787"))
+        }
+        // Se per caso anche il PAN più le cifre successive passa Luhn ("...1486
+        // 123" ha 19 cifre valide), si maschera tutto il blocco: le ultime
+        // quattro mostrate cambiano, ma nessuna cifra del numero resta in chiaro.
+        // Fra mascherare troppo e troppo poco, si sceglie troppo.
+        // Quello che segue il numero resta com'era.
+        assertEquals(
+            "Carta •••• •••• •••• 1486 12 rate",
+            FieldExtractor.redactPaymentNumbers("Carta 4539 5787 6362 1486 12 rate"),
+        )
+        // Qui invece anche "5787 6362 1486 08" passa Luhn per caso: si maschera
+        // l'unione, mese compreso. Nessuna cifra della carta resta in chiaro.
+        val scadenza = FieldExtractor.redactPaymentNumbers("4539 5787 6362 1486 08/29")
+        assertFalse(scadenza, Regex("""4539|5787|6362""").containsMatchIn(scadenza))
+        assertTrue(scadenza, scadenza.endsWith("/29"))
+    }
+
+    @Test
+    fun `un gruppo corto davanti al PAN non lascia in chiaro le ultime cifre`() {
+        // Regressione: "17 4539 5787 6362" passa Luhn per caso; mascherando
+        // solo quella serie, "1486" e "6362" restavano leggibili insieme.
+        val out = FieldExtractor.redactPaymentNumbers("17 4539 5787 6362 1486")
+        assertFalse(out, out.contains("6362"))
+        assertFalse(out, out.contains("4539"))
+    }
+
+    @Test
+    fun `il PAN non diventa il titolo proposto`() {
+        // Regressione: i titoli nascevano dalle righe grezze, prima del
+        // mascheramento.
+        val carta = FieldExtractor.extract(listOf("Carta 4539 5787 6362 1486", "Scadenza 08/29"))
+        assertFalse(carta.suggestedTitle.contains("4539"))
+
+        val scontrino = FieldExtractor.extract(
+            listOf("VISA 4539 5787 6362 1486", "Ricevuta n. 9", "Totale 12,00", "Importo pagato 12,00"),
+        )
+        assertFalse(scontrino.suggestedTitle.contains("4539"))
+    }
+
+    @Test
+    fun `numeri attaccati a lettere o cifre non vengono toccati`() {
+        // IBAN e codici: le cifre stanno attaccate a lettere, non sono un PAN
+        // stampato da solo.
+        val iban = "IT60X0542811101000000123456"
+        assertEquals(iban, FieldExtractor.redactPaymentNumbers(iban))
+        val codice = "COD4539578763621486X"
+        assertEquals(codice, FieldExtractor.redactPaymentNumbers(codice))
+    }
+
     // ------------------------------------------- Importi e parole chiave
 
     @Test
