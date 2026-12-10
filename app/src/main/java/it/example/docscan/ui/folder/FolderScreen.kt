@@ -41,6 +41,7 @@ import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.PaperThumb
 import it.example.docscan.ui.SortField
 import it.example.docscan.ui.folderName
+import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
@@ -60,9 +61,6 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.TextSubtitle
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Contenuto di una cartella, una riga per documento. Nella libreria le carte
@@ -237,7 +235,7 @@ private fun DocumentRow(doc: DocumentRecord, onClick: () -> Unit, onLongClick: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(doc.pageLabel(), fontSize = TextLabel, color = OnSurfaceVariant)
                 Text(
-                    text = "  ·  ${fullDate(doc.createdAtEpochMs)}",
+                    text = "  ·  ${formatDate(doc.createdAtEpochMs, "ddMMyyjjmm")}",
                     fontSize = TextLabel,
                     fontFamily = FontFamily.Monospace,
                     color = OnSurfaceFaint,
@@ -270,7 +268,3 @@ private fun DocumentRow(doc: DocumentRecord, onClick: () -> Unit, onLongClick: (
             .background(OutlineFaint),
     )
 }
-
-/** Data e ora, per distinguere scansioni dello stesso giorno. */
-private fun fullDate(epochMs: Long): String =
-    SimpleDateFormat("dd/MM/yy HH:mm", Locale.ITALY).format(Date(epochMs))

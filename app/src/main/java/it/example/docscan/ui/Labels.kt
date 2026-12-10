@@ -1,12 +1,18 @@
 package it.example.docscan.ui
 
 import android.content.res.Resources
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Etichette leggibili di documenti e scansioni.
@@ -99,4 +105,22 @@ private fun folderNameRes(nameKey: String?): Int? = when (nameKey) {
     "folder_contracts" -> R.string.folder_contracts
     "unsorted" -> R.string.unsorted
     else -> null
+}
+
+/**
+ * Data nella lingua dell'app.
+ *
+ * [skeleton] dice quali parti mostrare ("dMMM", "dMMMyyyy", "ddMMyyjjmm"), non
+ * in che ordine: l'ordine e i separatori li sceglie la lingua. "j" lascia alla
+ * lingua anche la scelta fra 24 ore e AM/PM. Prima il formato era scritto a
+ * mano in italiano, e con l'app in inglese uscivano date come "7 dic 2026".
+ */
+@Composable
+fun formatDate(epochMs: Long, skeleton: String): String {
+    val configuration = LocalConfiguration.current
+    val locale = if (configuration.locales.isEmpty()) Locale.getDefault() else configuration.locales[0]
+    val format = remember(locale, skeleton) {
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    }
+    return format.format(Date(epochMs))
 }

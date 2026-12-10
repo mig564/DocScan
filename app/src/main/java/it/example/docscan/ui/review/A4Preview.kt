@@ -1,6 +1,5 @@
 package it.example.docscan.ui.review
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,6 +38,7 @@ import it.example.docscan.R
 import it.example.docscan.data.A4Composer
 import it.example.docscan.data.CardFormat
 import it.example.docscan.data.FitMode
+import it.example.docscan.data.Images
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
@@ -125,18 +125,19 @@ fun A4Preview(
     }
 }
 
+/** Larghezza di decodifica di una facciata in anteprima: basta per lo schermo. */
+private const val SLOT_DECODE_WIDTH = 800
+
 /** Immagine di una facciata dentro il suo riquadro sul foglio. */
 @Composable
 private fun SlotImage(uri: Uri, fitMode: FitMode) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
 
+    // Ridotta e fuori dal thread principale: una facciata occupa pochi
+    // centimetri di schermo, e decodificarla intera bloccava l'interfaccia.
     LaunchedEffect(uri) {
-        bitmap = runCatching {
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it)?.asImageBitmap()
-            }
-        }.getOrNull()
+        bitmap = Images.decodeSampled(context, uri, SLOT_DECODE_WIDTH)?.asImageBitmap()
     }
 
     val bmp = bitmap

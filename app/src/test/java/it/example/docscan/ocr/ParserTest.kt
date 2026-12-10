@@ -75,8 +75,29 @@ class ParserTest {
 
     @Test
     fun `date MRZ convertite con la finestra secolo corretta`() {
-        assertEquals("12/08/1974", ItalianDocumentParser.formatMrzDate("740812"))
-        assertEquals("01/01/2025", ItalianDocumentParser.formatMrzDate("250101"))
+        val birth = ItalianDocumentParser.MrzDate.BIRTH
+        val expiry = ItalianDocumentParser.MrzDate.EXPIRY
+        assertEquals("12/08/1974", ItalianDocumentParser.formatMrzDate("740812", birth, currentYear = 2026))
+        assertEquals("01/01/2025", ItalianDocumentParser.formatMrzDate("250101", expiry, currentYear = 2026))
+    }
+
+    @Test
+    fun `una scadenza dopo il 2030 resta nel futuro`() {
+        // Regressione: con il limite fisso a 30, una CIE emessa nel 2021 e
+        // valida dieci anni risultava scaduta nel 1931.
+        val expiry = ItalianDocumentParser.MrzDate.EXPIRY
+        assertEquals("15/03/2031", ItalianDocumentParser.formatMrzDate("310315", expiry, currentYear = 2026))
+        assertEquals("15/03/2036", ItalianDocumentParser.formatMrzDate("360315", expiry, currentYear = 2026))
+        // Un documento scaduto da tempo resta nel passato.
+        assertEquals(1998, ItalianDocumentParser.mrzYear(98, expiry, currentYear = 2026))
+    }
+
+    @Test
+    fun `una data di nascita non cade mai nel futuro`() {
+        val birth = ItalianDocumentParser.MrzDate.BIRTH
+        assertEquals(1930, ItalianDocumentParser.mrzYear(30, birth, currentYear = 2026))
+        assertEquals(2026, ItalianDocumentParser.mrzYear(26, birth, currentYear = 2026))
+        assertEquals(1927, ItalianDocumentParser.mrzYear(27, birth, currentYear = 2026))
     }
 
     // --------------------------------------------------------------- IBAN
@@ -246,5 +267,64 @@ class ParserTest {
     fun `un numero lungo che non e un PAN resta leggibile`() {
         val text = "Protocollo 2026000123456789 del 18/07/2026"
         assertTrue(FieldExtractor.redactPaymentNumbers(text).contains("2026000123456789"))
+    }
+
+    // ------------------------------------------- Importi e parole chiave
+
+    @Test
+    fun `una quantita non si incolla all'importo che la segue`() {
+        // Regressione: lo spazio valeva come separatore delle migliaia, quindi
+        // "3 150,00" diventava 3.150 euro.
+        val ricevuta = listOf("Bar Centrale", "Ricevuta n. 9", "Caffe 3 150,00", "Totale 4,50")
+        val fields = FieldExtractor.extract(ricevuta).fields
+        assertEquals("\u20AC 4,50", fields.first { it.label == "field_total" }.value)
+
+        // Senza etichetta "Totale" vince l'importo più alto: deve essere 150,00,
+        // non 3.150,00.
+        val senzaTotale = listOf("Scontrino", "Prezzo unitario", "Qta 3 150,00", "Importo 12,00")
+        val total = FieldExtractor.extract(senzaTotale).fields.first { it.label == "field_total" }
+        assertEquals("\u20AC 150,00", total.value)
+    }
+
+    @Test
+    fun `iva dentro un'altra parola non vale come etichetta`() {
+        // Regressione: "privacy" contiene "iva", e l'imposta si prendeva
+        // l'importo della riga.
+        val fattura = listOf(
+            "Acme Srl",
+            "Fattura n. 12",
+            "Informativa privacy 5,00",
+            "Totale 120,00",
+        )
+        val fields = FieldExtractor.extract(fattura).fields
+        assertFalse(fields.any { it.label == "field_vat" })
+    }
+
+    @Test
+    fun `una prosa con parole che contengono le chiavi resta generica`() {
+        // "attiva" e "definitiva" contengono "iva", "subtotale" non c'è: prima
+        // bastavano due sottostringhe per sembrare un documento commerciale.
+        val testo = listOf(
+            "La versione definitiva del regolamento",
+            "entra in vigore dopo la fase attiva di consultazione.",
+            "Informativa sulla privacy allegata.",
+        )
+        assertEquals(FieldExtractor.DocType.GENERIC, FieldExtractor.extract(testo).docType)
+    }
+
+    @Test
+    fun `un numero documento che comincia per N resta intero`() {
+        val fattura = listOf("Acme Srl", "Fattura n. NC2024-15", "Totale 120,00")
+        val fields = FieldExtractor.extract(fattura).fields
+        assertEquals("NC2024-15", fields.first { it.label == "field_document_number" }.value)
+    }
+
+    @Test
+    fun `fattura nr e fattura numero vengono riconosciute`() {
+        val nr = FieldExtractor.extract(listOf("Acme Srl", "Fattura nr. 45", "Totale 10,00")).fields
+        assertEquals("45", nr.first { it.label == "field_document_number" }.value)
+
+        val numero = FieldExtractor.extract(listOf("Acme Srl", "Fattura numero 46", "Totale 10,00")).fields
+        assertEquals("46", numero.first { it.label == "field_document_number" }.value)
     }
 }

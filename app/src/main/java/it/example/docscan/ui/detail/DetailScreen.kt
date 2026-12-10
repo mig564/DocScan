@@ -66,6 +66,7 @@ import it.example.docscan.ui.AnimatedDialog
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.PaperThumb
 import it.example.docscan.ui.fieldLabel
+import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
 import it.example.docscan.ui.review.A4Sheet
 import it.example.docscan.ui.theme.CornerMedium
@@ -99,9 +100,6 @@ import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
 import it.example.docscan.ui.theme.WarnContainer
 import it.example.docscan.ui.theme.WarnText
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Documento aperto: pagine o foglio, dati estratti, testo. */
 @Composable
@@ -173,7 +171,7 @@ private fun DetailTopBar(record: DocumentRecord, onBack: () -> Unit, onShare: ()
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.detail_subtitle, record.pageLabel(), longDate(record.createdAtEpochMs)),
+                text = stringResource(R.string.detail_subtitle, record.pageLabel(), formatDate(record.createdAtEpochMs, "dMMMyyyy")),
                 fontSize = TextLabel,
                 color = OnSurfaceVariant,
             )
@@ -573,10 +571,6 @@ private fun Toast(message: String, modifier: Modifier = Modifier) {
         )
     }
 }
-
-/** Data estesa, per la barra del titolo. */
-private fun longDate(epochMs: Long): String =
-    SimpleDateFormat("d MMM yyyy", Locale.ITALY).format(Date(epochMs))
 
 /** Icona cliccabile in fondo alla riga di un campo. */
 @Composable

@@ -38,8 +38,15 @@ object FieldExtractor {
 
     // ------------------------------------------------------------- Pattern
 
-    /** Importo in formato italiano: 2.480,00 oppure 2480,00. */
-    private val AMOUNT = Regex("""\d{1,3}(?:[.\u00A0 ]\d{3})*,\d{2}|\d+,\d{2}""")
+    /**
+     * Importo in formato italiano: 2.480,00 oppure 2480,00.
+     *
+     * Le migliaia si separano solo con il punto. Accettando anche lo spazio,
+     * "Qta 3 150,00" diventava 3.150 euro e "IVA 22 100,00" 22.100: quantità e
+     * aliquote si incollavano all'importo che le segue. I confini ai lati
+     * impediscono di partire o finire in mezzo a un altro numero.
+     */
+    private val AMOUNT = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)""")
 
     private val IBAN = Regex("""\bIT\d{2}(?:\s?[A-Z0-9]){23}\b""", RegexOption.IGNORE_CASE)
 
@@ -63,16 +70,37 @@ object FieldExtractor {
     private val COMMERCIAL_HINTS = listOf(
         "fattura", "ricevuta", "scontrino", "imponibile", "iva",
         "partita iva", "p.iva", "totale", "importo", "pagamento",
-        "cliente", "fornitore", "quantit", "prezzo", "subtotale", "€", "eur",
-    )
+        "cliente", "fornitore", "quantità", "quantita", "qta", "prezzo", "subtotale",
+        "€", "eur", "euro",
+    ).map(::keyPattern)
+
+    /**
+     * Una parola chiave trovata solo come parola intera.
+     *
+     * Con un semplice `contains`, "iva" si trovava dentro "privacy", "attiva",
+     * "definitiva", e "totale" dentro "subtotale": bastava una pagina qualsiasi
+     * per sembrare una fattura, e l'etichetta dell'imposta si prendeva importi
+     * che non erano suoi. Il confine si mette solo dove la chiave comincia o
+     * finisce con una lettera o una cifra: "€" deve poter stare attaccato
+     * all'importo.
+     *
+     * Le chiavi sono in minuscolo e si cercano nella riga già in minuscolo.
+     */
+    private fun keyPattern(key: String): Regex {
+        val start = if (key.first().isLetterOrDigit()) """(?<![\p{L}\p{N}])""" else ""
+        val end = if (key.last().isLetterOrDigit()) """(?![\p{L}\p{N}])""" else ""
+        return Regex(start + Regex.escape(key) + end)
+    }
 
     // -------------------------------------------------------------- Etichette
 
-    private data class Label(
+    private class Label(
         val name: String,
-        val keys: List<String>,
+        keys: List<String>,
         val kind: ValueKind,
-    )
+    ) {
+        val patterns: List<Regex> = keys.map(::keyPattern)
+    }
 
     private enum class ValueKind { AMOUNT, DATE, DOC_NUMBER, VAT, IBAN_VALUE }
 
@@ -91,7 +119,16 @@ object FieldExtractor {
         Label("field_taxable", listOf("imponibile", "subtotale"), ValueKind.AMOUNT),
         Label("field_vat_number", listOf("partita iva", "p. iva", "p.iva", "piva"), ValueKind.VAT),
         Label("field_vat", listOf("iva", "imposta"), ValueKind.AMOUNT),
-        Label("field_document_number", listOf("fattura n", "fattura numero", "documento n", "ricevuta n", "numero documento", "n. fattura"), ValueKind.DOC_NUMBER),
+        Label(
+            "field_document_number",
+            listOf(
+                "fattura numero", "fattura num", "fattura nr", "fattura n",
+                "documento numero", "documento nr", "documento n",
+                "ricevuta numero", "ricevuta nr", "ricevuta n",
+                "numero documento", "n. fattura",
+            ),
+            ValueKind.DOC_NUMBER,
+        ),
         Label("field_issue_date", listOf("data emissione", "data documento", "data fattura", "data"), ValueKind.DATE),
         Label("field_expiry", listOf("scadenza", "pagamento entro", "da pagare entro"), ValueKind.DATE),
         Label("field_iban", listOf("iban", "coordinate bancarie"), ValueKind.IBAN_VALUE),
@@ -179,11 +216,13 @@ object FieldExtractor {
                 if (m.documentNumber.checksumValid) 1f else 0.58f,
             )
             fields += ExtractedField(
-                "field_birth_date", ItalianDocumentParser.formatMrzDate(m.birthDate.value),
+                "field_birth_date",
+                ItalianDocumentParser.formatMrzDate(m.birthDate.value, ItalianDocumentParser.MrzDate.BIRTH),
                 if (m.birthDate.checksumValid) 1f else 0.58f,
             )
             fields += ExtractedField(
-                "field_expiry", ItalianDocumentParser.formatMrzDate(m.expiryDate.value),
+                "field_expiry",
+                ItalianDocumentParser.formatMrzDate(m.expiryDate.value, ItalianDocumentParser.MrzDate.EXPIRY),
                 if (m.expiryDate.checksumValid) 1f else 0.58f,
             )
             if (m.nationality.isNotBlank()) fields += ExtractedField("field_nationality", m.nationality, c)
@@ -196,7 +235,7 @@ object FieldExtractor {
     /** Servono almeno due segnali distinti, per non scambiare una lista della spesa. */
     private fun looksCommercial(lines: List<String>): Boolean {
         val lower = lines.joinToString(" ").lowercase()
-        val hits = COMMERCIAL_HINTS.count { lower.contains(it) }
+        val hits = COMMERCIAL_HINTS.count { it.containsMatchIn(lower) }
         return hits >= 2
     }
 
@@ -222,11 +261,9 @@ object FieldExtractor {
 
             for (label in LABELS) {
                 if (label.name in usedLabels) continue
-                val key = label.keys.firstOrNull { lower.contains(it) } ?: continue
+                val match = label.patterns.firstNotNullOfOrNull { it.find(lower) } ?: continue
 
-                val after = line.substring(
-                    (lower.indexOf(key) + key.length).coerceAtMost(line.length),
-                )
+                val after = line.substring((match.range.last + 1).coerceAtMost(line.length))
                 // Il valore sta dopo l'etichetta sulla stessa riga. Se lì non
                 // c'è si guarda la riga sotto, perché nei layout a due colonne
                 // il valore scende — ma solo se la riga corrente non ha già
@@ -288,7 +325,10 @@ object FieldExtractor {
         }
 
         ValueKind.DOC_NUMBER -> {
-            val stripped = fragment.trimStart(':', '.', '°', 'n', 'N', ' ')
+            // Solo punteggiatura: l'etichetta ("fattura n", "fattura nr") è già
+            // stata tolta tutta. Togliere anche le lettere n/N mangiava l'inizio
+            // dei numeri che cominciano così: "NC2024" diventava "C2024".
+            val stripped = fragment.trimStart(':', '.', '°', '#', ' ')
             DOC_NUMBER.find(stripped)?.value?.let { Value(it, 0.8f) }
         }
 
