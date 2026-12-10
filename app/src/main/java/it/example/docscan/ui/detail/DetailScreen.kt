@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -116,7 +115,7 @@ fun DetailScreen(
     onCopyAll: () -> String,
     onConfirmAll: () -> Unit,
 ) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableStateOf(DetailTab.PAGES) }
     val clipboard = LocalClipboardManager.current
 
     Box(Modifier.fillMaxSize().background(Surface)) {
@@ -124,13 +123,11 @@ fun DetailScreen(
             DetailTopBar(record, onBack, onShare, onDelete)
             Tabs(tab, record.isSheet) { tab = it }
 
-            if (tab == 0) {
-                if (record.isSheet) SheetTab(record, loadPage)
-                else PagesTab(record, loadPage)
-            } else if (tab == 2) {
-                TextTab(record)
-            } else {
-                DataTab(
+            when (tab) {
+                DetailTab.PAGES ->
+                    if (record.isSheet) SheetTab(record, loadPage) else PagesTab(record, loadPage)
+                DetailTab.TEXT -> TextTab(record)
+                DetailTab.DATA -> DataTab(
                     record = record,
                     onFieldChange = onFieldChange,
                     onFieldAdd = onFieldAdd,
@@ -198,15 +195,22 @@ private fun DetailTopBar(record: DocumentRecord, onBack: () -> Unit, onShare: ()
     Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
 }
 
+/** Schede del dettaglio, nell'ordine in cui compaiono. */
+private enum class DetailTab { PAGES, DATA, TEXT }
+
 /** Le tre schede. La prima cambia nome se il documento è un foglio A4. */
 @Composable
-private fun Tabs(selected: Int, isSheet: Boolean, onSelect: (Int) -> Unit) {
+private fun Tabs(selected: DetailTab, isSheet: Boolean, onSelect: (DetailTab) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        val firstTab = if (isSheet) stringResource(R.string.tab_sheet) else stringResource(R.string.tab_pages)
-        listOf(firstTab, stringResource(R.string.tab_data), stringResource(R.string.tab_text)).forEachIndexed { index, label ->
-            val active = index == selected
+        DetailTab.entries.forEach { tab ->
+            val label = when (tab) {
+                DetailTab.PAGES -> stringResource(if (isSheet) R.string.tab_sheet else R.string.tab_pages)
+                DetailTab.DATA -> stringResource(R.string.tab_data)
+                DetailTab.TEXT -> stringResource(R.string.tab_text)
+            }
+            val active = tab == selected
             Column(
-                modifier = Modifier.weight(1f).clickable { onSelect(index) },
+                modifier = Modifier.weight(1f).clickable { onSelect(tab) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.height(43.dp), contentAlignment = Alignment.Center) {
@@ -475,8 +479,8 @@ private fun FieldRow(
             }
         }
         if (!editing) {
-            // Icone esplicite invece di gesti: prima toccare la riga apriva la
-            // modifica e copiare un singolo valore era impossibile.
+            // Icone esplicite invece di gesti: copia, modifica e rimozione
+            // restano tre azioni distinte, e il tocco sulla riga non fa nulla.
             RowIcon(Icons.Default.ContentCopy, stringResource(R.string.copy_field, label)) {
                 clipboard.setText(AnnotatedString(value))
             }

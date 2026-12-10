@@ -45,10 +45,8 @@ enum class AppLanguage(val tag: String?) {
 
 /**
  * Questo Context nella lingua [language], per tutto ciò che legge risorse
- * fuori da `stringResource`: ViewModel, repository, Toast dell'Activity.
- *
- * Unico punto dove si costruisce: prima ognuno se lo faceva da sé, e chi se ne
- * dimenticava parlava la lingua del telefono invece di quella dell'app.
+ * fuori da `stringResource`: controller, repository, Toast dell'Activity.
+ * È l'unico punto in cui si costruisce.
  *
  * Con [AppLanguage.SYSTEM] restituisce il Context com'è.
  *
@@ -110,26 +108,21 @@ class SettingsStore(private val context: Context) {
      * aggiornamento che ne ha rinominata una — si torna al predefinito invece di
      * far crashare l'avvio.
      */
-    fun load(): AppSettings {
-        val themeName = prefs.getString(KEY_THEME, ThemeMode.SYSTEM.name)
-        return AppSettings(
-            themeMode = runCatching { ThemeMode.valueOf(themeName ?: "") }
-                .getOrDefault(ThemeMode.SYSTEM),
-            accent = runCatching {
-                AccentColor.valueOf(prefs.getString(KEY_ACCENT, "") ?: "")
-            }.getOrDefault(AccentColor.BLUE),
-            cardStyle = runCatching {
-                CardStyle.valueOf(prefs.getString(KEY_CARD_STYLE, "") ?: "")
-            }.getOrDefault(CardStyle.ROUNDED),
-            language = runCatching {
-                AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, "") ?: "")
-            }.getOrDefault(AppLanguage.SYSTEM),
-            defaultFolderUri = prefs.getString(KEY_FOLDER_URI, null),
-            defaultFolderLabel = prefs.getString(KEY_FOLDER_LABEL, null),
-        )
-    }
+    fun load(): AppSettings = AppSettings(
+        themeMode = enumPref(KEY_THEME, ThemeMode.SYSTEM),
+        accent = enumPref(KEY_ACCENT, AccentColor.BLUE),
+        cardStyle = enumPref(KEY_CARD_STYLE, CardStyle.ROUNDED),
+        language = enumPref(KEY_LANGUAGE, AppLanguage.SYSTEM),
+        defaultFolderUri = prefs.getString(KEY_FOLDER_URI, null),
+        defaultFolderLabel = prefs.getString(KEY_FOLDER_LABEL, null),
+    )
 
-    /** Scrive le impostazioni su disco. */
+    /** Valore di un enum salvato per nome; [default] se manca o non è più un valore valido. */
+    private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
+        prefs.getString(key, null)
+            ?.let { name -> enumValues<E>().firstOrNull { it.name == name } }
+            ?: default
+
     fun save(settings: AppSettings) {
         prefs.edit {
             putString(KEY_THEME, settings.themeMode.name)

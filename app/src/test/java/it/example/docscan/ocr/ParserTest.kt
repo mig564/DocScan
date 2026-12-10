@@ -83,8 +83,7 @@ class ParserTest {
 
     @Test
     fun `una scadenza dopo il 2030 resta nel futuro`() {
-        // Regressione: con il limite fisso a 30, una CIE emessa nel 2021 e
-        // valida dieci anni risultava scaduta nel 1931.
+        // Una CIE emessa nel 2021 e valida dieci anni scade nel 2031, non nel 1931.
         val expiry = ItalianDocumentParser.MrzDate.EXPIRY
         assertEquals("15/03/2031", ItalianDocumentParser.formatMrzDate("310315", expiry, currentYear = 2026))
         assertEquals("15/03/2036", ItalianDocumentParser.formatMrzDate("360315", expiry, currentYear = 2026))
@@ -135,9 +134,8 @@ class ParserTest {
 
     @Test
     fun `una pagina di prosa non produce campi inventati`() {
-        // Regressione: "n." non deve valere come inizio di numero documento.
-        // Con IGNORE_CASE ogni parola che comincia per "n" diventava un numero
-        // di fattura: "Nonostante" dava "onostante".
+        // "n." non vale come inizio di numero documento: una parola che comincia
+        // per "n", come "Nonostante", non diventa un numero di fattura.
         val libro = listOf(
             "Il capitolo si apre con una considerazione sul metodo.",
             "Nonostante le apparenze, la questione non era risolta.",
@@ -168,9 +166,8 @@ class ParserTest {
 
     @Test
     fun `l'imposta non si prende il totale della riga sotto`() {
-        // Regressione: "partita iva" contiene "iva", quindi anche l'etichetta
-        // dell'imposta matchava questa riga. Non trovando un importo accanto a
-        // sé, scendeva di una riga e si portava via il totale.
+        // "partita iva" contiene "iva": l'etichetta dell'imposta non deve
+        // prendersi questa riga né scendere a quella del totale.
         val fattura = listOf("Acme Srl", "Fattura n. 7", "Partita IVA 12345678903", "Totale 2.480,00")
 
         val fields = FieldExtractor.extract(fattura).fields
@@ -181,9 +178,8 @@ class ParserTest {
 
     @Test
     fun `un numero documento di una sola cifra viene riconosciuto`() {
-        // Regressione: il numero era troppo corto per la regex, quindi il campo
-        // scendeva alla riga successiva e si prendeva la partita IVA. Il numero
-        // documento non ha cifra di controllo: qualsiasi cosa peschi, ci crede.
+        // Un numero di una cifra è valido, e il numero documento non scende alla
+        // riga sotto: senza cifra di controllo, lì prenderebbe la partita IVA.
         val fattura = listOf("Acme Srl", "Fattura n. 7", "Partita IVA 12345678903", "Totale 2.480,00")
 
         val fields = FieldExtractor.extract(fattura).fields
@@ -193,9 +189,7 @@ class ParserTest {
 
     @Test
     fun `i campi MRZ escono con chiavi traducibili`() {
-        // Regressione: numero documento, data di nascita e scadenza avevano
-        // l'etichetta scritta a mano in italiano, e restavano in italiano con
-        // l'app in inglese.
+        // Tutte le etichette sono chiavi da tradurre, nessuna è testo italiano.
         val cie = listOf(
             "RSSMRA85T10A562S",
             "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<",
@@ -211,9 +205,8 @@ class ParserTest {
 
     @Test
     fun `le reti di sicurezza non duplicano i campi già trovati`() {
-        // Regressione: le due guardie confrontavano "Totale" e "IBAN" con un
-        // insieme che contiene le chiavi field_*, quindi non scattavano mai e
-        // il ripiego girava anche quando l'etichetta era già stata letta.
+        // Se "Totale" e "IBAN" sono già stati letti con l'etichetta, i ripieghi
+        // senza etichetta non aggiungono un secondo valore.
         val fattura = listOf(
             "Fattura n. 12",
             "Totale 2.480,00",
@@ -271,8 +264,8 @@ class ParserTest {
 
     @Test
     fun `le cifre che seguono il PAN sulla stessa riga non lo salvano dal mascheramento`() {
-        // Regressione: la regex avida inglobava scadenza e rate, il totale non
-        // passava Luhn e la carta restava in chiaro.
+        // Scadenza, rate o altre cifre sulla stessa riga non devono impedire il
+        // mascheramento del numero di carta.
         for (line in listOf(
             "Carta 4539 5787 6362 1486 12 rate",
             "4539 5787 6362 1486 08/29",
@@ -301,8 +294,8 @@ class ParserTest {
 
     @Test
     fun `un gruppo corto davanti al PAN non lascia in chiaro le ultime cifre`() {
-        // Regressione: "17 4539 5787 6362" passa Luhn per caso; mascherando
-        // solo quella serie, "1486" e "6362" restavano leggibili insieme.
+        // "17 4539 5787 6362" passa Luhn per caso: mascherando solo quella serie,
+        // "6362 1486" resterebbe leggibile.
         val out = FieldExtractor.redactPaymentNumbers("17 4539 5787 6362 1486")
         assertFalse(out, out.contains("6362"))
         assertFalse(out, out.contains("4539"))
@@ -310,8 +303,7 @@ class ParserTest {
 
     @Test
     fun `il PAN non diventa il titolo proposto`() {
-        // Regressione: i titoli nascevano dalle righe grezze, prima del
-        // mascheramento.
+        // Il titolo nasce dalle righe grezze, quindi va mascherato anche lui.
         val carta = FieldExtractor.extract(listOf("Carta 4539 5787 6362 1486", "Scadenza 08/29"))
         assertFalse(carta.suggestedTitle.contains("4539"))
 
@@ -335,8 +327,8 @@ class ParserTest {
 
     @Test
     fun `una quantita non si incolla all'importo che la segue`() {
-        // Regressione: lo spazio valeva come separatore delle migliaia, quindi
-        // "3 150,00" diventava 3.150 euro.
+        // Lo spazio non separa le migliaia: "3 150,00" è una quantità seguita da
+        // un importo, non 3.150 euro.
         val ricevuta = listOf("Bar Centrale", "Ricevuta n. 9", "Caffe 3 150,00", "Totale 4,50")
         val fields = FieldExtractor.extract(ricevuta).fields
         assertEquals("\u20AC 4,50", fields.first { it.label == "field_total" }.value)
@@ -350,8 +342,7 @@ class ParserTest {
 
     @Test
     fun `iva dentro un'altra parola non vale come etichetta`() {
-        // Regressione: "privacy" contiene "iva", e l'imposta si prendeva
-        // l'importo della riga.
+        // "privacy" contiene "iva", ma non è l'etichetta dell'imposta.
         val fattura = listOf(
             "Acme Srl",
             "Fattura n. 12",

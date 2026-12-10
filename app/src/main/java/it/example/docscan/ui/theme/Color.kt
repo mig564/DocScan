@@ -79,7 +79,7 @@ private val PlumDark = AccentTones(
 )
 
 // Verde bottiglia, non menta: abbastanza scuro da funzionare come inchiostro su
-// fondo chiaro, cosa che il menta non faceva.
+// fondo chiaro.
 private val GreenLight = AccentTones(
     base = Color(0xFF2E6B45), strong = Color(0xFF1F5233), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFDCEBE1), onContainer = Color(0xFF103324),

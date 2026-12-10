@@ -257,7 +257,6 @@
     </plurals>
     <string name="msg_default_folder">Cartella predefinita: %1$s</string>
     <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
-    <string name="msg_share_failed">Condivisione non riuscita: %1$s</string>
     <string name="rename_file">Rinomina file</string>
 
     <!-- Conferma eliminazione -->

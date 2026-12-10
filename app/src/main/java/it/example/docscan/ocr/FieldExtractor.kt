@@ -2,6 +2,7 @@ package it.example.docscan.ocr
 
 import it.example.docscan.data.DocKind
 import it.example.docscan.data.ExtractedField
+import it.example.docscan.data.FieldKey
 
 /**
  * Estrae campi etichettati dal testo riconosciuto.
@@ -41,9 +42,8 @@ object FieldExtractor {
     /**
      * Importo in formato italiano: 2.480,00 oppure 2480,00.
      *
-     * Le migliaia si separano solo con il punto. Accettando anche lo spazio,
-     * "Qta 3 150,00" diventava 3.150 euro e "IVA 22 100,00" 22.100: quantità e
-     * aliquote si incollavano all'importo che le segue. I confini ai lati
+     * Le migliaia si separano solo con il punto: con lo spazio, in "Qta 3
+     * 150,00" la quantità si attaccherebbe all'importo. I confini ai lati
      * impediscono di partire o finire in mezzo a un altro numero.
      */
     private val AMOUNT = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)""")
@@ -51,11 +51,8 @@ object FieldExtractor {
     private val IBAN = Regex("""\bIT\d{2}(?:\s?[A-Z0-9]){23}\b""", RegexOption.IGNORE_CASE)
 
     /**
-     * Un numero documento contiene sempre almeno una cifra: è il lookahead a
-     * garantirlo, e serve a non prendere le parole comuni.
-     *
-     * Nessuna lunghezza minima: "Fattura n. 7" è un numero documento valido, e
-     * chiedendo tre caratteri veniva scartato.
+     * Numero documento: almeno una cifra, garantita dal lookahead, per non
+     * prendere parole comuni. Nessuna lunghezza minima: "Fattura n. 7" è valido.
      */
     private val DOC_NUMBER = Regex("""\b(?=[A-Za-z0-9/\-]*\d)[A-Za-z0-9][A-Za-z0-9/\-]*\b""")
 
@@ -75,14 +72,10 @@ object FieldExtractor {
     ).map(::keyPattern)
 
     /**
-     * Una parola chiave trovata solo come parola intera.
-     *
-     * Con un semplice `contains`, "iva" si trovava dentro "privacy", "attiva",
-     * "definitiva", e "totale" dentro "subtotale": bastava una pagina qualsiasi
-     * per sembrare una fattura, e l'etichetta dell'imposta si prendeva importi
-     * che non erano suoi. Il confine si mette solo dove la chiave comincia o
-     * finisce con una lettera o una cifra: "€" deve poter stare attaccato
-     * all'importo.
+     * Una parola chiave cercata solo come parola intera, così "iva" non si
+     * trova dentro "privacy" né "totale" dentro "subtotale". Il confine si mette
+     * solo dove la chiave comincia o finisce con una lettera o una cifra: "€"
+     * può stare attaccato all'importo.
      *
      * Le chiavi sono in minuscolo e si cercano nella riga già in minuscolo.
      */
@@ -111,16 +104,15 @@ object FieldExtractor {
      * "totale", altrimenti la chiave più corta vince sempre.
      *
      * Fra le etichette: "partita iva" va prima di "iva", che altrimenti la
-     * intercetta. Su una fattura reale la riga sotto la partita IVA è spesso
-     * il totale, e l'imposta finiva per prendersi quell'importo.
+     * intercetterebbe.
      */
     private val LABELS = listOf(
-        Label("field_total", listOf("totale documento", "totale da pagare", "importo totale", "totale complessivo", "totale"), ValueKind.AMOUNT),
-        Label("field_taxable", listOf("imponibile", "subtotale"), ValueKind.AMOUNT),
-        Label("field_vat_number", listOf("partita iva", "p. iva", "p.iva", "piva"), ValueKind.VAT),
-        Label("field_vat", listOf("iva", "imposta"), ValueKind.AMOUNT),
+        Label(FieldKey.TOTAL, listOf("totale documento", "totale da pagare", "importo totale", "totale complessivo", "totale"), ValueKind.AMOUNT),
+        Label(FieldKey.TAXABLE, listOf("imponibile", "subtotale"), ValueKind.AMOUNT),
+        Label(FieldKey.VAT_NUMBER, listOf("partita iva", "p. iva", "p.iva", "piva"), ValueKind.VAT),
+        Label(FieldKey.VAT, listOf("iva", "imposta"), ValueKind.AMOUNT),
         Label(
-            "field_document_number",
+            FieldKey.DOCUMENT_NUMBER,
             listOf(
                 "fattura numero", "fattura num", "fattura nr", "fattura n",
                 "documento numero", "documento nr", "documento n",
@@ -129,9 +121,9 @@ object FieldExtractor {
             ),
             ValueKind.DOC_NUMBER,
         ),
-        Label("field_issue_date", listOf("data emissione", "data documento", "data fattura", "data"), ValueKind.DATE),
-        Label("field_expiry", listOf("scadenza", "pagamento entro", "da pagare entro"), ValueKind.DATE),
-        Label("field_iban", listOf("iban", "coordinate bancarie"), ValueKind.IBAN_VALUE),
+        Label(FieldKey.ISSUE_DATE, listOf("data emissione", "data documento", "data fattura", "data"), ValueKind.DATE),
+        Label(FieldKey.EXPIRY, listOf("scadenza", "pagamento entro", "da pagare entro"), ValueKind.DATE),
+        Label(FieldKey.IBAN, listOf("iban", "coordinate bancarie"), ValueKind.IBAN_VALUE),
     )
 
     // ----------------------------------------------------------- Entry point
@@ -152,11 +144,12 @@ object FieldExtractor {
         val joined = clean.joinToString("\n")
         val safeText = redactPaymentNumbers(joined)
 
-        identityFields(joined)?.let { fields ->
+        val mrz = ItalianDocumentParser.findMrz(joined)
+        identityFields(joined, mrz)?.let { fields ->
             return Result(
                 fields = stripPaymentData(fields),
                 kind = DocKind.FORM,
-                suggestedTitle = redactPaymentNumbers(identityTitle(joined)),
+                suggestedTitle = redactPaymentNumbers(identityTitle(mrz)),
                 docType = DocType.IDENTITY,
                 searchableText = safeText,
             )
@@ -166,8 +159,7 @@ object FieldExtractor {
             return Result(
                 fields = emptyList(),
                 kind = DocKind.FORM,
-                // I titoli nascono dalle righe grezze: senza mascherarli, una
-                // carta fotografata aveva il proprio numero come titolo.
+                // Il titolo nasce dalle righe grezze, quindi va mascherato a parte.
                 suggestedTitle = redactPaymentNumbers(genericTitle(clean)),
                 docType = DocType.GENERIC,
                 searchableText = safeText,
@@ -180,7 +172,7 @@ object FieldExtractor {
                 .distinctBy { it.label },
         )
 
-        val kind = if (fields.none { it.label == "field_vat_number" } && fields.size <= 3)
+        val kind = if (fields.none { it.label == FieldKey.VAT_NUMBER } && fields.size <= 3)
             DocKind.RECEIPT else DocKind.FORM
 
         return Result(
@@ -200,34 +192,33 @@ object FieldExtractor {
      * La confidenza è piena solo per i campi il cui checksum torna. Gli altri
      * escono intorno al 55-60%: abbastanza da mostrarli, non da darli per buoni.
      */
-    private fun identityFields(text: String): List<ExtractedField>? {
+    private fun identityFields(text: String, mrz: ItalianDocumentParser.Mrz?): List<ExtractedField>? {
         val cf = ItalianDocumentParser.findCodiceFiscale(text)
-        val mrz = ItalianDocumentParser.findMrz(text)
         if (cf == null && mrz == null) return null
 
         val fields = mutableListOf<ExtractedField>()
         cf?.let {
-            fields += ExtractedField("field_tax_code", it.value, if (it.checksumValid) 1f else 0.55f)
+            fields += ExtractedField(FieldKey.TAX_CODE, it.value, if (it.checksumValid) 1f else 0.55f)
         }
         mrz?.let { m ->
             val c = if (m.allChecksumsValid) 1f else 0.6f
-            if (m.surname.isNotBlank()) fields += ExtractedField("field_surname", m.surname, c)
-            if (m.givenNames.isNotBlank()) fields += ExtractedField("field_given_names", m.givenNames, c)
+            if (m.surname.isNotBlank()) fields += ExtractedField(FieldKey.SURNAME, m.surname, c)
+            if (m.givenNames.isNotBlank()) fields += ExtractedField(FieldKey.GIVEN_NAMES, m.givenNames, c)
             fields += ExtractedField(
-                "field_document_number", m.documentNumber.value,
+                FieldKey.DOCUMENT_NUMBER, m.documentNumber.value,
                 if (m.documentNumber.checksumValid) 1f else 0.58f,
             )
             fields += ExtractedField(
-                "field_birth_date",
+                FieldKey.BIRTH_DATE,
                 ItalianDocumentParser.formatMrzDate(m.birthDate.value, ItalianDocumentParser.MrzDate.BIRTH),
                 if (m.birthDate.checksumValid) 1f else 0.58f,
             )
             fields += ExtractedField(
-                "field_expiry",
+                FieldKey.EXPIRY,
                 ItalianDocumentParser.formatMrzDate(m.expiryDate.value, ItalianDocumentParser.MrzDate.EXPIRY),
                 if (m.expiryDate.checksumValid) 1f else 0.58f,
             )
-            if (m.nationality.isNotBlank()) fields += ExtractedField("field_nationality", m.nationality, c)
+            if (m.nationality.isNotBlank()) fields += ExtractedField(FieldKey.NATIONALITY, m.nationality, c)
         }
         return fields
     }
@@ -266,20 +257,16 @@ object FieldExtractor {
                 val match = label.patterns.firstNotNullOfOrNull { it.find(lower) } ?: continue
 
                 val after = line.substring((match.range.last + 1).coerceAtMost(line.length))
-                // Il valore sta dopo l'etichetta sulla stessa riga. Se lì non
-                // c'è si guarda la riga sotto, perché nei layout a due colonne
-                // il valore scende — ma solo se la riga corrente non ha già
-                // dato qualcosa a qualcun altro. Senza questa guardia, su
+                // Il valore sta dopo l'etichetta sulla stessa riga, o nella riga
+                // sotto nei layout a due colonne. La riga sotto si guarda solo
+                // se questa non ha già dato un valore a un'altra etichetta: su
                 //
                 //     Partita IVA 12345678903
                 //     Totale        2.480,00
                 //
-                // l'imposta non trovava un importo accanto a "iva" e si
-                // prendeva il totale della riga sotto.
-                // Il numero documento non ha cifra di controllo, quindi qualsiasi
-                // cosa peschi viene creduta. Sta sempre accanto alla sua
-                // etichetta ("Fattura n. 7"), quindi lo cerchiamo solo lì: dalla
-                // riga sotto si prendeva la partita IVA.
+                // l'imposta prenderebbe il totale. Il numero documento si cerca
+                // solo sulla sua riga: non ha cifra di controllo, e sotto
+                // troverebbe facilmente la partita IVA.
                 val canLookAhead = !consumed && label.kind != ValueKind.DOC_NUMBER
                 val nextLine = if (canLookAhead) lines.getOrNull(index + 1) else null
                 val value = valueFrom(after, label.kind)
@@ -295,16 +282,16 @@ object FieldExtractor {
         // Rete di sicurezza: documento commerciale senza riga "Totale"
         // riconosciuta, ma con importi in pagina. L'importo più alto è quasi
         // sempre il totale — quasi, quindi confidenza bassa e dichiarata.
-        if ("field_total" !in usedLabels) {
+        if (FieldKey.TOTAL !in usedLabels) {
             val amounts = AMOUNT.findAll(joined).map { it.value }.toList()
             amounts.maxByOrNull { parseAmount(it) }?.let {
-                found += ExtractedField("field_total", "€ $it", 0.55f)
+                found += ExtractedField(FieldKey.TOTAL, "€ $it", 0.55f)
             }
         }
         // Un IBAN valido è autoverificante: vale anche senza etichetta.
-        if ("field_iban" !in usedLabels) {
+        if (FieldKey.IBAN !in usedLabels) {
             IBAN.find(joined)?.value?.replace(" ", "")?.let { iban ->
-                if (isIbanValid(iban)) found += ExtractedField("field_iban", formatIban(iban), 1f)
+                if (isIbanValid(iban)) found += ExtractedField(FieldKey.IBAN, formatIban(iban), 1f)
             }
         }
         return found
@@ -327,9 +314,8 @@ object FieldExtractor {
         }
 
         ValueKind.DOC_NUMBER -> {
-            // Solo punteggiatura: l'etichetta ("fattura n", "fattura nr") è già
-            // stata tolta tutta. Togliere anche le lettere n/N mangiava l'inizio
-            // dei numeri che cominciano così: "NC2024" diventava "C2024".
+            // Solo punteggiatura: l'etichetta ("fattura nr") è già stata tolta,
+            // e le lettere possono essere l'inizio del numero ("NC2024").
             val stripped = fragment.trimStart(':', '.', '°', '#', ' ')
             DOC_NUMBER.find(stripped)?.value?.let { Value(it, 0.8f) }
         }
@@ -347,14 +333,12 @@ object FieldExtractor {
 
     /**
      * Gruppi di cifre separati da uno spazio o da un trattino, come sono
-     * stampati i numeri di carta (PAN) su plastica e scontrini. Non toccano
-     * lettere o altre cifre ai lati.
+     * stampati i numeri di carta (PAN) su plastica e scontrini, senza lettere o
+     * cifre attaccate ai lati.
      *
-     * Si prende l'intera sequenza e la si esamina gruppo per gruppo, invece di
-     * cercare direttamente "13-19 cifre": quella regex era avida e inglobava
-     * le cifre che seguono il numero sulla stessa riga ("4111 1111 1111 1111
-     * 12/27", "... 12 rate"). Il totale non passava Luhn e la carta restava
-     * in chiaro.
+     * La sequenza si esamina gruppo per gruppo ([redactRun]): una regex
+     * "13-19 cifre" ingloberebbe anche ciò che segue il numero sulla stessa
+     * riga ("… 1111 12/27") e il totale non passerebbe Luhn.
      */
     private val DIGIT_RUN = Regex("""(?<![\p{L}\p{N}])\d+(?:[ -]\d+)*(?![\p{L}\p{N}])""")
     private val DIGIT_GROUP = Regex("""\d+""")
@@ -403,9 +387,9 @@ object FieldExtractor {
      *
      * L'unione serve perché anche un gruppo corto davanti al numero può, per
      * caso, formare una serie valida con i primi gruppi della carta ("17 4539
-     * 5787 6362"): mascherando solo quella, le ultime otto cifre della carta
-     * restavano in chiaro. Fra mascherare troppo e troppo poco, si sceglie
-     * troppo; in quel caso cambiano solo le quattro cifre mostrate.
+     * 5787 6362"): mascherandone solo una, resterebbero in chiaro le ultime
+     * cifre della carta. Fra mascherare troppo e troppo poco si sceglie troppo;
+     * in quel caso cambiano solo le quattro cifre mostrate.
      *
      * Si lavora solo su gruppi interi, non su finestre libere di cifre, per
      * non mascherare pezzi di codici a barre o protocolli: in una lunga
@@ -519,12 +503,11 @@ object FieldExtractor {
     // ---------------------------------------------------------------- Titoli
 
     /** Titolo proposto per un documento d'identità. */
-    private fun identityTitle(text: String): String {
-        val mrz = ItalianDocumentParser.findMrz(text)
+    private fun identityTitle(mrz: ItalianDocumentParser.Mrz?): String {
         if (mrz != null && mrz.surname.isNotBlank()) {
-            val cognome = mrz.surname.lowercase().replaceFirstChar { it.uppercase() }
-            val iniziale = mrz.givenNames.firstOrNull()?.let { "$it. " } ?: ""
-            return "$iniziale$cognome"
+            val surname = mrz.surname.lowercase().replaceFirstChar { it.uppercase() }
+            val initial = mrz.givenNames.firstOrNull()?.let { "$it. " } ?: ""
+            return "$initial$surname"
         }
         return ""
     }
@@ -536,12 +519,10 @@ object FieldExtractor {
      * nome che l'utente cercherà nell'elenco, più del numero di protocollo.
      */
     private fun commercialTitle(lines: List<String>, fields: List<ExtractedField>): String {
-        val numero = fields.firstOrNull { it.label == "field_document_number" }?.value
-        // L'intestazione è quasi sempre nelle prime righe: è lì che sta il nome
-        // dell'emittente, che è ciò che l'utente cerca nell'elenco.
-        val emittente = lines.take(3).firstOrNull { it.length in 4..40 && it.any { c -> c.isLetter() } }
-        // Vuoto, non "Documento": il ripiego localizzato lo mette il ViewModel.
-        return listOfNotNull(emittente, numero).joinToString(" · ")
+        val number = fields.firstOrNull { it.label == FieldKey.DOCUMENT_NUMBER }?.value
+        val issuer = lines.take(3).firstOrNull { it.length in 4..40 && it.any { c -> c.isLetter() } }
+        // Vuoto se non c'è nulla: il ripiego localizzato lo mette chi chiama.
+        return listOfNotNull(issuer, number).joinToString(" · ")
     }
 
     /**
@@ -549,11 +530,9 @@ object FieldExtractor {
      * ragionevole che contenga almeno tre lettere. Salta numeri di pagina e
      * intestazioni fatte di soli simboli.
      *
-     * Quando non c'è nulla di utilizzabile restituisce una stringa vuota, non
-     * un nome di ripiego: qui non si conosce la lingua scelta dall'utente, e un
-     * "Scansione" scritto a mano resterebbe in italiano anche con l'app in
-     * inglese. Il ripiego lo mette chi ha le risorse in mano, cioè
-     * `sanitizeFileName` nel ViewModel, che legge `scan_default_name`.
+     * Se non c'è nulla di utilizzabile restituisce una stringa vuota: qui la
+     * lingua dell'app non si conosce, quindi il nome di ripiego lo mette chi
+     * chiama, con la risorsa `scan_default_name`.
      */
     private fun genericTitle(lines: List<String>): String =
         lines.firstOrNull { it.length in 4..48 && it.count { c -> c.isLetter() } >= 3 }

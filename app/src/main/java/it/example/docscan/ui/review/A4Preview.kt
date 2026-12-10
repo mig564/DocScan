@@ -135,7 +135,7 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
 
     // Ridotta e fuori dal thread principale: una facciata occupa pochi
-    // centimetri di schermo, e decodificarla intera bloccava l'interfaccia.
+    // centimetri di schermo, e decodificarla intera bloccherebbe l'interfaccia.
     LaunchedEffect(uri) {
         bitmap = Images.decodeSampled(context, uri, SLOT_DECODE_WIDTH)?.asImageBitmap()
     }

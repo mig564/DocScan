@@ -1,17 +1,12 @@
 package it.example.docscan.data
 
 /**
- * Le decisioni sull'archivio che non toccano il disco né le risorse.
+ * Le decisioni sull'archivio che non toccano il disco né le risorse: quale
+ * titolo è libero, cosa risponde una ricerca, quale cartella prende una chiave.
  *
- * [DocumentRepository] resta il guscio che legge e scrive file cifrati; qui
- * dentro stanno le regole — quale titolo è libero, cosa risponde una ricerca,
- * quale cartella può prendere una chiave — che sono pura logica su liste.
- *
- * La separazione non è estetica. Senza Context e senza filesystem queste
- * funzioni si eseguono davvero in un test sulla JVM, mentre finché stavano
- * dentro il repository l'unico modo di provarle era ricopiarle nel test e
- * verificare la fotocopia. Una fotocopia non fallisce quando l'originale
- * cambia: era già successo, e il test continuava a passare.
+ * [DocumentRepository] legge e scrive i file cifrati; queste regole sono pura
+ * logica su liste, senza Context né filesystem, così i test sulla JVM chiamano
+ * le funzioni vere invece di una loro copia.
  */
 object ArchiveRules {
 
@@ -28,12 +23,12 @@ object ArchiveRules {
 
     /** Cartelle create al primo avvio. */
     fun defaultFolders(): List<Folder> = listOf(
-        Folder("documenti", "", 0, "folder_documents"),
-        Folder("carte", "", 1, "folder_cards"),
-        Folder("ricevute", "", 2, "folder_receipts"),
-        Folder("fatture", "", 3, "folder_invoices"),
-        Folder("contratti", "", 4, "folder_contracts"),
-        Folder(DocumentRepository.FOLDER_UNSORTED, "", 5, "unsorted"),
+        Folder("documenti", "", 0, FolderKey.DOCUMENTS),
+        Folder("carte", "", 1, FolderKey.CARDS),
+        Folder("ricevute", "", 2, FolderKey.RECEIPTS),
+        Folder("fatture", "", 3, FolderKey.INVOICES),
+        Folder("contratti", "", 4, FolderKey.CONTRACTS),
+        Folder(DocumentRepository.FOLDER_UNSORTED, "", 5, FolderKey.UNSORTED),
     )
 
     /**
@@ -60,11 +55,8 @@ object ArchiveRules {
 
     /**
      * Chiave attesa per ogni cartella predefinita, usata dalla migrazione.
-     *
-     * Derivata da [defaultFolders] invece di essere riscritta a mano: erano due
-     * elenchi della stessa cosa, e aggiungere una cartella predefinita
-     * dimenticando la seconda lista lasciava quella cartella fuori dalla
-     * migrazione, quindi col nome italiano congelato per sempre.
+     * Derivata da [defaultFolders], così una nuova cartella predefinita entra
+     * anche nella migrazione.
      */
     val defaultKeys: Map<String, String> =
         defaultFolders().mapNotNull { folder -> folder.nameKey?.let { folder.id to it } }.toMap()
@@ -72,8 +64,8 @@ object ArchiveRules {
     /**
      * Assegna la chiave alle cartelle predefinite che non ce l'hanno ancora.
      *
-     * Gli archivi creati prima della traduzione hanno il nome scritto in
-     * italiano e nessuna chiave. Se il nome coincide ancora con quello
+     * Negli archivi delle versioni non tradotte le predefinite hanno il nome
+     * scritto in italiano e nessuna chiave. Se il nome coincide ancora con quello
      * predefinito la cartella non è mai stata rinominata, quindi riceve la
      * chiave e da lì in poi si traduce; se è stato cambiato è dell'utente e
      * resta esattamente com'è.
@@ -121,10 +113,8 @@ object ArchiveRules {
     /**
      * Titolo utilizzabile anche come nome file: i caratteri vietati diventano
      * "_", gli spazi ai bordi spariscono, la lunghezza si ferma a [maxLength].
-     *
-     * Unica regola per tutti: prima c'erano quattro copie della stessa regex, e
-     * il salvataggio non ne usava nessuna, quindi un titolo con "/" arrivava
-     * fino al nome del PDF esportato.
+     * È la sola regola per i nomi: salvataggio, rinomina, condivisione ed
+     * esportazione passano tutti da qui.
      *
      * @return stringa vuota se non resta nulla: il ripiego localizzato lo
      *   sceglie chi ha le risorse in mano

@@ -156,11 +156,10 @@ fun ReviewScreen(
     onFitModeChange: (FitMode) -> Unit,
     captureLabel: String?,
 ) {
-    // Lo stato "sto rinominando" si accende con il fuoco del campo e non con
-    // l'ingombro della tastiera. L'inset cresce durante l'animazione, quindi
-    // per un paio di fotogrammi i controlli sono già spariti ma l'altezza non
-    // si è ancora ridotta: è lì che l'anteprima faceva quel salto a schermo
-    // intero. Il fuoco invece cambia di colpo al tocco.
+    // Lo stato "sto rinominando" si accende con il fuoco del campo, che cambia
+    // di colpo al tocco, e non con l'ingombro della tastiera: l'inset cresce
+    // durante l'animazione, e per qualche fotogramma i controlli sarebbero già
+    // spariti senza che l'altezza si sia ridotta, con un salto dell'anteprima.
     //
     // Si spegne invece solo con la tastiera scesa del tutto, mai con il fuoco:
     // vedi il commento sul campo più in basso.
@@ -201,9 +200,8 @@ fun ReviewScreen(
     // chiudi tu. È da qui che passano la freccia in alto, il back di sistema e
     // il tasto d'invio, e per questo l'animazione è la stessa in tutti i casi.
     // L'ordine conta: prima si toglie il fuoco e poi si nasconde la tastiera.
-    // Al contrario — ed era così che la freccia sembrava morta — hide() parte,
-    // ma il campo resta acceso e se la richiama subito indietro: la tastiera non
-    // si muove, l'inset non scende mai a zero e non succede niente.
+    // Al contrario, il campo ancora acceso richiamerebbe subito la tastiera:
+    // l'inset non scenderebbe mai a zero e la freccia non farebbe nulla.
     fun stopRenaming() {
         // Se la tastiera non è alzata non ci sarà nessuna discesa a spegnere la
         // rinomina: capita con una tastiera fisica collegata, dove l'inset resta
@@ -267,10 +265,10 @@ fun ReviewScreen(
                 }
             }
 
-            // I controlli restano visibili anche mentre rinomini. Nasconderli
-            // liberava spazio un istante prima che la tastiera lo togliesse, e
-            // in quel momento il layout si riassestava: era quel salto. A fare
-            // posto al campo bastano i due pulsanti in fondo.
+            // I controlli restano visibili anche mentre rinomini: nasconderli
+            // libererebbe spazio un istante prima che la tastiera lo tolga, e
+            // il layout salterebbe. Per fare posto al campo bastano i due
+            // pulsanti in fondo.
             if (pending != null) {
                 if (pending.scanMode.format != null) {
                     Column(
@@ -311,16 +309,11 @@ fun ReviewScreen(
                     name = pending.fileName,
                     onChange = onFileNameChange,
                     onDone = { stopRenaming() },
-                    // Il fuoco accende la rinomina ma non la spegne. Era qui il
-                    // difetto della freccia: uscendo togliamo il fuoco a mano, e
-                    // se "renaming" lo seguisse si spegnerebbe nello stesso
-                    // istante, con la tastiera ancora tutta alzata. La fascia si
-                    // riaprirebbe dietro la tastiera e l'animazione sarebbe già
-                    // finita quando torna in vista: da fuori sembra un salto.
-                    // Chiudendo la tastiera dal suo tasto, invece, il campo il
-                    // fuoco lo tiene, e l'animazione parte al momento giusto.
-                    // Lasciando spegnere "renaming" solo alla tastiera scesa, le
-                    // due uscite fanno esattamente la stessa cosa.
+                    // Il fuoco accende la rinomina ma non la spegne. Uscendo si
+                    // toglie il fuoco a mano: se "renaming" lo seguisse si
+                    // spegnerebbe con la tastiera ancora alzata, e la fascia si
+                    // riaprirebbe dietro di lei. "renaming" si spegne solo a
+                    // tastiera scesa, così tutte le uscite animano allo stesso modo.
                     onFocused = { renaming = true },
                 )
                 // Lo stacco dalla tastiera si richiude mentre i pulsanti si
@@ -719,7 +712,7 @@ private fun ExportSheet(
         onBack = if (stage == ExportStage.FOLDERS) onBackToDestinations else null,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
-        // Altezza minima comune alle tre fasi: senza, il pannello saltava
+        // Altezza minima comune alle tre fasi, così il pannello non salta
         // passando da "dove salvo" a "quale cartella" a "sto salvando".
         Column(Modifier.heightIn(min = 248.dp)) {
             when (stage) {

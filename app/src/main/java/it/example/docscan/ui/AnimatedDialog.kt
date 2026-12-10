@@ -56,10 +56,8 @@ class DialogHandle internal constructor(private val closeWith: ((() -> Unit)?) -
 /**
  * Riquadro di dialogo centrato, con velo dietro e apertura animata.
  *
- * Nasce da due dialoghi — rinomina e nuovo campo — che erano la stessa
- * struttura scritta due volte: stesso velo, stesso centraggio, stessi insets,
- * stesso consumo dei tocchi. Averla in un posto solo evita che divergano, ed è
- * il motivo per cui l'animazione si scrive una volta invece che due.
+ * Velo, centraggio, insets, consumo dei tocchi e animazione sono qui, in un
+ * solo posto, per tutti i dialoghi dell'app (rinomina, nuovo campo).
  *
  * Il movimento è diverso da quello dei pannelli: un riquadro centrato non ha un
  * bordo da cui arrivare, quindi non scorre ma compare sul posto, sfumando e
@@ -103,9 +101,8 @@ fun AnimatedDialog(
             modifier = Modifier
                 .fillMaxSize()
                 // safeDrawing tiene conto insieme di barre di sistema, ritaglio
-                // del display e tastiera. Sommare systemBarsPadding e imePadding
-                // contava due volte la barra di navigazione e il riquadro non
-                // saliva abbastanza.
+                // del display e tastiera. Sommando systemBarsPadding e imePadding
+                // la barra di navigazione si conterebbe due volte.
                 .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.Center,
         ) {

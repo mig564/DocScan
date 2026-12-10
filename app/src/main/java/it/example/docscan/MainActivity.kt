@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -33,7 +34,6 @@ import it.example.docscan.data.withLanguage
 import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
-import it.example.docscan.ui.ExportStage
 import it.example.docscan.ui.FolderPickerSheet
 import it.example.docscan.ui.NameDialog
 import it.example.docscan.ui.RenameDialog
@@ -41,11 +41,13 @@ import it.example.docscan.ui.Screen
 import it.example.docscan.ui.WithLanguage
 import it.example.docscan.ui.detail.DetailScreen
 import it.example.docscan.ui.folder.FolderScreen
+import it.example.docscan.ui.folderDocuments
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.library.LibraryScreen
 import it.example.docscan.ui.review.ReviewScreen
 import it.example.docscan.ui.scan.ScanModeSheet
 import it.example.docscan.ui.settings.SettingsScreen
+import it.example.docscan.ui.shelves
 import it.example.docscan.ui.theme.DocScanTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -74,12 +76,12 @@ class MainActivity : ComponentActivity() {
         if (scan == null) {
             // Annullato. Se c'era già una revisione in corso l'utente stava
             // aggiungendo pagine: restiamo lì, altrimenti perderebbe il lavoro fatto.
-            if (vm.state.value.pending == null) vm.backToLibrary()
+            if (vm.state.value.scan.pending == null) vm.backToLibrary()
             return@registerForActivityResult
         }
         val pages: List<Uri> = scan.pages.orEmpty().mapNotNull { it.imageUri }
         if (pages.isEmpty()) return@registerForActivityResult
-        vm.onScanned(pages)
+        vm.scan.onScanned(pages)
     }
 
     /**
@@ -90,8 +92,8 @@ class MainActivity : ComponentActivity() {
     private val exportLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri ->
-        if (uri != null) vm.onExternalDestinationChosen(uri)
-        else vm.closeExport()
+        if (uri != null) vm.scan.onExternalDestinationChosen(uri)
+        else vm.scan.closeExport()
     }
 
     /**
@@ -110,7 +112,7 @@ class MainActivity : ComponentActivity() {
         }
         val label = SettingsStore(appLanguageContext())
             .prettyLabel(DocumentsContract.getTreeDocumentId(treeUri))
-        vm.setDefaultFolder(treeUri, label)
+        vm.settings.setDefaultFolder(treeUri, label)
     }
 
     /** Costruisce l'interfaccia e collega gli overlay alle schermate. */
@@ -144,27 +146,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Stesso schema della condivisione: il ViewModel prepara il
+                    // Stesso schema della condivisione: lo ScanController prepara il
                     // nome definitivo, l'Activity apre il selettore.
-                    LaunchedEffect(state.pendingExportName) {
-                        state.pendingExportName?.let {
+                    LaunchedEffect(state.scan.pendingExportName) {
+                        state.scan.pendingExportName?.let {
                             exportLauncher.launch(it)
-                            vm.consumeExportName()
+                            vm.scan.consumeExportName()
                         }
                     }
 
-                    val canGoBack = state.query.isNotBlank() ||
-                        state.exportStage != ExportStage.CLOSED ||
-                        state.showScanModes ||
-                        state.renamingFolder != null ||
-                        state.creatingFolder ||
-                        state.movingDoc != null ||
-                        state.showSettings ||
-                        state.actionsFor != null ||
-                        state.renaming != null ||
-                        state.confirmingDelete != null ||
-                        state.screen != Screen.LIBRARY
-                    BackHandler(enabled = canGoBack) { vm.goBack() }
+                    BackHandler(enabled = state.canGoBack) { vm.goBack() }
 
                     // La Surface riempie tutta la finestra, quindi il colore del
                     // tema arriva anche dietro la barra di stato: niente banda
@@ -181,86 +172,88 @@ class MainActivity : ComponentActivity() {
                         ) {
                             when (state.screen) {
                                 Screen.LIBRARY -> LibraryScreen(
-                                    state = state,
-                                    shelves = vm.shelves(state),
-                                    onQueryChange = vm::setQuery,
-                                    onFilterChange = vm::setFilter,
-                                    onToggleEditing = vm::toggleEditing,
-                                    onOpenDocument = vm::openDocument,
-                                    onDeleteFolder = vm::askDeleteFolder,
-                                    onMoveFolder = vm::moveFolder,
-                                    onRenameFolder = vm::startFolderRename,
-                                    onPurgeUnreadable = vm::askPurgeUnreadable,
-                                    onCreateFolder = vm::startFolderCreate,
-                                    onOpenSettings = vm::openSettings,
-                                    onOpenFolder = vm::openFolder,
-                                    onDocumentActions = vm::showActions,
-                                    onScan = vm::openScanModes,
+                                    library = state.library,
+                                    shelves = remember(state.library) { state.library.shelves() },
+                                    onQueryChange = vm.library::setQuery,
+                                    onFilterChange = vm.library::setFilter,
+                                    onToggleEditing = vm.library::toggleEditing,
+                                    onOpenDocument = vm.documents::openDocument,
+                                    onDeleteFolder = vm.library::askDeleteFolder,
+                                    onMoveFolder = vm.library::moveFolder,
+                                    onRenameFolder = vm.library::startFolderRename,
+                                    onPurgeUnreadable = vm.library::askPurgeUnreadable,
+                                    onCreateFolder = vm.library::startFolderCreate,
+                                    onOpenSettings = vm.settings::openSettings,
+                                    onOpenFolder = vm.library::openFolder,
+                                    onDocumentActions = vm.documents::showActions,
+                                    onScan = vm.scan::openScanModes,
                                 )
 
                                 Screen.FOLDER -> {
-                                    val folder = state.openFolder
+                                    val folder = state.library.openFolder
                                     if (folder == null) {
                                         LaunchedEffect(Unit) { vm.backToLibrary() }
                                     } else {
                                         FolderScreen(
                                             folder = folder,
-                                            documents = vm.folderDocuments(state),
-                                            sortField = state.sortField,
-                                            sortAscending = state.sortAscending,
-                                            onBack = vm::closeFolder,
-                                            onSortFieldChange = vm::setSortField,
-                                            onToggleDirection = vm::toggleSortDirection,
-                                            onOpenDocument = vm::openDocument,
-                                            onDocumentActions = vm::showActions,
+                                            documents = remember(state.library) { state.library.folderDocuments() },
+                                            sortField = state.library.sortField,
+                                            sortAscending = state.library.sortAscending,
+                                            onBack = vm.library::closeFolder,
+                                            onSortFieldChange = vm.library::setSortField,
+                                            onToggleDirection = vm.library::toggleSortDirection,
+                                            onOpenDocument = vm.documents::openDocument,
+                                            onDocumentActions = vm.documents::showActions,
                                         )
                                     }
                                 }
 
                                 Screen.REVIEW -> ReviewScreen(
-                                    pending = state.pending,
-                                    busy = state.busy || state.sharing,
-                                    exportStage = state.exportStage,
-                                    folders = state.folders,
-                                    onBack = vm::discardScan,
-                                    onFileNameChange = vm::setFileName,
-                                    onOpenExport = vm::openExport,
-                                    onCloseExport = vm::closeExport,
-                                    onShowFolders = vm::showFolderPicker,
-                                    onBackToDestinations = vm::backToDestinations,
-                                    onSaveToFolder = vm::saveToFolder,
-                                    onShare = vm::shareScan,
-                                    onFitModeChange = vm::setFitMode,
-                                    captureLabel = if (state.scanMode.isTwoSided &&
-                                        !vm.bothSidesCaptured(state)
-                                    ) stringResource(R.string.scan_back) else null,
-                                    onExportExternal = {
-                                        val saved = vm.defaultFolderUri()
-                                        if (saved != null) vm.exportToDefaultFolder(saved.toUri())
-                                        else vm.requestExternalExport()
+                                    pending = state.scan.pending,
+                                    busy = state.scan.busy,
+                                    exportStage = state.scan.exportStage,
+                                    folders = state.library.folders,
+                                    onBack = vm.scan::discardScan,
+                                    onFileNameChange = vm.scan::setFileName,
+                                    onOpenExport = vm.scan::openExport,
+                                    onCloseExport = vm.scan::closeExport,
+                                    onShowFolders = vm.scan::showFolderPicker,
+                                    onBackToDestinations = vm.scan::backToDestinations,
+                                    onSaveToFolder = vm.scan::saveToFolder,
+                                    onShare = vm.scan::shareScan,
+                                    onFitModeChange = vm.scan::setFitMode,
+                                    captureLabel = if (state.scan.mode.isTwoSided && !state.scan.bothSidesCaptured) {
+                                        stringResource(R.string.scan_back)
+                                    } else {
+                                        null
                                     },
-                                    onSelectPage = vm::selectPage,
-                                    onRemovePage = vm::removePage,
+                                    onExportExternal = {
+                                        val saved = vm.settings.defaultFolderUri()
+                                        if (saved != null) vm.scan.exportToDefaultFolder(saved.toUri())
+                                        else vm.scan.requestExternalExport()
+                                    },
+                                    onSelectPage = vm.scan::selectPage,
+                                    onRemovePage = vm.scan::removePage,
                                     onAddPages = ::startScan,
                                 )
 
                                 Screen.DETAIL -> {
-                                    val doc = state.openDoc
+                                    val doc = state.library.openDoc
                                     if (doc == null) {
                                         LaunchedEffect(Unit) { vm.backToLibrary() }
                                     } else {
                                         DetailScreen(
                                             record = doc,
                                             toast = state.toast,
-                                            loadPage = { index -> vm.pageBitmap(doc, index) },
+                                            loadPage = { index -> vm.documents.pageBitmap(doc, index) },
                                             onBack = vm::goBack,
-                                            onFieldChange = { i, value -> vm.updateField(doc, i, value) },
-                                            onFieldAdd = { l, v -> vm.addField(doc, l, v) },
-                                            onFieldRemove = { i -> vm.removeField(doc, i) },
-                                            onDelete = { vm.askDeleteDocument(doc) },
-                                            onShare = { vm.shareDocument(doc) },
-                                            onCopyAll = { vm.copyAllText(doc) },
-                                            onConfirmAll = { vm.confirmAllFields(doc) },
+                                            onFieldChange = { i, value -> vm.documents.updateField(doc, i, value) },
+                                            onFieldAdd = { l, v -> vm.documents.addField(doc, l, v) },
+                                            onFieldRemove = { i -> vm.documents.removeField(doc, i) },
+                                            onDelete = { vm.documents.askDeleteDocument(doc) },
+                                            onShare = { vm.documents.shareDocument(doc) },
+                                            onCopyAll = { vm.documents.copyAllText(doc) },
+                                            onConfirmAll = { vm.documents.confirmAllFields(doc) },
                                         )
                                     }
                                 }
@@ -268,69 +261,71 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    state.renamingFolder?.let { folder ->
+                    val dialogs = state.dialogs
+
+                    dialogs.renamingFolder?.let { folder ->
                         NameDialog(
                             title = stringResource(R.string.rename_folder_action),
                             initial = folderName(folder),
-                            validate = { vm.folderNameError(it, exceptId = folder.id) },
-                            onConfirm = { vm.renameFolder(folder, it) },
-                            onDismiss = vm::cancelFolderRename,
+                            validate = { vm.library.folderNameError(it, exceptId = folder.id) },
+                            onConfirm = { vm.library.renameFolder(folder, it) },
+                            onDismiss = vm.library::cancelFolderRename,
                         )
                     }
 
-                    if (state.creatingFolder) {
+                    if (dialogs.creatingFolder) {
                         NameDialog(
                             title = stringResource(R.string.new_folder),
                             initial = "",
                             confirmLabel = stringResource(R.string.add),
-                            validate = { vm.folderNameError(it) },
-                            onConfirm = vm::createFolder,
-                            onDismiss = vm::cancelFolderCreate,
+                            validate = { vm.library.folderNameError(it) },
+                            onConfirm = vm.library::createFolder,
+                            onDismiss = vm.library::cancelFolderCreate,
                         )
                     }
 
-                    state.movingDoc?.let { doc ->
+                    dialogs.movingDoc?.let { doc ->
                         FolderPickerSheet(
                             title = stringResource(R.string.move_to),
                             subtitle = doc.title,
-                            folders = state.folders,
+                            folders = state.library.folders,
                             currentFolderId = doc.folderId,
-                            onPick = { vm.moveDocument(doc, it) },
-                            onDismiss = vm::cancelMove,
+                            onPick = { vm.documents.moveDocument(doc, it) },
+                            onDismiss = vm.documents::cancelMove,
                         )
                     }
 
-                    if (state.showScanModes) {
+                    if (state.scan.showModes) {
                         ScanModeSheet(
-                            selected = state.scanMode,
-                            onSelect = vm::setScanMode,
-                            onStart = { vm.closeScanModes(); startScan() },
-                            onDismiss = vm::closeScanModes,
-                            buttonLabel = vm.scanButtonLabel(state),
-                            stepLabel = vm.scanStepLabel(state),
+                            selected = state.scan.mode,
+                            onSelect = vm.scan::setScanMode,
+                            onStart = { vm.scan.closeScanModes(); startScan() },
+                            onDismiss = vm.scan::closeScanModes,
+                            buttonLabel = vm.scan.scanButtonLabel(),
+                            stepLabel = vm.scan.scanStepLabel(),
                         )
                     }
 
-                    state.actionsFor?.let { doc ->
+                    dialogs.actionsFor?.let { doc ->
                         DocumentActionsSheet(
                             record = doc,
-                            onRename = { vm.startRename(doc) },
-                            onMove = { vm.startMove(doc) },
-                            onShare = { vm.shareDocument(doc) },
-                            onDelete = { vm.askDeleteDocument(doc) },
-                            onDismiss = vm::hideActions,
+                            onRename = { vm.documents.startRename(doc) },
+                            onMove = { vm.documents.startMove(doc) },
+                            onShare = { vm.documents.shareDocument(doc) },
+                            onDelete = { vm.documents.askDeleteDocument(doc) },
+                            onDismiss = vm.documents::hideActions,
                         )
                     }
 
-                    state.renaming?.let { doc ->
+                    dialogs.renaming?.let { doc ->
                         RenameDialog(
                             record = doc,
-                            onConfirm = { vm.renameDocument(doc, it) },
-                            onDismiss = vm::cancelRename,
+                            onConfirm = { vm.documents.renameDocument(doc, it) },
+                            onDismiss = vm.documents::cancelRename,
                         )
                     }
 
-                    state.confirmingDelete?.let { request ->
+                    dialogs.confirmingDelete?.let { request ->
                         DeleteConfirmDialog(
                             request = request,
                             onConfirm = vm::confirmDelete,
@@ -338,16 +333,16 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (state.showSettings) {
+                    if (dialogs.showSettings) {
                         SettingsScreen(
                             settings = state.settings,
-                            onThemeChange = vm::setThemeMode,
-                            onAccentChange = vm::setAccent,
-                            onCardStyleChange = vm::setCardStyle,
-                            onLanguageChange = vm::setLanguage,
+                            onThemeChange = vm.settings::setThemeMode,
+                            onAccentChange = vm.settings::setAccent,
+                            onCardStyleChange = vm.settings::setCardStyle,
+                            onLanguageChange = vm.settings::setLanguage,
                             onPickFolder = { folderLauncher.launch(null) },
-                            onClearFolder = vm::clearDefaultFolder,
-                            onBack = vm::closeSettings,
+                            onClearFolder = vm.settings::clearDefaultFolder,
+                            onBack = vm.settings::closeSettings,
                         )
                     }
                 }
@@ -386,7 +381,7 @@ class MainActivity : ComponentActivity() {
 
     /** Avvia lo scanner di ML Kit con il limite di pagine della modalità attiva. */
     private fun startScan() {
-        GmsDocumentScanning.getClient(scannerOptions(vm.pageLimitForMode()))
+        GmsDocumentScanning.getClient(scannerOptions(vm.scan.pageLimitForMode()))
             .getStartScanIntent(this)
             .addOnSuccessListener { intentSender ->
                 scanLauncher.launch(IntentSenderRequest.Builder(intentSender).build())

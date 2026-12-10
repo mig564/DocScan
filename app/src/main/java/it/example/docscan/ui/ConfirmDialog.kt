@@ -19,8 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.example.docscan.R
-import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.Folder as DocFolder
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerContainer
 import it.example.docscan.ui.theme.DangerText
@@ -30,19 +28,6 @@ import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
-
-/**
- * Richiesta di eliminazione in attesa di conferma.
- *
- * Tutte e tre cancellano qualcosa che non torna indietro: l'archivio è cifrato
- * con una chiave che non esce dal telefono, quindi non c'è un cestino né un
- * backup da cui recuperare. Un tocco sbagliato su "Elimina" non deve bastare.
- */
-sealed interface DeleteRequest {
-    data class Document(val record: DocumentRecord) : DeleteRequest
-    data class Folder(val folder: DocFolder, val documentCount: Int) : DeleteRequest
-    data object Unreadable : DeleteRequest
-}
 
 /**
  * Dialogo di conferma per un'azione distruttiva.

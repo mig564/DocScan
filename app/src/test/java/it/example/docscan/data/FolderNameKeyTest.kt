@@ -57,11 +57,8 @@ class FolderNameKeyTest {
 
     @Test
     fun `ogni cartella predefinita e coperta dalla migrazione`() {
-        // Regressione: le predefinite e le chiavi della migrazione erano due
-        // elenchi scritti a mano, e il secondo era rimasto indietro di due
-        // cartelle. Quelle due sarebbero restate in italiano per sempre, senza
-        // che niente lo segnalasse. Ora le chiavi si ricavano dalle
-        // predefinite; questo test è la rete che tiene ferma quella scelta.
+        // Ogni cartella predefinita deve avere la sua chiave di migrazione,
+        // altrimenti negli archivi vecchi resterebbe in italiano per sempre.
         val defaults = ArchiveRules.defaultFolders()
 
         for (folder in defaults) {

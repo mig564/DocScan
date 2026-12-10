@@ -1,0 +1,40 @@
+package it.example.docscan.ui
+
+import android.content.Context
+import android.content.res.Resources
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import it.example.docscan.data.AppLanguage
+import it.example.docscan.data.withLanguage
+
+/**
+ * Testi nella lingua scelta nell'app, per chi non sta in una composizione.
+ *
+ * Il Context localizzato si costruisce una volta per lingua e si riusa finché
+ * la lingua non cambia.
+ *
+ * @param language la lingua corrente, letta a ogni richiesta
+ */
+class AppStrings(private val base: Context, private val language: () -> AppLanguage) {
+
+    @Volatile
+    private var cached: Pair<AppLanguage, Context>? = null
+
+    /** Context nella lingua corrente. */
+    val context: Context
+        get() {
+            val current = language()
+            cached?.let { (lang, ctx) -> if (lang == current) return ctx }
+            return base.withLanguage(current).also { cached = current to it }
+        }
+
+    val resources: Resources get() = context.resources
+
+    /** Stringa localizzata, con o senza segnaposto. */
+    fun get(@StringRes id: Int, vararg args: Any): String =
+        if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
+
+    /** Plurale localizzato per [count]. */
+    fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String =
+        resources.getQuantityString(id, count, *args)
+}

@@ -83,8 +83,9 @@ import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.FOLDER_RECENT
 import it.example.docscan.ui.FOLDER_SEARCH
 import it.example.docscan.ui.LibraryFilter
+import it.example.docscan.ui.LibraryUi
 import it.example.docscan.ui.PaperThumb
-import it.example.docscan.ui.UiState
+import it.example.docscan.ui.Shelf
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
@@ -124,8 +125,8 @@ import it.example.docscan.ui.theme.WarnText
 /** Schermata principale: ricerca, filtri, mensole e pulsante Scansiona. */
 @Composable
 fun LibraryScreen(
-    state: UiState,
-    shelves: List<Pair<DocFolder, List<DocumentRecord>>>,
+    library: LibraryUi,
+    shelves: List<Shelf>,
     onQueryChange: (String) -> Unit,
     onFilterChange: (String) -> Unit,
     onToggleEditing: () -> Unit,
@@ -140,7 +141,7 @@ fun LibraryScreen(
     onDocumentActions: (DocumentRecord) -> Unit,
     onScan: () -> Unit,
 ) {
-    val totalPages = state.records.sumOf { it.pageCount }
+    val totalPages = library.records.sumOf { it.pageCount }
     // Vero quando la tastiera occupa spazio: l'inset è l'unica fonte attendibile.
     // Letto dentro un derivedStateOf perché durante l'animazione cambia a ogni
     // fotogramma: letto direttamente ricomporrebbe l'intera schermata sessanta
@@ -162,7 +163,7 @@ fun LibraryScreen(
 
     // Modalità ricerca: la barra prende il posto del titolo. Vale anche a
     // campo vuoto, perché basta toccarlo per volerla usare.
-    val searching = imeVisible || state.query.isNotBlank()
+    val searching = imeVisible || library.query.isNotBlank()
 
     fun exitSearch() {
         onQueryChange("")
@@ -197,7 +198,7 @@ fun LibraryScreen(
                     Text(
                         text = stringResource(
                             R.string.library_subtitle,
-                            pluralStringResource(R.plurals.scan_count, state.records.size, state.records.size),
+                            pluralStringResource(R.plurals.scan_count, library.records.size, library.records.size),
                             pluralStringResource(R.plurals.page_count, totalPages, totalPages),
                         ).uppercase(),
                         fontSize = TextMeta,
@@ -207,30 +208,30 @@ fun LibraryScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                EditToggle(editing = state.editing, onClick = onToggleEditing)
+                EditToggle(editing = library.editing, onClick = onToggleEditing)
                 Spacer(Modifier.width(6.dp))
                 // Ancorato al bordo: la pillola "Fine" si allarga verso
                 // sinistra e l'ingranaggio non si sposta mai.
-                SettingsButton(enabled = !state.editing, onClick = onOpenSettings)
+                SettingsButton(enabled = !library.editing, onClick = onOpenSettings)
             }
         }
 
-        if (state.unreadable.isNotEmpty()) {
-            UnreadableBanner(state.unreadable.size, onPurgeUnreadable)
+        if (library.unreadable.isNotEmpty()) {
+            UnreadableBanner(library.unreadable.size, onPurgeUnreadable)
         }
 
-        SearchField(state.query, searching, onQueryChange, ::exitSearch)
+        SearchField(library.query, searching, onQueryChange, ::exitSearch)
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(
-                bottom = if (!imeVisible && state.query.isBlank()) 108.dp else 24.dp,
+                bottom = if (!imeVisible && library.query.isBlank()) 108.dp else 24.dp,
             ),
         ) {
 
             item {
-                val chips = listOf(UiState.FILTER_ALL to stringResource(R.string.filter_all)) +
-                    state.folders.map { it.id to folderName(it) }
+                val chips = listOf(LibraryUi.FILTER_ALL to stringResource(R.string.filter_all)) +
+                    library.folders.map { it.id to folderName(it) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +247,7 @@ fun LibraryScreen(
                     chips.forEach { (id, label) ->
                         LibraryFilter(
                             label = label,
-                            selected = state.filter == id,
+                            selected = library.filter == id,
                             onClick = { onFilterChange(id) },
                         )
                     }
@@ -256,8 +257,8 @@ fun LibraryScreen(
             // Il messaggio generale compare solo quando non c'è proprio nulla
             // da mostrare. Se una mensola c'è, è lei a dire che è vuota, e lo
             // fa meglio: porta il nome della cartella.
-            if (shelves.isEmpty() && !state.editing) {
-                item { EmptyState(state.query.isNotBlank()) }
+            if (shelves.isEmpty() && !library.editing) {
+                item { EmptyState(library.query.isNotBlank()) }
             }
 
             shelves.forEach { (folder, docs) ->
@@ -265,7 +266,7 @@ fun LibraryScreen(
                     Shelf(
                         folder = folder,
                         docs = docs,
-                        editing = state.editing &&
+                        editing = library.editing &&
                             folder.id != FOLDER_RECENT &&
                             folder.id != FOLDER_SEARCH,
                         onOpenDocument = onOpenDocument,
@@ -283,7 +284,7 @@ fun LibraryScreen(
                 }
             }
 
-            if (state.editing) {
+            if (library.editing) {
                 item { NewFolderButton(onCreateFolder) }
             }
         }
@@ -559,10 +560,9 @@ private fun Shelf(
                 .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Il nome della mensola segue lo stesso aspetto delle carte e dei
-            // filtri. Sottolineate: etichetta d'archivio in monospazio
-            // maiuscolo, della stessa famiglia dei filtri e dei dati sotto il
-            // titolo. Arrotondate: il titolo di sezione di prima.
+            // Il nome della mensola segue lo stile delle carte. Sottolineate:
+            // etichetta d'archivio in monospazio maiuscolo, come i filtri e i
+            // dati sotto il titolo. Arrotondate: titolo di sezione normale.
             val archival = LocalCardStyle.current == CardStyle.UNDERLINED
             Text(
                 text = if (archival) folderName(folder).uppercase() else folderName(folder),

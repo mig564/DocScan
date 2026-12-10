@@ -39,28 +39,24 @@ class DocumentRepository(
 
     private val store = SecureStore(context)
 
-    /**
-     * Serializza ogni lettura-modifica-scrittura di cartelle e metadati.
-     *
-     * Senza, due operazioni ravvicinate leggevano lo stesso stato e l'ultima a
-     * scrivere cancellava l'altra: due spostamenti di cartella di fila, o due
-     * modifiche ai campi prima che la prima finisse. Il Mutex non è
-     * rientrante, quindi le funzioni pubbliche prendono il lock e quelle
-     * interne (readFolders, writeFolders, writeRecord) lo presuppongono già
-     * preso: una funzione bloccata non ne chiama mai un'altra bloccata.
-     */
-    private val lock get() = processLock
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
+        // Nomi e id salvati su disco: restano in italiano perché gli archivi
+        // esistenti li contengono già.
         private const val META_SUFFIX = ".meta.enc"
         private const val FOLDERS_FILE = "folders.enc"
         const val FOLDER_UNSORTED = "da-ordinare"
         private const val SHARE_DIR = "condivisi"
 
         /**
-         * Unico per processo, non per istanza: due Activity hanno due
-         * ViewModel e due repository, ma un solo archivio su disco.
+         * Serializza ogni lettura-modifica-scrittura di cartelle e metadati,
+         * così due operazioni ravvicinate si applicano una dopo l'altra.
+         *
+         * Unico per processo: due Activity hanno due repository ma un solo
+         * archivio su disco. Il Mutex non è rientrante, quindi le funzioni
+         * pubbliche prendono il lock e quelle private (readFolders,
+         * writeFolders, readRecord, writeRecord) lo presuppongono già preso.
          */
         private val processLock = Mutex()
 
@@ -73,19 +69,13 @@ class DocumentRepository(
     /**
      * Elenco delle cartelle, in ordine. Al primo avvio crea quelle predefinite.
      *
-     * Se il file è illeggibile non propaga l'errore, perché senza cartelle
-     * l'app non saprebbe dove salvare nulla: ricostruisce l'elenco dalle
-     * predefinite più le cartelle a cui puntano ancora i documenti. Prima
-     * ricadeva sulle sole predefinite, e la prima modifica successiva
-     * cancellava per sempre le cartelle dell'utente.
-     *
-     * Il file illeggibile non si sovrascrive: si mette da parte, perché il
-     * guasto può essere passeggero (un Keystore che non risponde) e il
-     * contenuto ancora buono. E nessuna scrittura qui può far fallire la
-     * lettura: se il salvataggio non riesce, l'elenco vale comunque in
-     * memoria, invece di bloccare l'app a ogni avvio.
+     * Non fallisce mai, perché senza cartelle l'app non saprebbe dove salvare.
+     * Se il file non si legge, lo mette da parte (il guasto può essere
+     * passeggero e il contenuto ancora buono) e ricostruisce l'elenco dalle
+     * predefinite più le cartelle a cui puntano i documenti. Se non riesce a
+     * salvare, l'elenco vale comunque in memoria.
      */
-    suspend fun folders(): List<Folder> = lock.withLock { readFolders() }
+    suspend fun folders(): List<Folder> = processLock.withLock { readFolders() }
 
     /** Corpo di [folders], per chi ha già il lock. Può scrivere: migrazione e recupero. */
     private suspend fun readFolders(): List<Folder> = withContext(Dispatchers.IO) {
@@ -94,7 +84,7 @@ class DocumentRepository(
             // invece il file è sparito (messo da parte e poi non risalvato),
             // tornano anche le cartelle a cui puntano i documenti.
             val initial = recoverFolders()
-            runCatching { writeFolders(initial) }
+            runCatchingCancellable { writeFolders(initial) }
             return@withContext initial
         }
         val stored = runCatching {
@@ -103,17 +93,19 @@ class DocumentRepository(
             val recovered = recoverFolders()
             // Si salva l'elenco ricostruito solo se il vecchio è al sicuro.
             if (store.preserve(FOLDERS_FILE, "illeggibile-${System.currentTimeMillis()}") != null) {
-                runCatching { writeFolders(recovered) }
+                runCatchingCancellable { writeFolders(recovered) }
             }
             recovered
         }
 
-        // Il confronto è con il nome italiano, non con quello nella lingua
-        // corrente: gli archivi nati prima della traduzione avevano i nomi
-        // scritti in italiano, qualunque fosse la lingua del telefono.
+        // Negli archivi delle versioni non tradotte le predefinite hanno il
+        // nome scritto in italiano, qualunque sia la lingua del telefono:
+        // il confronto è con quello.
         val italian = context.withLanguage(AppLanguage.ITALIAN)
-        val migrated = ArchiveRules.migrateFolders(stored) { italian.getString(nameRes(it)) }
-        if (migrated != stored) runCatching { writeFolders(migrated) }
+        val migrated = ArchiveRules.migrateFolders(stored) { key ->
+            folderNameRes(key)?.let { italian.getString(it) }.orEmpty()
+        }
+        if (migrated != stored) runCatchingCancellable { writeFolders(migrated) }
         migrated.sortedBy { it.order }
     }
 
@@ -129,23 +121,15 @@ class DocumentRepository(
         store.write(FOLDERS_FILE, json.encodeToString(normalized).toByteArray())
     }
 
-    /**
-     * Confronto senza distinzione di maiuscole e con gli spazi tolti: "Fatture"
-     * e "fatture " sono la stessa cartella per un utente, e permetterle entrambe
-     * significa creare due posti indistinguibili dove cercare la stessa cosa.
-     */
-    suspend fun folderNameTaken(name: String, exceptId: String? = null): Boolean =
-        lock.withLock { nameTaken(name, readFolders(), exceptId) }
-
     private fun nameTaken(name: String, folders: List<Folder>, exceptId: String? = null): Boolean =
         ArchiveRules.folderNameTaken(name, folders, exceptId, ::displayName)
 
     /** Nome da mostrare: tradotto se predefinita, testuale se creata dall'utente. */
     fun displayName(folder: Folder): String =
-        folder.nameKey?.let { localized().getString(nameRes(it)) } ?: folder.name
+        folderNameRes(folder.nameKey)?.let { localized().getString(it) } ?: folder.name
 
     /** Null se il nome è vuoto o già in uso. */
-    suspend fun addFolder(name: String): List<Folder>? = lock.withLock {
+    suspend fun addFolder(name: String): List<Folder>? = processLock.withLock {
         val clean = name.trim()
         val current = readFolders()
         if (clean.isBlank() || nameTaken(clean, current)) return@withLock null
@@ -155,21 +139,15 @@ class DocumentRepository(
     }
 
     /**
-     * Elimina la cartella e sposta i suoi documenti in "Da ordinare".
-     * Cancellare in silenzio le scansioni contenute sarebbe la scelta peggiore:
-     * l'utente sta riordinando, non buttando via.
+     * Elimina la cartella e sposta i suoi documenti in "Da ordinare", che
+     * quindi non si può eliminare. I documenti spostati ricevono un nome unico
+     * nella cartella d'arrivo, come in [moveRecord].
      *
      * @return le cartelle rimaste, o null se la cartella non si può eliminare
      */
-    suspend fun deleteFolder(folderId: String): List<Folder>? = lock.withLock {
-        // "Da ordinare" è dove finiscono i documenti delle cartelle eliminate:
-        // senza, non ci sarebbe un posto dove metterli.
+    suspend fun deleteFolder(folderId: String): List<Folder>? = processLock.withLock {
         if (folderId == FOLDER_UNSORTED) return@withLock null
 
-        // Stessa invariante di [moveRecord]: in "Da ordinare" non possono
-        // finire due documenti con lo stesso nome. I titoli occupati si tengono
-        // in memoria e si aggiornano a ogni spostamento, invece di rileggere
-        // l'archivio per ogni documento.
         val all = records()
         val taken = ArchiveRules.takenTitles(all, FOLDER_UNSORTED).toMutableSet()
         all.filter { it.folderId == folderId }.forEach { record ->
@@ -182,22 +160,12 @@ class DocumentRepository(
         next
     }
 
-    /** Nome di risorsa per una chiave di cartella predefinita. */
-    private fun nameRes(key: String): Int = when (key) {
-        "folder_documents" -> R.string.folder_documents
-        "folder_cards" -> R.string.folder_cards
-        "folder_receipts" -> R.string.folder_receipts
-        "folder_invoices" -> R.string.folder_invoices
-        "folder_contracts" -> R.string.folder_contracts
-        else -> R.string.unsorted
-    }
-
     /**
      * Rinomina conservando la posizione: l'ordine non deve cambiare da solo.
      *
      * @return null se il nome è vuoto o già usato da un'altra cartella
      */
-    suspend fun renameFolder(folderId: String, newName: String): List<Folder>? = lock.withLock {
+    suspend fun renameFolder(folderId: String, newName: String): List<Folder>? = processLock.withLock {
         val clean = newName.trim()
         val current = readFolders()
         if (clean.isBlank() || nameTaken(clean, current, exceptId = folderId)) return@withLock null
@@ -211,7 +179,7 @@ class DocumentRepository(
     }
 
     /** Sposta una cartella di una posizione. Se è già in cima o in fondo, non cambia nulla. */
-    suspend fun moveFolder(folderId: String, delta: Int): List<Folder> = lock.withLock {
+    suspend fun moveFolder(folderId: String, delta: Int): List<Folder> = processLock.withLock {
         val current = readFolders().toMutableList()
         val i = current.indexOfFirst { it.id == folderId }
         val target = i + delta
@@ -261,11 +229,9 @@ class DocumentRepository(
      * Rimuove i file illeggibili e i blob collegati, dedotti dal prefisso: i
      * metadati che li elencavano sono proprio quelli che non si leggono.
      */
-    suspend fun purgeUnreadable(metaFiles: List<String>): Int = lock.withLock {
+    suspend fun purgeUnreadable(metaFiles: List<String>): Int = processLock.withLock {
         withContext(Dispatchers.IO) {
             var removed = 0
-            // Un'unica lettura della cartella: rileggerla a ogni metadato costava
-            // una scansione del filesystem per file rotto.
             val all = store.list()
             for (meta in metaFiles) {
                 val id = meta.removeSuffix(META_SUFFIX)
@@ -278,21 +244,14 @@ class DocumentRepository(
     }
 
     /**
-     * Titolo libero nella cartella di destinazione.
+     * Titolo libero nella cartella: "Bolletta", poi "Bolletta (2)" e così via.
      *
-     * Due documenti con lo stesso nome nella stessa cartella non sono un
-     * conflitto tecnico — sul disco ognuno è un UUID — ma per chi guarda
-     * l'elenco sì: due righe identiche, e nessun modo di sapere quale aprire.
-     * Quindi al secondo si aggiunge un numero, come fa qualunque gestore di
-     * file: "Bolletta", "Bolletta (2)", "Bolletta (3)".
+     * Sul disco ogni documento è un UUID, ma due righe uguali nello stesso
+     * elenco non si distinguono. Il confronto ignora maiuscole e spazi ai
+     * bordi; in cartelle diverse lo stesso nome è permesso. Il titolo passa
+     * prima da [fileTitle].
      *
-     * Il confronto ignora maiuscole e spazi ai bordi, perché "bolletta" e
-     * "Bolletta " sono lo stesso nome per chiunque tranne che per un `equals`.
-     * Cartelle diverse non si parlano: lì un nome ripetuto è normale, come in
-     * due directory qualsiasi.
-     *
-     * @param exceptId documento da non considerare, per la rinomina: altrimenti
-     *   un documento risulterebbe in conflitto con se stesso.
+     * @param exceptId documento da non considerare: quello che si sta rinominando
      */
     suspend fun uniqueTitle(title: String, folderId: String, exceptId: String? = null): String =
         withContext(Dispatchers.IO) {
@@ -300,24 +259,20 @@ class DocumentRepository(
         }
 
     /**
-     * Titolo ripulito per l'uso come nome file, con il nome di ripiego nella
-     * lingua dell'app se non resta nulla.
-     *
-     * Anche un titolo digitato a mano passa dal mascheramento delle carte: il
-     * titolo è il nome del PDF condiviso ed esportato, e lì il numero
-     * completo uscirebbe dall'archivio cifrato.
+     * Titolo usabile come nome file: numeri di carta mascherati (il titolo è il
+     * nome del PDF condiviso ed esportato, fuori dall'archivio cifrato),
+     * caratteri vietati sostituiti, e il nome di ripiego se non resta nulla.
      */
     private fun fileTitle(raw: String): String =
         ArchiveRules.cleanTitle(FieldExtractor.redactPaymentNumbers(raw))
             .ifBlank { localized().getString(R.string.scan_default_name) }
 
     /**
-     * Salva pagine, PDF e metadati come un'unica unità. Se fallisce a metà
-     * ripulisce: meglio nessun documento che una scansione orfana senza
-     * metadati, invisibile nella UI ma presente su disco.
+     * Salva pagine, PDF e metadati come un'unica unità: se fallisce a metà
+     * cancella ciò che ha scritto, così non restano file senza metadati.
      *
-     * Il titolo passa da [uniqueTitle]: il nome effettivo del documento è
-     * quello del record restituito, non necessariamente quello richiesto.
+     * Il PDF si genera dalle pagine attuali. Il titolo passa da [uniqueTitle]:
+     * il nome effettivo è quello del record restituito.
      */
     suspend fun save(
         title: String,
@@ -329,16 +284,11 @@ class DocumentRepository(
         scanMode: ScanMode = ScanMode.DOCUMENT,
         fitMode: FitMode = FitMode.TRUE_SCALE,
     ): DocumentRecord = withContext(Dispatchers.IO) {
-        // Il PDF viene generato ora dalle pagine effettive, non ereditato dalla
-        // sessione di scansione: così resta allineato anche dopo che l'utente ha
-        // eliminato o aggiunto pagine in revisione.
-        // Le modalità a due facciate compongono un A4 in scala fisica reale;
-        // il documento normale segue l'orientamento delle pagine.
+        // Le modalità a due facciate compongono un A4 in scala reale, senza
+        // ripiego su PdfBuilder: un PDF a due pagine sembrerebbe giusto e
+        // nasconderebbe l'errore.
         val format = scanMode.format
         val pdfBytes = if (format != null) {
-            // Nessun ripiego su PdfBuilder: se la composizione A4 non riesce
-            // meglio nessun PDF che un PDF a due pagine indistinguibile da un
-            // documento normale, che è esattamente il bug che nasconderebbe.
             A4Composer.build(context, pageUris, format, fitMode)
         } else {
             PdfBuilder.build(context, pageUris)
@@ -362,11 +312,10 @@ class DocumentRepository(
                 name
             }
 
-            // Il nome si risolve sotto lock, subito prima di scrivere i
-            // metadati: due salvataggi ravvicinati con lo stesso nome non
-            // possono più prendere entrambi "Bolletta". Pagine e PDF si
-            // scrivono prima, fuori dal lock, perché sono la parte lenta.
-            lock.withLock {
+            // Il nome si sceglie sotto lock, subito prima dei metadati, così due
+            // salvataggi ravvicinati non prendono lo stesso nome. Pagine e PDF,
+            // la parte lenta, si scrivono prima e fuori dal lock.
+            processLock.withLock {
                 val record = DocumentRecord(
                     id = id,
                     title = uniqueTitle(title, folderId),
@@ -403,20 +352,16 @@ class DocumentRepository(
     }
 
     /**
-     * Modifica un documento partendo da com'è adesso su disco, non da una
-     * copia tenuta dall'interfaccia.
-     *
-     * Prima il ViewModel riceveva il documento mostrato a schermo e lo
-     * riscriveva per intero: due tocchi ravvicinati partivano dalla stessa
-     * copia, e il secondo annullava il primo. Qui la lettura e la scrittura
-     * stanno sotto lo stesso lock.
+     * Modifica un documento partendo da com'è su disco, con lettura e
+     * scrittura sotto lo stesso lock: due modifiche ravvicinate si applicano
+     * una dopo l'altra, senza che la seconda cancelli la prima.
      *
      * @param transform la modifica; se restituisce il documento invariato non si scrive nulla
      * @return il documento aggiornato, o null se non c'è stato nulla da cambiare
      *   (documento eliminato nel frattempo, o modifica già senza effetto)
      */
     suspend fun editRecord(id: String, transform: (DocumentRecord) -> DocumentRecord): DocumentRecord? =
-        lock.withLock {
+        processLock.withLock {
             val current = readRecord(id) ?: return@withLock null
             val updated = transform(current)
             if (updated == current) return@withLock null
@@ -425,13 +370,11 @@ class DocumentRepository(
         }
 
     /**
-     * Rinomina un documento, numerando il nome se nella sua cartella è già
-     * usato. `exceptId` evita che il documento vada in conflitto con se
-     * stesso quando il nome resta com'era.
+     * Rinomina un documento, numerando il nome se nella sua cartella è già usato.
      *
      * @return il documento aggiornato, o null se nel frattempo è stato eliminato
      */
-    suspend fun renameRecord(id: String, newTitle: String): DocumentRecord? = lock.withLock {
+    suspend fun renameRecord(id: String, newTitle: String): DocumentRecord? = processLock.withLock {
         val current = readRecord(id) ?: return@withLock null
         val updated = current.copy(title = uniqueTitle(newTitle, current.folderId, exceptId = id))
         writeRecord(updated)
@@ -439,13 +382,12 @@ class DocumentRepository(
     }
 
     /**
-     * Sposta un documento in un'altra cartella dopo il salvataggio.
+     * Sposta un documento in un'altra cartella. Il nome si ricontrolla nella
+     * cartella d'arrivo, dove potrebbe essere già usato.
      *
-     * Il titolo si ricontrolla contro la cartella d'arrivo: un nome che era
-     * libero dov'era può essere già occupato dove va, e l'invariante è che due
-     * documenti nella stessa cartella non si chiamino allo stesso modo.
+     * @return il documento aggiornato, o null se nel frattempo è stato eliminato
      */
-    suspend fun moveRecord(id: String, folderId: String): DocumentRecord? = lock.withLock {
+    suspend fun moveRecord(id: String, folderId: String): DocumentRecord? = processLock.withLock {
         val current = readRecord(id) ?: return@withLock null
         val updated = current.copy(
             folderId = folderId,
@@ -456,7 +398,7 @@ class DocumentRepository(
     }
 
     /** Cancella metadati, pagine e PDF di un documento. Gli errori sui singoli file sono ignorati. */
-    suspend fun deleteRecord(record: DocumentRecord) = lock.withLock {
+    suspend fun deleteRecord(record: DocumentRecord) = processLock.withLock {
         withContext(Dispatchers.IO) {
             (record.pageFiles + listOfNotNull(record.pdfFile) + record.metaFile)
                 .forEach { runCatching { store.delete(it) } }
@@ -476,10 +418,6 @@ class DocumentRepository(
             val name = record.pageFiles.getOrNull(index) ?: return@withContext null
             runCatching { Images.decodeSampled(store.read(name), reqWidth) }.getOrNull()
         }
-
-    /** Ricerca full-text sul testo OCR conservato, più titolo e campi. */
-    fun search(records: List<DocumentRecord>, query: String): List<DocumentRecord> =
-        ArchiveRules.search(records, query)
 
     /**
      * Scrive il PDF decifrato su una Uri scelta dall'utente via SAF: la
@@ -546,14 +484,8 @@ class DocumentRepository(
     }
 
     /**
-     * PDF di una scansione non ancora salvata, pronto da condividere.
-     *
-     * Non tocca l'archivio: niente cifratura delle pagine, niente metadati. Chi
-     * condivide vuole mandare il documento, non necessariamente conservarlo, e
-     * salvarlo comunque significherebbe farlo aspettare per un lavoro che non ha
-     * chiesto.
-     *
-     * La copia in chiaro vive in cacheDir/condivisi e viene cancellata al
+     * PDF di una scansione non ancora salvata, pronto da condividere. Non tocca
+     * l'archivio. La copia in chiaro sta in cacheDir/condivisi e sparisce al
      * rientro nell'app: vedi [clearShareCache].
      */
     suspend fun pdfForSharing(
@@ -574,18 +506,12 @@ class DocumentRepository(
         }.getOrNull()
     }
 
-    /**
-     * PDF di un documento già in archivio, decifrato in una copia condivisibile.
-     *
-     * Vale lo stesso avvertimento dell'altra forma: la copia è in chiaro, sta
-     * in cacheDir/condivisi e sparisce al rientro nell'app.
-     */
+    /** PDF di un documento in archivio, decifrato nella stessa cartella temporanea dell'altra forma. */
     suspend fun pdfForSharing(record: DocumentRecord): Uri? = withContext(Dispatchers.IO) {
         val pdfName = record.pdfFile ?: return@withContext null
         runCatching {
             val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-            // Il nome del file è quello che vedrà il destinatario, quindi usiamo
-            // il titolo del documento e non l'UUID interno.
+            // Il destinatario vede il nome del file: il titolo, non l'UUID.
             val out = File(dir, "${fileTitle(record.title)}.pdf")
             out.writeBytes(store.read(pdfName))
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)

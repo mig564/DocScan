@@ -22,11 +22,10 @@ import it.example.docscan.data.CardStyle
 import it.example.docscan.data.ThemeMode
 
 /**
- * Gli schemi Material si costruiscono ora a partire dall'accento scelto.
+ * Schema Material per l'accento scelto, chiaro o scuro.
  *
- * Erano due costanti perché il colore era uno solo. Con quattro accenti
- * diventerebbero otto costanti, quindi li si costruisce al volo e si ricordano:
- * l'utente cambia colore una volta ogni tanto, non a ogni fotogramma.
+ * Si costruisce al volo invece di tenere otto costanti (quattro accenti per
+ * due temi): l'utente cambia colore di rado, non a ogni fotogramma.
  */
 private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
     val t = tonesFor(accent, dark)

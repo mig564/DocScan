@@ -1,0 +1,174 @@
+package it.example.docscan.ui
+
+import it.example.docscan.R
+import it.example.docscan.data.ArchiveRules
+import it.example.docscan.data.DocumentRepository
+import it.example.docscan.data.Folder
+import it.example.docscan.data.runCatchingCancellable
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Libreria e cartelle: cosa si vede, come si filtra, e le operazioni sulle
+ * cartelle. Tiene anche il caricamento dell'archivio, che gli altri
+ * controller usano dopo ogni modifica.
+ */
+class LibraryController(private val ctx: ControllerContext) {
+
+    private val repo get() = ctx.repo
+    private val strings get() = ctx.strings
+    private val library get() = ctx.state.value.library
+
+    /** Ricarica cartelle e documenti. */
+    fun refresh() {
+        ctx.scope.launch {
+            val folders = repo.folders()
+            reloadRecords()
+            ctx.updateLibrary { copy(folders = folders, loading = false) }
+        }
+    }
+
+    /**
+     * Ricarica i documenti, insieme all'elenco dei file illeggibili.
+     * Unico punto di caricamento: ogni modifica all'archivio passa da qui.
+     */
+    suspend fun reloadRecords() {
+        val archive = runCatchingCancellable { repo.loadArchive() }
+            .getOrDefault(DocumentRepository.ArchiveContents(emptyList(), emptyList()))
+        ctx.updateLibrary { copy(records = archive.records, unreadable = archive.unreadable) }
+    }
+
+    // ------------------------------------------------------------ Navigazione
+
+    fun setQuery(query: String) = ctx.updateLibrary { copy(query = query) }
+
+    fun setFilter(folderId: String) = ctx.updateLibrary { copy(filter = folderId) }
+
+    fun toggleEditing() = ctx.updateLibrary { copy(editing = !editing) }
+
+    fun openFolder(folder: Folder) = ctx.state.update {
+        it.copy(screen = Screen.FOLDER, library = it.library.copy(openFolder = folder))
+    }
+
+    fun closeFolder() = ctx.state.update {
+        it.copy(screen = Screen.LIBRARY, library = it.library.copy(openFolder = null))
+    }
+
+    fun setSortField(field: SortField) = ctx.updateLibrary { copy(sortField = field) }
+
+    fun toggleSortDirection() = ctx.updateLibrary { copy(sortAscending = !sortAscending) }
+
+    // ---------------------------------------------------------------- Cartelle
+
+    fun startFolderCreate() = ctx.updateDialogs { copy(creatingFolder = true) }
+
+    fun cancelFolderCreate() = ctx.updateDialogs { copy(creatingFolder = false) }
+
+    fun startFolderRename(folder: Folder) = ctx.updateDialogs { copy(renamingFolder = folder) }
+
+    fun cancelFolderRename() = ctx.updateDialogs { copy(renamingFolder = null) }
+
+    /**
+     * Errore da mostrare nel dialogo del nome, o null se il nome va bene.
+     * Il confronto è sul nome mostrato, come nel repository: le cartelle
+     * predefinite hanno il nome nella chiave tradotta, non nel campo `name`.
+     */
+    fun folderNameError(name: String, exceptId: String? = null): String? {
+        val res = strings.resources
+        return when {
+            name.isBlank() -> strings.get(R.string.msg_name_empty)
+            ArchiveRules.folderNameTaken(name, library.folders, exceptId) { folderName(res, it) } ->
+                strings.get(R.string.msg_name_taken)
+            else -> null
+        }
+    }
+
+    fun createFolder(name: String) {
+        ctx.scope.launch {
+            val folders = repo.addFolder(name) ?: return@launch ctx.toast(strings.get(R.string.msg_name_invalid))
+            ctx.updateLibrary { copy(folders = folders) }
+            ctx.updateDialogs { copy(creatingFolder = false) }
+            ctx.toast(strings.get(R.string.msg_folder_created, name.trim()))
+        }
+    }
+
+    /**
+     * Rinomina una cartella. La cartella aperta è una copia presa all'apertura,
+     * quindi si aggiorna anche lei. Il filtro lavora sugli id e resta valido.
+     */
+    fun renameFolder(folder: Folder, newName: String) {
+        ctx.scope.launch {
+            val folders = repo.renameFolder(folder.id, newName)
+                ?: return@launch ctx.toast(strings.get(R.string.msg_name_invalid))
+            val renamed = folders.firstOrNull { it.id == folder.id }
+            ctx.updateLibrary {
+                copy(folders = folders, openFolder = if (openFolder?.id == folder.id) renamed else openFolder)
+            }
+            ctx.updateDialogs { copy(renamingFolder = null) }
+            ctx.toast(strings.get(R.string.msg_folder_renamed))
+        }
+    }
+
+    /** "Da ordinare" raccoglie i documenti delle cartelle eliminate, quindi resta. */
+    fun canDeleteFolder(folder: Folder): Boolean = folder.id != DocumentRepository.FOLDER_UNSORTED
+
+    /** Chiede conferma, dicendo quanti documenti verranno spostati. */
+    fun askDeleteFolder(folder: Folder) {
+        if (!canDeleteFolder(folder)) return
+        val count = library.records.count { it.folderId == folder.id }
+        ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Folder(folder, count)) }
+    }
+
+    /**
+     * Elimina una cartella e sposta i suoi documenti in "Da ordinare": chi
+     * riordina l'archivio non si aspetta di perdere scansioni. Filtro e
+     * cartella aperta che puntavano alla cartella eliminata tornano a "tutte".
+     */
+    fun deleteFolder(folder: Folder) {
+        ctx.scope.launch {
+            val folders = repo.deleteFolder(folder.id) ?: return@launch
+            reloadRecords()
+            val wasOpen = library.openFolder?.id == folder.id
+            ctx.state.update {
+                it.copy(
+                    screen = if (wasOpen && it.screen == Screen.FOLDER) Screen.LIBRARY else it.screen,
+                    library = it.library.copy(
+                        folders = folders,
+                        filter = if (it.library.filter == folder.id) LibraryUi.FILTER_ALL else it.library.filter,
+                        openFolder = if (wasOpen) null else it.library.openFolder,
+                    ),
+                    toast = strings.get(R.string.msg_folder_deleted),
+                )
+            }
+        }
+    }
+
+    /** Sposta una cartella di una posizione nell'elenco. */
+    fun moveFolder(folder: Folder, delta: Int) {
+        ctx.scope.launch {
+            val folders = repo.moveFolder(folder.id, delta)
+            ctx.updateLibrary { copy(folders = folders) }
+        }
+    }
+
+    // ---------------------------------------------------- File danneggiati
+
+    fun askPurgeUnreadable() {
+        if (library.unreadable.isEmpty()) return
+        ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Unreadable) }
+    }
+
+    /**
+     * Elimina i file illeggibili. Mai in automatico: potrebbero essere
+     * recuperabili da un backup del telefono.
+     */
+    fun purgeUnreadable() {
+        val files = library.unreadable
+        if (files.isEmpty()) return
+        ctx.scope.launch {
+            val removed = repo.purgeUnreadable(files)
+            reloadRecords()
+            ctx.toast(strings.plural(R.plurals.msg_purged, removed, removed))
+        }
+    }
+}

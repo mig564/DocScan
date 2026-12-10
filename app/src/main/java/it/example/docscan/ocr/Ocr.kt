@@ -5,7 +5,7 @@ import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.CancellationException
+import it.example.docscan.data.runCatchingCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -47,26 +47,11 @@ class Ocr {
                 .addOnFailureListener { cont.resumeWithException(it) }
         }
 
-    /**
-     * Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non
-     * si legge conta come vuota.
-     *
-     * L'annullamento invece passa: con `runCatching` veniva inghiottito come
-     * un errore qualsiasi, e una lettura annullata continuava pagina per pagina.
-     */
-    suspend fun readAllLines(context: Context, imageUris: List<Uri>): List<String> {
-        val all = mutableListOf<String>()
-        for (uri in imageUris) {
-            all += try {
-                readLines(context, uri)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            }
+    /** Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non si legge conta come vuota. */
+    suspend fun readAllLines(context: Context, imageUris: List<Uri>): List<String> =
+        imageUris.flatMap { uri ->
+            runCatchingCancellable { readLines(context, uri) }.getOrDefault(emptyList())
         }
-        return all
-    }
 
     /** Rilascia il riconoscitore. Da chiamare quando il ViewModel viene distrutto. */
     fun close() = recognizer.close()
