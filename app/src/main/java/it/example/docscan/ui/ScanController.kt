@@ -86,14 +86,12 @@ class ScanController(
         },
     )
 
-    /** Didascalia del pannello, presente in ogni modalità così l'altezza non cambia. */
-    fun scanStepLabel(): String = strings.get(
-        when {
-            !scan.mode.isTwoSided -> R.string.step_document
-            scan.pending?.pageUris.isNullOrEmpty() -> R.string.step_one_of_two
-            else -> R.string.step_two_of_two
-        },
-    )
+    /** Passo delle modalità a due facciate; null per i documenti, che non ne hanno. */
+    fun scanStepLabel(): String? = when {
+        !scan.mode.isTwoSided -> null
+        scan.pending?.pageUris.isNullOrEmpty() -> strings.get(R.string.step_one_of_two)
+        else -> strings.get(R.string.step_two_of_two)
+    }
 
     /**
      * Pagine per sessione dello scanner. Nelle modalità a due facciate è una:

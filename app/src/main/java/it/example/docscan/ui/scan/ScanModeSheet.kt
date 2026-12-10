@@ -64,7 +64,8 @@ fun ScanModeSheet(
     onStart: () -> Unit,
     onDismiss: () -> Unit,
     buttonLabel: String,
-    stepLabel: String,
+    /** Passo delle modalità a due facciate ("1 di 2"); null per i documenti. */
+    stepLabel: String?,
 ) {
     BottomSheet(
         onDismiss = onDismiss,
@@ -142,8 +143,10 @@ fun ScanModeSheet(
                 )
             }
 
+            // Senza passo resta una riga vuota: il pannello ha la stessa altezza
+            // in tutte le modalità.
             Text(
-                text = stepLabel,
+                text = stepLabel.orEmpty(),
                 fontSize = TextMeta,
                 color = OnSurfaceFaint,
                 textAlign = TextAlign.Center,

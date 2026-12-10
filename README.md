@@ -15,7 +15,9 @@ with on-device OCR, and keeps everything encrypted on the phone.
   single A4 sheet, printed at true 1:1 scale.
 - On-device OCR that extracts Italian tax codes, MRZ lines, IBANs, VAT numbers,
   totals and dates.
-- AES-256-GCM encrypted archive, organised into folders.
+- AES-256-GCM encrypted archive, organised into folders. The scanner's
+  unencrypted pages are deleted as soon as a scan is saved or discarded, and
+  card numbers are masked before anything is stored.
 - Full-text search across scans.
 - PDF export and sharing.
 - Interface in Italian or English, or following the phone's language.
@@ -84,6 +86,7 @@ DocScan/
         │   │       ├── OverlayPhase.kt         enter and exit of overlays
         │   │       ├── Components.kt           card thumbnails, filter chips
         │   │       ├── DocumentActionsSheet.kt long-press menu, name dialog
+        │   │       ├── ConfirmDialog.kt        confirmation of deletions
         │   │       ├── FolderPickerSheet.kt    folder picker
         │   │       ├── library/LibraryScreen.kt   main screen
         │   │       ├── folder/FolderScreen.kt     folder contents
@@ -109,7 +112,6 @@ DocScan/
             ├── data/TitleNumberingTest.kt    duplicate title numbering
             ├── data/SearchTest.kt            full-text search
             ├── data/FolderNameTest.kt        folder name uniqueness
-            ├── data/FolderNameKeyTest.kt     migration of default folder names
             ├── data/DocumentRecordTest.kt    review badge, pages vs sheets
             ├── data/ImagesTest.kt            downsampling factor
             ├── data/TitleCleanTest.kt        titles usable as file names
@@ -171,11 +173,10 @@ under test, state what is expected — and the method name says the expected
 behaviour in words, so a red test reads as a sentence about what broke.
 
 One rule worth keeping: **a test calls the real function, it never re-implements
-it.** Two of these tests used to hold their own copy of the repository logic,
-and one copy had already fallen behind by two folders while still passing. That
-is why the pure rules now live in `ArchiveRules.kt`, separate from the
-repository that reads and writes files: the repository keeps the disk and the
-resources, the rules can be called directly from a test.
+it.** A copy of the logic inside a test keeps passing when the original
+changes. That is why the pure rules live in `ArchiveRules.kt` and
+`LibraryViews.kt`, separate from the code that touches files and resources:
+the tests call them directly.
 
 What is covered today:
 
@@ -186,7 +187,6 @@ What is covered today:
 | `TitleNumberingTest` | two identical rows in the same folder |
 | `SearchTest` | documents that exist but cannot be found |
 | `FolderNameTest` | two folders that look like the same folder |
-| `FolderNameKeyTest` | default folders stuck in Italian after a language change |
 | `DocumentRecordTest` | wrong review badge; a two-sided card counted as two pages |
 | `ImagesTest` | out-of-memory on long documents; scans too blurry to read |
 | `TitleCleanTest` | titles that break export or sharing as file names |

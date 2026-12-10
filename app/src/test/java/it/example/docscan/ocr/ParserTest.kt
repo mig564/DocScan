@@ -355,8 +355,8 @@ class ParserTest {
 
     @Test
     fun `una prosa con parole che contengono le chiavi resta generica`() {
-        // "attiva" e "definitiva" contengono "iva", "subtotale" non c'è: prima
-        // bastavano due sottostringhe per sembrare un documento commerciale.
+        // "attiva", "definitiva" e "privacy" contengono "iva", ma non sono
+        // segnali di un documento commerciale.
         val testo = listOf(
             "La versione definitiva del regolamento",
             "entra in vigore dopo la fase attiva di consultazione.",

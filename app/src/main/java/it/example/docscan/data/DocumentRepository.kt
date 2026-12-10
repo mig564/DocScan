@@ -24,7 +24,8 @@ import kotlinx.serialization.json.Json
  *   folders.enc     elenco delle cartelle
  *   {id}.meta.enc   metadati del documento
  *   {id}.p0.enc     JPEG pagina 1
- *   {id}.pdf.enc    PDF prodotto dallo scanner
+ *   {id}.pdf.enc    PDF composto dall'app (PdfBuilder o A4Composer)
+ *   folders.enc.illeggibile-{ms}  elenco cartelle messo da parte perché illeggibile
  */
 class DocumentRepository(
     private val context: Context,
@@ -77,7 +78,7 @@ class DocumentRepository(
      */
     suspend fun folders(): List<Folder> = processLock.withLock { readFolders() }
 
-    /** Corpo di [folders], per chi ha già il lock. Può scrivere: migrazione e recupero. */
+    /** Corpo di [folders], per chi ha già il lock. Può scrivere: primo avvio e recupero. */
     private suspend fun readFolders(): List<Folder> = withContext(Dispatchers.IO) {
         if (!store.exists(FOLDERS_FILE)) {
             // Al primo avvio non ci sono documenti, e sono le predefinite. Se
@@ -97,16 +98,7 @@ class DocumentRepository(
             }
             recovered
         }
-
-        // Negli archivi delle versioni non tradotte le predefinite hanno il
-        // nome scritto in italiano, qualunque sia la lingua del telefono:
-        // il confronto è con quello.
-        val italian = context.withLanguage(AppLanguage.ITALIAN)
-        val migrated = ArchiveRules.migrateFolders(stored) { key ->
-            folderNameRes(key)?.let { italian.getString(it) }.orEmpty()
-        }
-        if (migrated != stored) runCatchingCancellable { writeFolders(migrated) }
-        migrated.sortedBy { it.order }
+        stored.sortedBy { it.order }
     }
 
     /** Predefinite più le cartelle a cui puntano i documenti in archivio. */

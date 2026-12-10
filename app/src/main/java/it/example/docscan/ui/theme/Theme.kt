@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.remember
@@ -70,9 +69,9 @@ private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
     }
 }
 
-// Roboto è il font di sistema Android, non serve impacchettarlo. Per i valori
-// monospace uso FontFamily.Monospace invece di Roboto Mono: evita di dipendere
-// da un .ttf negli asset, che è una fonte classica di build rotte.
+// Roboto è il font di sistema Android, non serve impacchettarlo. Il monospazio
+// (FontFamily.Monospace, anche lui di sistema) si usa solo per i valori che sono
+// codici: codice fiscale, IBAN, partita IVA, numero documento.
 private val DocScanTypography = Typography(
     headlineMedium = TextStyle(fontSize = TextDisplay, fontWeight = FontWeight.Normal),
     titleLarge = TextStyle(fontSize = TextTitle, fontWeight = FontWeight.Normal),
@@ -81,11 +80,7 @@ private val DocScanTypography = Typography(
     bodyLarge = TextStyle(fontSize = TextBody, fontWeight = FontWeight.Normal),
     bodyMedium = TextStyle(fontSize = TextBody, fontWeight = FontWeight.Normal),
     bodySmall = TextStyle(fontSize = TextLabel, fontWeight = FontWeight.Normal),
-    labelSmall = TextStyle(
-        fontSize = TextMeta,
-        fontWeight = FontWeight.Normal,
-        fontFamily = FontFamily.Monospace,
-    ),
+    labelSmall = TextStyle(fontSize = TextMeta, fontWeight = FontWeight.Normal),
 )
 
 /**
