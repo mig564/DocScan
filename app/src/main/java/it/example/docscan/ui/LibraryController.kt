@@ -24,7 +24,7 @@ class LibraryController(private val ctx: ControllerContext) {
         ctx.scope.launch {
             val folders = repo.folders()
             reloadRecords()
-            ctx.updateLibrary { copy(folders = folders, loading = false) }
+            ctx.updateLibrary { copy(folders = folders) }
         }
     }
 

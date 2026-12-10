@@ -62,7 +62,7 @@ data class DocumentRecord(
      * Se un giorno si toglie la ricerca, va tolto anche questo campo.
      */
     val searchText: String = "",
-    /** Serve a rigenerare il PDF con la stessa geometria dopo una modifica. */
+    /** Modalità e adattamento della scansione: il dettaglio li usa per mostrare il foglio A4. */
     val scanMode: ScanMode = ScanMode.DOCUMENT,
     val fitMode: FitMode = FitMode.TRUE_SCALE,
 ) {

@@ -53,6 +53,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
+import it.example.docscan.data.FieldKey
 import it.example.docscan.data.FitMode
 import it.example.docscan.ui.AnimatedDialog
 import it.example.docscan.ui.BackButton
@@ -350,6 +352,7 @@ private fun DataTab(
                 FieldRow(
                     label = fieldLabel(field.label),
                     value = field.value,
+                    isCode = field.label in CODE_FIELDS,
                     needsReview = field.needsReview,
                     confidencePercent = field.confidencePercent,
                     onChange = { onFieldChange(index, it) },
@@ -408,6 +411,9 @@ private fun SummaryBanner(record: DocumentRecord) {
     }
 }
 
+/** Campi il cui valore è un codice da confrontare carattere per carattere: si mostrano in monospazio. */
+private val CODE_FIELDS = setOf(FieldKey.TAX_CODE, FieldKey.IBAN, FieldKey.VAT_NUMBER, FieldKey.DOCUMENT_NUMBER)
+
 /**
  * Riga di campo modificabile. Correggere un valore porta la confidenza al
  * massimo: un dato confermato da una persona è più affidabile dell'OCR.
@@ -416,6 +422,7 @@ private fun SummaryBanner(record: DocumentRecord) {
 private fun FieldRow(
     label: String,
     value: String,
+    isCode: Boolean,
     needsReview: Boolean,
     confidencePercent: Int,
     onChange: (String) -> Unit,
@@ -455,7 +462,12 @@ private fun FieldRow(
                     SmallAction(stringResource(R.string.confirm), Accent) { onChange(draft); editing = false }
                 }
             } else {
-                Text(value, fontSize = TextBody, color = OnSurface)
+                Text(
+                    text = value,
+                    fontSize = TextBody,
+                    fontFamily = if (isCode) FontFamily.Monospace else FontFamily.Default,
+                    color = OnSurface,
+                )
                 if (needsReview) {
                     Row(
                         modifier = Modifier

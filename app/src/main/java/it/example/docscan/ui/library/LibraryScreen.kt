@@ -69,7 +69,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,22 +189,15 @@ fun LibraryScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.library_title), fontSize = TextDisplay, color = OnSurface)
-                    // I dati sotto il titolo passano al monospazio maiuscolo.
-                    // Il titolo con sottotitolo grigio è la coppia che ogni
-                    // interfaccia generata mette in cima a ogni schermata: la
-                    // stessa informazione, trattata come un dato d'archivio
-                    // invece che come una frase, smette di somigliarci.
                     Text(
                         text = stringResource(
                             R.string.library_subtitle,
                             pluralStringResource(R.plurals.scan_count, library.records.size, library.records.size),
                             pluralStringResource(R.plurals.page_count, totalPages, totalPages),
-                        ).uppercase(),
-                        fontSize = TextMeta,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 0.5.sp,
+                        ),
+                        fontSize = TextLabel,
                         color = OnSurfaceFaint,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 EditToggle(editing = library.editing, onClick = onToggleEditing)
@@ -560,25 +552,18 @@ private fun Shelf(
                 .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Il nome della mensola segue lo stile delle carte. Sottolineate:
-            // etichetta d'archivio in monospazio maiuscolo, come i filtri e i
-            // dati sotto il titolo. Arrotondate: titolo di sezione normale.
-            val archival = LocalCardStyle.current == CardStyle.UNDERLINED
             Text(
-                text = if (archival) folderName(folder).uppercase() else folderName(folder),
-                fontSize = if (archival) TextMeta else TextBody,
-                fontFamily = if (archival) FontFamily.Monospace else FontFamily.Default,
-                fontWeight = if (archival) FontWeight.Normal else FontWeight.Medium,
-                letterSpacing = if (archival) 0.8.sp else 0.sp,
-                color = if (archival) OnSurfaceVariant else OnSurface,
+                text = folderName(folder),
+                fontSize = TextBody,
+                fontWeight = FontWeight.Medium,
+                color = OnSurface,
                 modifier = Modifier.clickable(enabled = !editing, onClick = onOpenFolder),
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text = docs.size.toString(),
-                fontSize = TextMeta,
-                fontFamily = FontFamily.Monospace,
-                color = if (archival) OnSurfaceGhost else OnSurfaceFaint,
+                fontSize = TextLabel,
+                color = OnSurfaceFaint,
             )
             Spacer(Modifier.weight(1f))
             if (editing) {
@@ -728,7 +713,6 @@ private fun DocCard(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () ->
         Text(
             text = "${doc.pageLabel()} · ${formatDate(doc.createdAtEpochMs, "dMMM")}",
             fontSize = TextMeta,
-            fontFamily = FontFamily.Monospace,
             color = OnSurfaceFaint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

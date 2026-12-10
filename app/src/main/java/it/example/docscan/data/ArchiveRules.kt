@@ -54,38 +54,6 @@ object ArchiveRules {
     }
 
     /**
-     * Chiave attesa per ogni cartella predefinita, usata dalla migrazione.
-     * Derivata da [defaultFolders], così una nuova cartella predefinita entra
-     * anche nella migrazione.
-     */
-    val defaultKeys: Map<String, String> =
-        defaultFolders().mapNotNull { folder -> folder.nameKey?.let { folder.id to it } }.toMap()
-
-    /**
-     * Assegna la chiave alle cartelle predefinite che non ce l'hanno ancora.
-     *
-     * Negli archivi delle versioni non tradotte le predefinite hanno il nome
-     * scritto in italiano e nessuna chiave. Se il nome coincide ancora con quello
-     * predefinito la cartella non è mai stata rinominata, quindi riceve la
-     * chiave e da lì in poi si traduce; se è stato cambiato è dell'utente e
-     * resta esattamente com'è.
-     *
-     * @param originalName da chiave a nome predefinito nella lingua corrente
-     */
-    fun migrateFolders(
-        stored: List<Folder>,
-        originalName: (key: String) -> String,
-    ): List<Folder> = stored.map { folder ->
-        val key = defaultKeys[folder.id]
-        when {
-            folder.nameKey != null || key == null -> folder
-            folder.name.isBlank() || folder.name == originalName(key) ->
-                folder.copy(name = "", nameKey = key)
-            else -> folder
-        }
-    }
-
-    /**
      * Confronto senza distinzione di maiuscole e con gli spazi tolti: "Fatture"
      * e "fatture " sono la stessa cartella per un utente, e permetterle
      * entrambe significa creare due posti indistinguibili dove cercare la

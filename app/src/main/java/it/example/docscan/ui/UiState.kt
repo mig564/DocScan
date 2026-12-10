@@ -67,7 +67,6 @@ data class ScanUi(
 
 /** Archivio: cosa contiene e come lo si sta guardando. */
 data class LibraryUi(
-    val loading: Boolean = true,
     val folders: List<Folder> = emptyList(),
     val records: List<DocumentRecord> = emptyList(),
     /** File dell'archivio che non si riesce a decifrare o interpretare. */

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +73,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -471,7 +471,8 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
                 Text(
                     text = "${pending.selectedPage + 1} / ${pending.pageCount}",
                     fontSize = TextMeta,
-                    fontFamily = FontFamily.Monospace,
+                    // Cifre a larghezza fissa: il contatore non cambia larghezza sfogliando.
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                     color = Color.White,
                 )
             }
@@ -565,7 +566,7 @@ private fun PageThumb(index: Int, selected: Boolean, pending: PendingScan, onCli
         Text(
             text = "${index + 1}",
             fontSize = TextMeta,
-            fontFamily = FontFamily.Monospace,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
             color = if (selected) Accent else OnSurfaceFaint,
         )
     }
