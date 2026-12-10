@@ -5,6 +5,7 @@ import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -46,11 +47,23 @@ class Ocr {
                 .addOnFailureListener { cont.resumeWithException(it) }
         }
 
-    /** Righe di tutte le pagine, nell'ordine di scansione. */
+    /**
+     * Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non
+     * si legge conta come vuota.
+     *
+     * L'annullamento invece passa: con `runCatching` veniva inghiottito come
+     * un errore qualsiasi, e una lettura annullata continuava pagina per pagina.
+     */
     suspend fun readAllLines(context: Context, imageUris: List<Uri>): List<String> {
         val all = mutableListOf<String>()
         for (uri in imageUris) {
-            all += runCatching { readLines(context, uri) }.getOrDefault(emptyList())
+            all += try {
+                readLines(context, uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
         }
         return all
     }

@@ -145,6 +145,8 @@
     <string name="folder_documents">Documents and forms</string>
     <string name="folder_cards">Cards</string>
     <string name="folder_receipts">Receipts</string>
+    <!-- Nome provvisorio di una cartella ricreata dai documenti quando l'elenco delle cartelle è illeggibile. -->
+    <string name="folder_recovered">Recovered folder %d</string>
     <string name="folder_invoices">Invoices</string>
     <string name="folder_contracts">Contracts</string>
     <string name="field_tax_code">Tax code</string>

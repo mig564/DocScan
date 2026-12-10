@@ -156,7 +156,7 @@ object FieldExtractor {
             return Result(
                 fields = stripPaymentData(fields),
                 kind = DocKind.FORM,
-                suggestedTitle = identityTitle(joined),
+                suggestedTitle = redactPaymentNumbers(identityTitle(joined)),
                 docType = DocType.IDENTITY,
                 searchableText = safeText,
             )
@@ -166,7 +166,9 @@ object FieldExtractor {
             return Result(
                 fields = emptyList(),
                 kind = DocKind.FORM,
-                suggestedTitle = genericTitle(clean),
+                // I titoli nascono dalle righe grezze: senza mascherarli, una
+                // carta fotografata aveva il proprio numero come titolo.
+                suggestedTitle = redactPaymentNumbers(genericTitle(clean)),
                 docType = DocType.GENERIC,
                 searchableText = safeText,
             )
@@ -184,7 +186,7 @@ object FieldExtractor {
         return Result(
             fields = fields,
             kind = kind,
-            suggestedTitle = commercialTitle(clean, fields),
+            suggestedTitle = redactPaymentNumbers(commercialTitle(clean, fields)),
             docType = DocType.COMMERCIAL,
             searchableText = safeText,
         )
@@ -344,10 +346,18 @@ object FieldExtractor {
     // ----------------------------------------------- Dati di pagamento
 
     /**
-     * Sequenze di 13-19 cifre: la forma di un numero di carta (PAN).
-     * Ammette spazi e trattini, come sono stampati sulla plastica.
+     * Gruppi di cifre separati da uno spazio o da un trattino, come sono
+     * stampati i numeri di carta (PAN) su plastica e scontrini. Non toccano
+     * lettere o altre cifre ai lati.
+     *
+     * Si prende l'intera sequenza e la si esamina gruppo per gruppo, invece di
+     * cercare direttamente "13-19 cifre": quella regex era avida e inglobava
+     * le cifre che seguono il numero sulla stessa riga ("4111 1111 1111 1111
+     * 12/27", "... 12 rate"). Il totale non passava Luhn e la carta restava
+     * in chiaro.
      */
-    private val PAN_CANDIDATE = Regex("""\b\d(?:[ -]?\d){12,18}\b""")
+    private val DIGIT_RUN = Regex("""(?<![\p{L}\p{N}])\d+(?:[ -]\d+)*(?![\p{L}\p{N}])""")
+    private val DIGIT_GROUP = Regex("""\d+""")
 
     /**
      * Verifica di Luhn. Serve a distinguere un vero PAN da una qualsiasi lunga
@@ -374,23 +384,84 @@ object FieldExtractor {
     /**
      * Maschera i numeri di carta lasciando le ultime quattro cifre, che servono
      * a riconoscere la carta e da sole non consentono nulla. Il numero completo
-     * non deve finire in un archivio.
+     * non deve finire in un archivio: né nel testo per la ricerca, né nel
+     * titolo, né nei campi.
      */
     fun redactPaymentNumbers(text: String): String =
-        PAN_CANDIDATE.replace(text) { m ->
-            if (isLuhnValid(m.value)) {
-                val last4 = m.value.filter { it.isDigit() }.takeLast(4)
-                "•••• •••• •••• $last4"
+        DIGIT_RUN.replace(text) { m -> redactRun(m.value) }
+
+    /** Vero se [text] contiene un numero di carta valido. */
+    fun containsPaymentNumber(text: String): Boolean = redactPaymentNumbers(text) != text
+
+    /**
+     * Maschera i PAN dentro una sequenza di gruppi di cifre.
+     *
+     * Un PAN occupa sempre gruppi interi: per ogni gruppo di partenza si cerca
+     * la serie di gruppi consecutivi più lunga che somma 13-19 cifre e passa
+     * Luhn. Le serie che si sovrappongono si uniscono e si maschera l'unione.
+     * Ciò che sta prima o dopo (una scadenza, un numero di rate) resta com'è.
+     *
+     * L'unione serve perché anche un gruppo corto davanti al numero può, per
+     * caso, formare una serie valida con i primi gruppi della carta ("17 4539
+     * 5787 6362"): mascherando solo quella, le ultime otto cifre della carta
+     * restavano in chiaro. Fra mascherare troppo e troppo poco, si sceglie
+     * troppo; in quel caso cambiano solo le quattro cifre mostrate.
+     *
+     * Si lavora solo su gruppi interi, non su finestre libere di cifre, per
+     * non mascherare pezzi di codici a barre o protocolli: in una lunga
+     * sequenza qualsiasi, una finestra su dieci passerebbe Luhn per caso.
+     */
+    private fun redactRun(run: String): String {
+        val groups = DIGIT_GROUP.findAll(run).toList()
+        val spans = mergeOverlapping(
+            groups.indices.mapNotNull { i -> longestPanFrom(groups, i).takeIf { it >= 0 }?.let { i..it } },
+        )
+        if (spans.isEmpty()) return run
+
+        val out = StringBuilder()
+        var copied = 0
+        for (span in spans) {
+            val digits = span.joinToString("") { groups[it].value }
+            out.append(run, copied, groups[span.first].range.first)
+            out.append("•••• •••• •••• ").append(digits.takeLast(4))
+            copied = groups[span.last].range.last + 1
+        }
+        out.append(run, copied, run.length)
+        return out.toString()
+    }
+
+    /** Unisce gli intervalli di gruppi che si sovrappongono. In ingresso sono ordinati per inizio. */
+    private fun mergeOverlapping(spans: List<IntRange>): List<IntRange> {
+        val merged = mutableListOf<IntRange>()
+        for (span in spans) {
+            val last = merged.lastOrNull()
+            if (last != null && span.first <= last.last) {
+                merged[merged.lastIndex] = last.first..maxOf(last.last, span.last)
             } else {
-                m.value
+                merged += span
             }
         }
+        return merged
+    }
+
+    /**
+     * Indice dell'ultimo gruppo del PAN più lungo che comincia al gruppo
+     * [start], o -1 se da lì non ne comincia nessuno.
+     */
+    private fun longestPanFrom(groups: List<MatchResult>, start: Int): Int {
+        var digits = ""
+        var best = -1
+        for (j in start until groups.size) {
+            digits += groups[j].value
+            if (digits.length > 19) break
+            if (isLuhnValid(digits)) best = j
+        }
+        return best
+    }
 
     /** Nessun campo estratto può contenere un PAN valido. */
     private fun stripPaymentData(fields: List<ExtractedField>): List<ExtractedField> =
-        fields.filterNot { field ->
-            PAN_CANDIDATE.findAll(field.value).any { isLuhnValid(it.value) }
-        }
+        fields.filterNot { containsPaymentNumber(it.value) }
 
     // ------------------------------------------------------------ Verifiche
 

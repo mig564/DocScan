@@ -411,6 +411,9 @@ private fun TopBar(
                 Text(
                     text = when {
                         pending == null -> "…"
+                        // Le pagine compaiono subito: alla prima lettura non è
+                        // ancora una "rilettura".
+                        busy && !pending.analyzed -> stringResource(R.string.review_reading)
                         busy -> stringResource(R.string.review_rereading, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided))
                         else -> stringResource(R.string.review_enhanced, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided))
                     },

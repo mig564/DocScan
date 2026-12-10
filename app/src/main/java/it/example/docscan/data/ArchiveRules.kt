@@ -37,6 +37,28 @@ object ArchiveRules {
     )
 
     /**
+     * Elenco delle cartelle quando folders.enc non si legge più.
+     *
+     * Le predefinite da sole non bastano: i documenti delle cartelle create
+     * dall'utente punterebbero a cartelle che non esistono, e sparirebbero
+     * dalle mensole. Per ogni cartella a cui punta ancora qualche documento si
+     * ricrea una cartella con lo stesso id e un nome provvisorio, che l'utente
+     * può rinominare. I documenti tornano al loro posto.
+     *
+     * @param usedFolderIds le cartelle a cui puntano i documenti in archivio
+     * @param recoveredName nome provvisorio della n-esima cartella ricreata, da 1
+     */
+    fun recoverFolders(usedFolderIds: Collection<String>, recoveredName: (Int) -> String): List<Folder> {
+        val defaults = defaultFolders()
+        val known = defaults.map { it.id }.toSet()
+        val missing = usedFolderIds.filter { it.isNotBlank() && it !in known }.distinct().sorted()
+        val recovered = missing.mapIndexed { i, id ->
+            Folder(id, recoveredName(i + 1), defaults.size + i, null)
+        }
+        return defaults + recovered
+    }
+
+    /**
      * Chiave attesa per ogni cartella predefinita, usata dalla migrazione.
      *
      * Derivata da [defaultFolders] invece di essere riscritta a mano: erano due

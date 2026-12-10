@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -28,10 +30,28 @@ class SecureStore(private val context: Context) {
         private const val IV_SIZE = 12
         private const val TAG_BITS = 128
         private const val DIR = "archivio"
+        /** Suffisso delle scritture in corso: un file così non è mai un dato valido. */
+        private const val TMP_SUFFIX = ".tmp"
+
+        /** Vero dopo la pulizia dei .tmp di questo processo. */
+        private var tmpSwept = false
     }
 
     private val dir: File
         get() = File(context.filesDir, DIR).apply { mkdirs() }
+
+    init {
+        // Un .tmp rimasto è una scrittura interrotta da un crash: il file vero
+        // non è stato toccato, quindi il .tmp si butta. Una sola volta per
+        // processo, al primo SecureStore: un secondo (per esempio di una
+        // seconda Activity) cancellerebbe le scritture in corso del primo.
+        synchronized(SecureStore::class.java) {
+            if (!tmpSwept) {
+                dir.listFiles { f -> f.name.endsWith(TMP_SUFFIX) }?.forEach { it.delete() }
+                tmpSwept = true
+            }
+        }
+    }
 
     /**
      * Chiave AES-256 dell'archivio, risolta una volta sola per processo.
@@ -78,16 +98,33 @@ class SecureStore(private val context: Context) {
      * coda. L'IV lo genera il Cipher a ogni chiamata: riusarlo con la stessa
      * chiave manderebbe all'aria le garanzie di GCM.
      *
+     * La scrittura è atomica: si scrive tutto in un file temporaneo, lo si
+     * forza su disco e poi lo si rinomina sopra quello vero. Un crash a metà
+     * lascia il file precedente intatto. Prima si scriveva direttamente sul
+     * file finale: un'interruzione lo lasciava troncato, e un folders.enc
+     * troncato faceva sparire tutte le cartelle dell'utente.
+     *
      * @return il file scritto, dentro filesDir/archivio
+     * @throws java.io.IOException se il file non si può sostituire
      */
     fun write(fileName: String, plain: ByteArray): File {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, key)
         }
+        val encrypted = cipher.doFinal(plain)
         val out = File(dir, fileName)
-        out.outputStream().use { stream ->
-            stream.write(cipher.iv)
-            stream.write(cipher.doFinal(plain))
+        val tmp = File(dir, fileName + TMP_SUFFIX)
+        try {
+            FileOutputStream(tmp).use { stream ->
+                stream.write(cipher.iv)
+                stream.write(encrypted)
+                stream.fd.sync()
+            }
+            // rename() sullo stesso file system sostituisce il file in un colpo solo.
+            if (!tmp.renameTo(out)) throw IOException("Impossibile sostituire $fileName")
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
         }
         return out
     }
@@ -113,8 +150,23 @@ class SecureStore(private val context: Context) {
     /** Vero se [fileName] esiste. Non dice nulla sul contenuto: anche un file corrotto esiste. */
     fun exists(fileName: String): Boolean = File(dir, fileName).exists()
 
-    /** Nomi dei file nell'archivio, in ordine alfabetico. */
-    fun list(): List<String> = dir.listFiles()?.map { it.name }?.sorted() ?: emptyList()
+    /** Nomi dei file nell'archivio, in ordine alfabetico. Le scritture in corso non contano. */
+    fun list(): List<String> =
+        dir.listFiles()?.map { it.name }?.filterNot { it.endsWith(TMP_SUFFIX) }?.sorted() ?: emptyList()
+
+    /**
+     * Mette da parte [fileName] con un suffisso, invece di sovrascriverlo.
+     *
+     * Per un file che non si decifra: il motivo può essere passeggero (il
+     * Keystore non risponde) e il contenuto ancora buono. Sovrascriverlo lo
+     * perderebbe per sempre; così resta recuperabile a mano.
+     *
+     * @return il nome della copia, o null se non è stato possibile
+     */
+    fun preserve(fileName: String, suffix: String): String? {
+        val target = "$fileName.$suffix"
+        return if (File(dir, fileName).renameTo(File(dir, target))) target else null
+    }
 
     /** Cancella [fileName]. @return false se non c'era. */
     fun delete(fileName: String): Boolean = File(dir, fileName).delete()

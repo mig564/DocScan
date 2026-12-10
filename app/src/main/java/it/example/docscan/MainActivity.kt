@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
 
                                 Screen.REVIEW -> ReviewScreen(
                                     pending = state.pending,
-                                    busy = state.busy,
+                                    busy = state.busy || state.sharing,
                                     exportStage = state.exportStage,
                                     folders = state.folders,
                                     onBack = vm::discardScan,

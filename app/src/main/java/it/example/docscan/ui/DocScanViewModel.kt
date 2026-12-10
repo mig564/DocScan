@@ -21,13 +21,16 @@ import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.ExtractedField
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
+import it.example.docscan.data.ScanCache
 import it.example.docscan.data.ScanMode
 import it.example.docscan.data.SettingsStore
 import it.example.docscan.data.ThemeMode
 import it.example.docscan.data.withLanguage
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -46,6 +49,12 @@ const val FOLDER_RECENT = "__recenti"
 const val FOLDER_SEARCH = "__risultati"
 private const val RECENT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
 
+/**
+ * Età oltre la quale una pagina dello scanner rimasta in cache è di una
+ * sessione persa. Abbondante: una scansione appena fatta non va mai toccata.
+ */
+private const val STALE_SCAN_MS = 60L * 60 * 1000
+
 /** I titoli proposti dall'OCR si accorciano di più: sono un'ipotesi, non una scelta. */
 private const val SUGGESTED_TITLE_LENGTH = 60
 
@@ -61,6 +70,13 @@ data class PendingScan(
     val searchText: String = "",
     val kind: DocKind = DocKind.FORM,
     val fileName: String = "",
+    /**
+     * Vero quando l'utente ha toccato il nome: da lì in poi l'OCR non lo
+     * propone più. Il nome arriva dopo le pagine, quando finisce la lettura.
+     */
+    val fileNameEdited: Boolean = false,
+    /** Vero dopo la prima lettura OCR: prima i campi sono ancora vuoti. */
+    val analyzed: Boolean = false,
     /** Pagina attualmente in anteprima nella schermata di revisione. */
     val selectedPage: Int = 0,
 ) {
@@ -71,7 +87,10 @@ data class PendingScan(
 data class UiState(
     val screen: Screen = Screen.LIBRARY,
     val loading: Boolean = true,
+    /** OCR in corso sulla scansione in revisione. */
     val busy: Boolean = false,
+    /** PDF in preparazione per la condivisione. Separato da [busy]: finiscono in momenti diversi. */
+    val sharing: Boolean = false,
     val folders: List<Folder> = emptyList(),
     val records: List<DocumentRecord> = emptyList(),
     val query: String = "",
@@ -127,6 +146,16 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = DocumentRepository(app) { localizedContext() }
     private val settingsStore = SettingsStore(app)
     private val ocr = Ocr()
+    private val scanCache = ScanCache(app.cacheDir)
+
+    /** Lettura OCR in corso sulla scansione in revisione: una sola alla volta. */
+    private var ocrJob: Job? = null
+
+    /**
+     * Pagine da cancellare appena finisce la condivisione in corso, che le sta
+     * ancora leggendo per costruire il PDF. Toccata solo dal thread principale.
+     */
+    private val deferredScanDeletes = mutableListOf<File>()
 
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
@@ -136,6 +165,9 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         // lampeggerebbe in chiaro per un frame prima di passare allo scuro.
         _state.update { it.copy(settings = settingsStore.load()) }
         refresh()
+        // Pagine in chiaro lasciate da una sessione persa (processo chiuso
+        // durante la revisione). Qui nessuna scansione è ancora in corso.
+        viewModelScope.launch(Dispatchers.IO) { scanCache.sweepStale(STALE_SCAN_MS) }
     }
 
     /**
@@ -234,8 +266,11 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      *
      * Per il tasto indietro usare [goBack], che chiude un livello alla volta.
      */
-    fun backToLibrary() = _state.update {
-        it.copy(screen = Screen.LIBRARY, openDoc = null, openFolder = null, pending = null)
+    fun backToLibrary() {
+        // Una scansione in revisione si scarta come con "scarta": OCR fermato
+        // e pagine in chiaro cancellate, non solo dimenticate.
+        if (_state.value.pending != null) discardScan()
+        _state.update { it.copy(screen = Screen.LIBRARY, openDoc = null, openFolder = null) }
     }
 
     // ----------------------------------------------------------- Archivio
@@ -348,12 +383,13 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             // Stessa regola del salvataggio: nella cartella non possono restare
-            // due documenti con lo stesso nome. `exceptId` evita che il
-            // documento vada in conflitto con se stesso quando lo si rinomina
-            // lasciando il nome com'era.
-            val unique = repo.uniqueTitle(clean, record.folderId, exceptId = record.id)
-            val updated = record.copy(title = unique)
-            repo.updateRecord(updated)
+            // due documenti con lo stesso nome. Null: il documento è stato
+            // eliminato nel frattempo.
+            // Al repository va il testo digitato, non quello già accorciato:
+            // maschera le carte prima di accorciare, così un numero tagliato
+            // al bordo non sfugge al mascheramento.
+            val updated = repo.renameRecord(record.id, newTitle) ?: return@launch cancelRename()
+            val unique = updated.title
             val records = loadRecords()
             _state.update {
                 it.copy(
@@ -458,42 +494,28 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      * Ogni avvio dello scanner è indipendente: per aggiungere pagine si accoda
      * il nuovo risultato a quello in revisione e si rifà l'OCR sull'insieme. La
      * MRZ o un totale possono stare sulla pagina appena aggiunta.
+     *
+     * Le pagine entrano subito nello stato, l'OCR arriva dopo con
+     * [analyzePending]. Prima la scansione veniva scritta solo a OCR finito,
+     * partendo da una copia presa all'inizio: una pagina tolta o un nome
+     * digitato nel frattempo venivano sovrascritti.
      */
     fun onScanned(newPages: List<Uri>) {
-        viewModelScope.launch {
-            _state.update { it.copy(busy = true, screen = Screen.REVIEW, showScanModes = false) }
-
-            val existing = _state.value.pending
-            val mode = _state.value.scanMode
-            val allPages = (existing?.pageUris ?: emptyList()) + newPages
-
-            // Righe, non testo appiattito: l'estrattore si ancora alle etichette
-            // e ha bisogno di sapere cosa sta sulla stessa riga di cosa.
-            val lines = withContext(Dispatchers.Default) {
-                ocr.readAllLines(getApplication(), allPages)
-            }
-            val result = FieldExtractor.extract(lines)
-
-            _state.update {
-                it.copy(
-                    busy = false,
-                    pending = PendingScan(
-                        scanMode = mode,
-                        // L'adattamento scelto non va perso quando si acquisisce il retro.
-                        fitMode = existing?.fitMode ?: FitMode.TRUE_SCALE,
-                        pageUris = allPages,
-                        fields = result.fields,
-                        // Testo con i numeri di carta mascherati: il PAN completo
-                        // non deve entrare nell'archivio nemmeno via ricerca.
-                        searchText = result.searchableText,
-                        kind = result.kind,
-                        // Il nome scelto a mano non va sovrascritto da una seconda scansione.
-                        fileName = existing?.fileName ?: sanitizeFileName(result.suggestedTitle),
-                        selectedPage = if (existing == null) 0 else allPages.lastIndex,
-                    ),
-                )
-            }
+        if (newPages.isEmpty()) return
+        _state.update { s ->
+            val existing = s.pending
+            val pages = (existing?.pageUris ?: emptyList()) + newPages
+            s.copy(
+                screen = Screen.REVIEW,
+                showScanModes = false,
+                pending = (existing ?: PendingScan()).copy(
+                    scanMode = s.scanMode,
+                    pageUris = pages,
+                    selectedPage = if (existing == null) 0 else pages.lastIndex,
+                ),
+            )
         }
+        analyzePending()
     }
 
     /** Pagina mostrata nell'anteprima grande. */
@@ -507,47 +529,113 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      * Elimina una pagina e riestrae i campi dalle rimanenti: altrimenti
      * resterebbero dati letti da una pagina che non c'è più. Se non resta
      * nulla, la scansione viene scartata.
+     *
+     * La pagina sparisce subito dallo stato corrente, non da una copia, e il
+     * suo file in chiaro viene cancellato.
      */
     fun removePage(index: Int) {
         val pending = _state.value.pending ?: return
-        if (index !in pending.pageUris.indices) return
-
-        val remaining = pending.pageUris.toMutableList().apply { removeAt(index) }
-        if (remaining.isEmpty()) {
+        val removed = pending.pageUris.getOrNull(index) ?: return
+        if (pending.pageUris.size == 1) {
             discardScan()
             return
         }
 
-        viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
+        _state.update { s ->
+            val current = s.pending ?: return@update s
+            val i = current.pageUris.indexOf(removed)
+            if (i < 0) return@update s
+            val remaining = current.pageUris.toMutableList().apply { removeAt(i) }
+            s.copy(
+                pending = current.copy(
+                    pageUris = remaining,
+                    selectedPage = i.coerceAtMost(remaining.lastIndex),
+                ),
+                toast = str(R.string.msg_page_deleted),
+            )
+        }
+        deleteScanFiles(listOf(removed))
+        analyzePending()
+    }
+
+    /**
+     * Legge le pagine della scansione in revisione e ne estrae i campi.
+     *
+     * Annulla la lettura precedente, se c'è: conta solo quella delle pagine
+     * attuali. Il risultato tocca solo campi, testo e tipo, e solo se le
+     * pagine sono ancora quelle lette: nome, adattamento e pagine restano
+     * quelli dello stato corrente.
+     */
+    private fun analyzePending() {
+        val pages = _state.value.pending?.pageUris ?: return
+        ocrJob?.cancel()
+        _state.update { it.copy(busy = true) }
+        ocrJob = viewModelScope.launch {
+            // Righe, non testo appiattito: l'estrattore si ancora alle etichette
+            // e ha bisogno di sapere cosa sta sulla stessa riga di cosa.
             val lines = withContext(Dispatchers.Default) {
-                ocr.readAllLines(getApplication(), remaining)
+                ocr.readAllLines(getApplication(), pages)
             }
             val result = FieldExtractor.extract(lines)
-            _state.update {
-                it.copy(
-                    busy = false,
-                    pending = pending.copy(
-                        pageUris = remaining,
-                        selectedPage = index.coerceAtMost(remaining.lastIndex),
-                        fields = result.fields,
-                        searchText = result.searchableText,
-                        kind = result.kind,
-                    ),
-                    toast = str(R.string.msg_page_deleted),
-                )
+            _state.update { s ->
+                val current = s.pending
+                when {
+                    // Scansione scartata nel frattempo: niente da aggiornare.
+                    current == null -> s.copy(busy = false)
+                    // Pagine cambiate: c'è già un'altra lettura in corso, e
+                    // questo risultato descrive pagine che non ci sono più.
+                    current.pageUris != pages -> s
+                    else -> s.copy(
+                        busy = false,
+                        pending = current.copy(
+                            fields = result.fields,
+                            // Testo con i numeri di carta mascherati: il PAN
+                            // completo non deve entrare nell'archivio nemmeno via ricerca.
+                            searchText = result.searchableText,
+                            kind = result.kind,
+                            analyzed = true,
+                            // Il nome scelto a mano non va sovrascritto, e nemmeno
+                            // quello proposto da una lettura precedente.
+                            fileName = if (current.fileNameEdited || current.fileName.isNotBlank()) {
+                                current.fileName
+                            } else {
+                                sanitizeFileName(result.suggestedTitle)
+                            },
+                        ),
+                    )
+                }
             }
         }
     }
 
     /** Cambia il nome della scansione in revisione. */
     fun setFileName(name: String) = _state.update { s ->
-        s.copy(pending = s.pending?.copy(fileName = name))
+        s.copy(pending = s.pending?.copy(fileName = name, fileNameEdited = true))
     }
 
-    /** Butta via la scansione in revisione. */
-    fun discardScan() = _state.update {
-        it.copy(pending = null, screen = Screen.LIBRARY, exportStage = ExportStage.CLOSED)
+    /** Butta via la scansione in revisione, con le sue pagine in chiaro. */
+    fun discardScan() {
+        ocrJob?.cancel()
+        val pending = _state.value.pending
+        _state.update {
+            it.copy(pending = null, busy = false, screen = Screen.LIBRARY, exportStage = ExportStage.CLOSED)
+        }
+        pending?.let { deleteScanFiles(it.pageUris) }
+    }
+
+    /**
+     * Cancella le pagine in chiaro lasciate dallo scanner, dopo che sono state
+     * salvate cifrate o scartate. Solo i file dentro la cache dell'app.
+     */
+    private fun deleteScanFiles(uris: List<Uri>) {
+        val files = uris.mapNotNull { uri -> uri.takeIf { it.scheme == "file" }?.path?.let(::File) }
+        if (files.isEmpty()) return
+        // Una condivisione sta ancora leggendo le pagine: si cancellano dopo.
+        if (_state.value.sharing) {
+            deferredScanDeletes += files
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) { scanCache.delete(files) }
     }
 
     // -------------------------------------------------------- Salvataggio
@@ -577,6 +665,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
                     scanMode = pending.scanMode,
                     fitMode = pending.fitMode,
                 )
+                // Salvate cifrate: le copie in chiaro dello scanner non servono più.
+                deleteScanFiles(pending.pageUris)
                 val records = loadRecords()
                 _state.update {
                     it.copy(
@@ -641,6 +731,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
                     fitMode = pending.fitMode,
                 )
                 val ok = repo.exportPdfTo(record, destination)
+                // Salvate cifrate: le copie in chiaro dello scanner non servono più.
+                deleteScanFiles(pending.pageUris)
                 val records = loadRecords()
                 _state.update {
                     it.copy(
@@ -685,6 +777,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
                 // file sul telefono deve chiamarsi allo stesso modo.
                 val written = repo.exportPdfToTree(record, treeUri, "${record.title}.pdf")
                 val label = _state.value.settings.defaultFolderLabel ?: str(R.string.export_folder)
+                // Salvate cifrate: le copie in chiaro dello scanner non servono più.
+                deleteScanFiles(pending.pageUris)
                 val records = loadRecords()
                 _state.update {
                     it.copy(
@@ -706,17 +800,24 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     // -------------------------------------------------------------- Dettaglio
 
-    /** Sostituisce il valore di un campo. */
+    /**
+     * Sostituisce il valore di un campo.
+     *
+     * Il campo si riconosce da etichetta e valore com'erano quando l'utente
+     * l'ha toccato, non dalla sola posizione: se nel frattempo un altro campo
+     * è stato tolto, l'indice punterebbe a quello sbagliato. La confidenza non
+     * conta, perché "Conferma tutti" la cambia senza cambiare il campo. Se il
+     * campo non c'è più, non si fa nulla.
+     */
     fun updateField(record: DocumentRecord, index: Int, newValue: String) {
-        viewModelScope.launch {
-            val fields = record.fields.toMutableList()
-            val old = fields.getOrNull(index) ?: return@launch
+        val target = record.fields.getOrNull(index) ?: return
+        editOpenDocument(record.id) { current ->
+            val i = indexOfField(current.fields, target, index)
+            if (i < 0) return@editOpenDocument current
             // Correzione manuale: la confidenza torna piena.
-            fields[index] = old.copy(value = newValue, confidence = 1f)
-            val updated = record.copy(fields = fields)
-            repo.updateRecord(updated)
-            val records = loadRecords()
-            _state.update { it.copy(openDoc = updated, records = records) }
+            val fields = current.fields.toMutableList()
+            fields[i] = fields[i].copy(value = newValue, confidence = 1f)
+            current.copy(fields = fields)
         }
     }
 
@@ -731,29 +832,29 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
             toast(str(R.string.msg_name_empty))
             return
         }
-        viewModelScope.launch {
-            val updated = record.copy(fields = record.fields + ExtractedField(l, v, 1f))
-            repo.updateRecord(updated)
-            val records = loadRecords()
-            _state.update {
-                it.copy(openDoc = updated, records = records, toast = str(R.string.msg_field_added, l))
-            }
+        editOpenDocument(record.id, toastOnSuccess = { str(R.string.msg_field_added, l) }) { current ->
+            current.copy(fields = current.fields + ExtractedField(l, v, 1f))
         }
     }
 
     /** Toglie un campo dal documento. */
     fun removeField(record: DocumentRecord, index: Int) {
-        viewModelScope.launch {
-            val fields = record.fields.toMutableList()
-            if (index !in fields.indices) return@launch
-            val removed = fields.removeAt(index)
-            val updated = record.copy(fields = fields)
-            repo.updateRecord(updated)
-            val records = loadRecords()
-            _state.update {
-                it.copy(openDoc = updated, records = records, toast = str(R.string.msg_field_removed, removed.label))
-            }
+        val target = record.fields.getOrNull(index) ?: return
+        editOpenDocument(record.id, toastOnSuccess = { str(R.string.msg_field_removed, target.label) }) { current ->
+            val i = indexOfField(current.fields, target, index)
+            if (i < 0) current else current.copy(fields = current.fields.toMutableList().apply { removeAt(i) })
         }
+    }
+
+    /**
+     * Posizione attuale del campo che a schermo era [target] all'indice
+     * [hint]: lo stesso indice se lì c'è ancora lo stesso campo, altrimenti il
+     * primo con la stessa etichetta e lo stesso valore. -1 se non c'è più.
+     */
+    private fun indexOfField(fields: List<ExtractedField>, target: ExtractedField, hint: Int): Int {
+        fun same(f: ExtractedField) = f.label == target.label && f.value == target.value
+        if (fields.getOrNull(hint)?.let(::same) == true) return hint
+        return fields.indexOfFirst(::same)
     }
 
     /**
@@ -763,14 +864,35 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      * quello che ha letto sullo schermo.
      */
     fun confirmAllFields(record: DocumentRecord) {
+        editOpenDocument(record.id, toastOnSuccess = { str(R.string.msg_fields_confirmed) }) { current ->
+            current.copy(fields = current.fields.map { if (it.needsReview) it.copy(confidence = 1f) else it })
+        }
+    }
+
+    /**
+     * Applica [transform] al documento com'è adesso in archivio e aggiorna lo
+     * schermo. La lettura e la scrittura avvengono sotto il lock del
+     * repository: due modifiche ravvicinate si applicano una dopo l'altra,
+     * invece di partire dalla stessa copia vecchia e cancellarsi a vicenda.
+     *
+     * Se la modifica non cambia nulla (campo già tolto, documento eliminato)
+     * non succede niente, e soprattutto non compare un messaggio di successo.
+     */
+    private fun editOpenDocument(
+        id: String,
+        toastOnSuccess: (() -> String)? = null,
+        transform: (DocumentRecord) -> DocumentRecord,
+    ) {
         viewModelScope.launch {
-            val updated = record.copy(
-                fields = record.fields.map { if (it.needsReview) it.copy(confidence = 1f) else it },
-            )
-            repo.updateRecord(updated)
+            val updated = repo.editRecord(id, transform) ?: return@launch
             val records = loadRecords()
-            _state.update { it.copy(openDoc = updated, records = records) }
-            toast(str(R.string.msg_fields_confirmed))
+            _state.update {
+                it.copy(
+                    openDoc = if (it.openDoc?.id == id) updated else it.openDoc,
+                    records = records,
+                    toast = toastOnSuccess?.invoke() ?: it.toast,
+                )
+            }
         }
     }
 
@@ -911,7 +1033,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Sposta un documento in un'altra cartella. Cambia solo i metadati, i file restano dove sono. */
     fun moveDocument(record: DocumentRecord, folder: Folder) {
         viewModelScope.launch {
-            val updated = repo.moveRecord(record, folder.id)
+            val updated = repo.moveRecord(record.id, folder.id) ?: return@launch cancelMove()
             val records = loadRecords()
             _state.update {
                 it.copy(
@@ -1002,19 +1124,32 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     fun shareScan() {
         val pending = _state.value.pending ?: return
         viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
-            val uri = repo.pdfForSharing(
-                pageUris = pending.pageUris,
-                scanMode = pending.scanMode,
-                fitMode = pending.fitMode,
-                fileName = pending.fileName,
-            )
-            _state.update {
-                it.copy(
-                    busy = false,
-                    pendingShareUri = uri?.toString(),
-                    toast = if (uri == null) str(R.string.msg_pdf_failed) else null,
+            _state.update { it.copy(sharing = true) }
+            val uri = try {
+                repo.pdfForSharing(
+                    pageUris = pending.pageUris,
+                    scanMode = pending.scanMode,
+                    fitMode = pending.fitMode,
+                    fileName = pending.fileName,
                 )
+            } finally {
+                _state.update { it.copy(sharing = false) }
+                val deferred = deferredScanDeletes.toList()
+                deferredScanDeletes.clear()
+                if (deferred.isNotEmpty()) {
+                    viewModelScope.launch(Dispatchers.IO) { scanCache.delete(deferred) }
+                }
+            }
+            _state.update {
+                when {
+                    // Scansione scartata mentre si preparava il PDF: aprire il
+                    // pannello di condivisione dalla libreria sarebbe una sorpresa.
+                    it.pending == null -> it
+                    else -> it.copy(
+                        pendingShareUri = uri?.toString(),
+                        toast = if (uri == null) str(R.string.msg_pdf_failed) else null,
+                    )
+                }
             }
         }
     }
@@ -1098,6 +1233,12 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Rilascia il riconoscitore OCR quando il ViewModel viene distrutto. */
     override fun onCleared() {
+        // L'app si chiude con una scansione ancora in revisione: le sue pagine
+        // in chiaro non servono più a nessuno. Sono pochi file, e qui non c'è
+        // più uno scope in cui lanciare la cancellazione.
+        val pages = _state.value.pending?.pageUris.orEmpty()
+            .mapNotNull { uri -> uri.takeIf { it.scheme == "file" }?.path?.let(::File) }
+        scanCache.delete(pages + deferredScanDeletes)
         ocr.close()
         super.onCleared()
     }
