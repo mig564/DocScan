@@ -2,7 +2,6 @@ package it.example.docscan.ui
 
 import android.app.Application
 import android.content.Context
-import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
@@ -12,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.example.docscan.R
 import it.example.docscan.data.AccentColor
+import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.AppSettings
 import it.example.docscan.data.CardStyle
@@ -24,9 +24,9 @@ import it.example.docscan.data.Folder
 import it.example.docscan.data.ScanMode
 import it.example.docscan.data.SettingsStore
 import it.example.docscan.data.ThemeMode
+import it.example.docscan.data.withLanguage
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +45,9 @@ const val FOLDER_RECENT = "__recenti"
 /** Mensola virtuale con gli esiti della ricerca. */
 const val FOLDER_SEARCH = "__risultati"
 private const val RECENT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+
+/** I titoli proposti dall'OCR si accorciano di più: sono un'ipotesi, non una scelta. */
+private const val SUGGESTED_TITLE_LENGTH = 60
 
 /** Stato del foglio di salvataggio, che nel design ha tre fasi. */
 enum class ExportStage { CLOSED, DESTINATIONS, FOLDERS, BUSY }
@@ -85,6 +88,8 @@ data class UiState(
     val scanMode: ScanMode = ScanMode.DOCUMENT,
     /** Uri pronta da passare all'intent di condivisione; l'Activity la consuma. */
     val pendingShareUri: String? = null,
+    /** Nome da proporre al selettore di esportazione; l'Activity lo consuma. */
+    val pendingExportName: String? = null,
     /** Cartella aperta a schermo intero, con i documenti in righe. */
     val openFolder: Folder? = null,
     val sortField: SortField = SortField.MODIFIED,
@@ -119,7 +124,7 @@ private const val FILTER_ALL = UiState.FILTER_ALL
 
 class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val repo = DocumentRepository(app)
+    private val repo = DocumentRepository(app) { localizedContext() }
     private val settingsStore = SettingsStore(app)
     private val ocr = Ocr()
 
@@ -143,13 +148,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      * Con "Sistema" restituisce il Context di partenza, senza costruirne uno
      * nuovo a vuoto.
      */
-    private fun localizedContext(): Context {
-        val base = getApplication<Application>()
-        val tag = _state.value.settings.language.tag ?: return base
-        val locale = Locale.forLanguageTag(tag)
-        val config = Configuration(base.resources.configuration).apply { setLocale(locale) }
-        return base.createConfigurationContext(config)
-    }
+    private fun localizedContext(): Context =
+        getApplication<Application>().withLanguage(_state.value.settings.language)
 
     /** Resources con la lingua scelta, per le etichette costruite qui. */
     private fun res(): Resources = localizedContext().resources
@@ -340,7 +340,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Rinomina un documento, ripulendo i caratteri non ammessi nei nomi file. */
     fun renameDocument(record: DocumentRecord, newTitle: String) {
-        val clean = newTitle.replace(Regex("""[/\\:*?"<>|]"""), "_").trim()
+        val clean = ArchiveRules.cleanTitle(newTitle)
         if (clean.isBlank()) {
             _state.update { it.copy(renaming = null) }
             toast(str(R.string.msg_name_empty))
@@ -419,12 +419,28 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun deleteFolder(folder: Folder) {
         viewModelScope.launch {
-            val folders = repo.deleteFolder(folder.id)
+            // Null: la cartella non si elimina ("Da ordinare"). Niente messaggio
+            // di successo per qualcosa che non è successo.
+            val folders = repo.deleteFolder(folder.id) ?: return@launch
             val records = loadRecords()
-            _state.update { it.copy(folders = folders, records = records) }
-            toast(str(R.string.msg_folder_deleted))
+            _state.update {
+                it.copy(
+                    folders = folders,
+                    records = records,
+                    // Un filtro o una cartella aperta che puntano alla cartella
+                    // appena eliminata lascerebbero la libreria vuota, senza
+                    // nessuna pastiglia selezionata per uscirne.
+                    filter = if (it.filter == folder.id) FILTER_ALL else it.filter,
+                    openFolder = if (it.openFolder?.id == folder.id) null else it.openFolder,
+                    screen = if (it.openFolder?.id == folder.id && it.screen == Screen.FOLDER) Screen.LIBRARY else it.screen,
+                    toast = str(R.string.msg_folder_deleted),
+                )
+            }
         }
     }
+
+    /** "Da ordinare" raccoglie i documenti delle cartelle eliminate, quindi resta. */
+    fun canDeleteFolder(folder: Folder): Boolean = folder.id != DocumentRepository.FOLDER_UNSORTED
 
     /** Sposta una cartella di una posizione nell'elenco. */
     fun moveFolder(folder: Folder, delta: Int) {
@@ -579,8 +595,31 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Nome proposto al selettore SAF per l'esportazione fuori dalla sandbox. */
-    fun exportFileName(): String = "${_state.value.pending?.fileName ?: str(R.string.scan_default_name)}.pdf"
+    /**
+     * Prepara l'esportazione con il selettore di sistema.
+     *
+     * Il nome proposto è quello che il documento avrà davvero in archivio, già
+     * ripulito e numerato se serve: prima si proponeva il testo digitato, e il
+     * file sul telefono poteva chiamarsi "Bolletta" mentre in archivio era
+     * "Bolletta (2)", o contenere caratteri non validi. Come per la
+     * condivisione, la Uri passa dallo stato e l'Activity apre il selettore.
+     */
+    fun requestExternalExport() {
+        val pending = _state.value.pending ?: return
+        viewModelScope.launch {
+            val title = repo.uniqueTitle(pending.fileName, unsortedFolderId())
+            _state.update { it.copy(pendingExportName = "$title.pdf") }
+        }
+    }
+
+    /** Azzera il nome dopo che l'Activity ha aperto il selettore. */
+    fun consumeExportName() = _state.update { it.copy(pendingExportName = null) }
+
+    /** Cartella in cui finiscono i documenti esportati fuori dall'archivio. */
+    private fun unsortedFolderId(): String =
+        _state.value.folders.firstOrNull { it.id == DocumentRepository.FOLDER_UNSORTED }?.id
+            ?: _state.value.folders.firstOrNull()?.id
+            ?: DocumentRepository.FOLDER_UNSORTED
 
     /**
      * Esportazione verso una destinazione esterna. Salva comunque in archivio:
@@ -591,12 +630,9 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(exportStage = ExportStage.BUSY) }
             try {
-                val unsorted = _state.value.folders
-                    .firstOrNull { it.id == DocumentRepository.FOLDER_UNSORTED }
-                    ?: _state.value.folders.first()
                 val record = repo.save(
                     title = pending.fileName,
-                    folderId = unsorted.id,
+                    folderId = unsortedFolderId(),
                     pageUris = pending.pageUris,
                     fields = pending.fields,
                     searchText = pending.searchText,
@@ -634,12 +670,9 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(exportStage = ExportStage.BUSY) }
             try {
-                val unsorted = _state.value.folders
-                    .firstOrNull { it.id == DocumentRepository.FOLDER_UNSORTED }
-                    ?: _state.value.folders.first()
                 val record = repo.save(
                     title = pending.fileName,
-                    folderId = unsorted.id,
+                    folderId = unsortedFolderId(),
                     pageUris = pending.pageUris,
                     fields = pending.fields,
                     searchText = pending.searchText,
@@ -752,6 +785,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Chiede conferma prima di eliminare una cartella, dicendo quanti documenti sposta. */
     fun askDeleteFolder(folder: Folder) = _state.update { s ->
+        if (!canDeleteFolder(folder)) return@update s
         val count = s.records.count { it.folderId == folder.id }
         s.copy(confirmingDelete = DeleteRequest.Folder(folder, count))
     }
@@ -1058,9 +1092,9 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Nasconde il messaggio. */
     fun consumeToast() = _state.update { it.copy(toast = null) }
 
-    /** Toglie dal nome i caratteri vietati nei nomi file e lo accorcia a 60 caratteri. */
+    /** Nome proposto da un titolo suggerito dall'OCR: ripulito e accorciato a 60 caratteri. */
     private fun sanitizeFileName(raw: String): String =
-        raw.replace(Regex("""[/\\:*?"<>|]"""), "_").take(60).trim().ifBlank { str(R.string.scan_default_name) }
+        ArchiveRules.cleanTitle(raw, maxLength = SUGGESTED_TITLE_LENGTH).ifBlank { str(R.string.scan_default_name) }
 
     /** Rilascia il riconoscitore OCR quando il ViewModel viene distrutto. */
     override fun onCleared() {

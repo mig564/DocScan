@@ -45,6 +45,34 @@ object Images {
             }.getOrNull()
         }
 
+    /**
+     * Come l'altra forma, ma da byte già in memoria: le pagine dell'archivio
+     * arrivano decifrate in un ByteArray, mai da un file in chiaro.
+     *
+     * `inSampleSize` lavora per potenze di due, quindi da solo può lasciare
+     * un'immagine larga fino al doppio dell'obiettivo. Per lo schermo è troppo:
+     * se avanza più di un quarto, si riduce alla misura esatta.
+     *
+     * @return null se i byte non sono un'immagine leggibile
+     */
+    fun decodeSampled(bytes: ByteArray, reqWidth: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return@runCatching null
+
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSizeFor(bounds.outWidth, reqWidth)
+        }
+        val sampled = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            ?: return@runCatching null
+        if (reqWidth <= 0 || sampled.width <= reqWidth * 5 / 4) return@runCatching sampled
+
+        val height = (sampled.height.toLong() * reqWidth / sampled.width).toInt().coerceAtLeast(1)
+        Bitmap.createScaledBitmap(sampled, reqWidth, height, true).also {
+            if (it !== sampled) sampled.recycle()
+        }
+    }.getOrNull()
+
     /** La potenza di due più grande che tiene la larghezza sopra l'obiettivo. */
     fun sampleSizeFor(sourceWidth: Int, reqWidth: Int): Int {
         var sample = 1

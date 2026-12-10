@@ -1,13 +1,12 @@
 package it.example.docscan.ui
 
-import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import it.example.docscan.data.AppLanguage
-import java.util.Locale
+import it.example.docscan.data.withLanguage
 
 /**
  * Applica la lingua scelta a tutto ciò che sta dentro.
@@ -33,19 +32,9 @@ import java.util.Locale
 fun WithLanguage(language: AppLanguage, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val tag = language.tag
 
-    val localized = remember(tag, configuration, context) {
-        if (tag == null) {
-            null
-        } else {
-            val locale = Locale.forLanguageTag(tag)
-            val config = Configuration(configuration).apply {
-                setLocale(locale)
-                setLayoutDirection(locale)
-            }
-            context.createConfigurationContext(config)
-        }
+    val localized = remember(language, configuration, context) {
+        if (language.tag == null) null else context.withLanguage(language, configuration)
     }
 
     CompositionLocalProvider(

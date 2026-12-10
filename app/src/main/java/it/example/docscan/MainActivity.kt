@@ -29,6 +29,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import it.example.docscan.data.SettingsStore
+import it.example.docscan.data.withLanguage
 import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
@@ -107,7 +108,7 @@ class MainActivity : ComponentActivity() {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }
-        val label = SettingsStore(this)
+        val label = SettingsStore(appLanguageContext())
             .prettyLabel(DocumentsContract.getTreeDocumentId(treeUri))
         vm.setDefaultFolder(treeUri, label)
     }
@@ -140,6 +141,15 @@ class MainActivity : ComponentActivity() {
                         state.pendingShareUri?.let {
                             startShare(it.toUri())
                             vm.consumeShare()
+                        }
+                    }
+
+                    // Stesso schema della condivisione: il ViewModel prepara il
+                    // nome definitivo, l'Activity apre il selettore.
+                    LaunchedEffect(state.pendingExportName) {
+                        state.pendingExportName?.let {
+                            exportLauncher.launch(it)
+                            vm.consumeExportName()
                         }
                     }
 
@@ -223,11 +233,11 @@ class MainActivity : ComponentActivity() {
                                     onFitModeChange = vm::setFitMode,
                                     captureLabel = if (state.scanMode.isTwoSided &&
                                         !vm.bothSidesCaptured(state)
-                                    ) getString(R.string.scan_back) else null,
+                                    ) stringResource(R.string.scan_back) else null,
                                     onExportExternal = {
                                         val saved = vm.defaultFolderUri()
                                         if (saved != null) vm.exportToDefaultFolder(saved.toUri())
-                                        else exportLauncher.launch(vm.exportFileName())
+                                        else vm.requestExternalExport()
                                     },
                                     onSelectPage = vm::selectPage,
                                     onRemovePage = vm::removePage,
@@ -354,6 +364,12 @@ class MainActivity : ComponentActivity() {
         vm.clearShareCache()
     }
 
+    /**
+     * Context nella lingua dell'app, per i testi costruiti fuori da Compose.
+     * `getString` dell'Activity segue la lingua del telefono.
+     */
+    private fun appLanguageContext() = withLanguage(vm.state.value.settings.language)
+
     /** Apre il selettore di sistema per mandare il PDF a un'altra app. */
     private fun startShare(uri: Uri) {
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -361,9 +377,10 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        runCatching { startActivity(Intent.createChooser(intent, getString(R.string.share_document))) }
+        val title = appLanguageContext().getString(R.string.share_document)
+        runCatching { startActivity(Intent.createChooser(intent, title)) }
             .onFailure {
-                Toast.makeText(this, getString(R.string.msg_no_app), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, appLanguageContext().getString(R.string.msg_no_app), Toast.LENGTH_SHORT).show()
             }
     }
 
@@ -377,7 +394,7 @@ class MainActivity : ComponentActivity() {
             .addOnFailureListener {
                 Toast.makeText(
                     this,
-                    getString(R.string.msg_scanner_unavailable, it.message ?: ""),
+                    appLanguageContext().getString(R.string.msg_scanner_unavailable, it.message ?: ""),
                     Toast.LENGTH_LONG,
                 ).show()
             }

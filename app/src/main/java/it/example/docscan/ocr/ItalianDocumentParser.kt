@@ -1,5 +1,7 @@
 package it.example.docscan.ocr
 
+import java.util.Calendar
+
 /**
  * Estrazione dai documenti d'identità italiani.
  *
@@ -196,11 +198,42 @@ object ItalianDocumentParser {
         return '0' + (sum % 10)
     }
 
-    /** Da YYMMDD della MRZ a data leggibile. Gli anni 00-30 sono 2000, gli altri 1900. */
-    fun formatMrzDate(yymmdd: String): String {
+    /** Che data è: decide in quale secolo cade l'anno a due cifre. */
+    enum class MrzDate { BIRTH, EXPIRY }
+
+    /**
+     * Da YYMMDD della MRZ a data leggibile.
+     *
+     * Il secolo non si può dedurre da un limite fisso. Una nascita sta sempre
+     * nel passato: "30" è il 1930, non il 2030. Una scadenza sta vicino a oggi,
+     * di solito nel futuro: "31" è il 2031, non il 1931.
+     *
+     * @param currentYear iniettabile per i test
+     */
+    fun formatMrzDate(
+        yymmdd: String,
+        kind: MrzDate,
+        currentYear: Int = Calendar.getInstance().get(Calendar.YEAR),
+    ): String {
         if (yymmdd.length != 6 || !yymmdd.all { it.isDigit() }) return yymmdd
-        val yy = yymmdd.substring(0, 2).toInt()
-        val year = if (yy <= 30) 2000 + yy else 1900 + yy
+        val year = mrzYear(yymmdd.substring(0, 2).toInt(), kind, currentYear)
         return "${yymmdd.substring(4, 6)}/${yymmdd.substring(2, 4)}/$year"
+    }
+
+    /** Anno completo da due cifre, secondo il tipo di data. */
+    fun mrzYear(yy: Int, kind: MrzDate, currentYear: Int): Int {
+        val century = currentYear / 100 * 100
+        val candidate = century + yy
+        return when (kind) {
+            // Mai nel futuro.
+            MrzDate.BIRTH -> if (candidate > currentYear) candidate - 100 else candidate
+            // Entro cinquant'anni da oggi, in avanti o all'indietro: copre sia
+            // i documenti validi sia quelli scaduti da tempo.
+            MrzDate.EXPIRY -> when {
+                candidate > currentYear + 50 -> candidate - 100
+                candidate < currentYear - 50 -> candidate + 100
+                else -> candidate
+            }
+        }
     }
 }

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
+import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.Folder as DocFolder
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.FOLDER_RECENT
@@ -85,6 +86,7 @@ import it.example.docscan.ui.LibraryFilter
 import it.example.docscan.ui.PaperThumb
 import it.example.docscan.ui.UiState
 import it.example.docscan.ui.folderName
+import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
 import it.example.docscan.ui.theme.BottomBar
 import it.example.docscan.ui.theme.BottomFade
@@ -118,9 +120,6 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.WarnContainer
 import it.example.docscan.ui.theme.WarnText
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Schermata principale: ricerca, filtri, mensole e pulsante Scansiona. */
 @Composable
@@ -273,7 +272,11 @@ fun LibraryScreen(
                         onDocumentActions = onDocumentActions,
                         onOpenFolder = { onOpenFolder(folder) },
                         onRename = { onRenameFolder(folder) },
-                        onDelete = { onDeleteFolder(folder) },
+                        // "Da ordinare" non si elimina: raccoglie i documenti
+                        // delle cartelle eliminate.
+                        onDelete = if (folder.id != DocumentRepository.FOLDER_UNSORTED) {
+                            { onDeleteFolder(folder) }
+                        } else null,
                         onMoveUp = { onMoveFolder(folder, -1) },
                         onMoveDown = { onMoveFolder(folder, 1) },
                     )
@@ -544,7 +547,8 @@ private fun Shelf(
     onDocumentActions: (DocumentRecord) -> Unit,
     onOpenFolder: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit,
+    /** Null per le cartelle che non si possono eliminare: il pulsante non compare. */
+    onDelete: (() -> Unit)?,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
 ) {
@@ -583,19 +587,21 @@ private fun Shelf(
                 SquareButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.move_up), onMoveUp)
                 Spacer(Modifier.width(6.dp))
                 SquareButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.move_down), onMoveDown)
-                Spacer(Modifier.width(6.dp))
-                Row(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .clip(CornerMedium)
-                        .background(DangerContainer)
-                        .clickable(onClick = onDelete)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(Icons.Default.Delete, null, Modifier.size(17.dp), DangerText)
-                    Text(stringResource(R.string.delete), fontSize = TextLabel, fontWeight = FontWeight.Medium, color = DangerText)
+                if (onDelete != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(CornerMedium)
+                            .background(DangerContainer)
+                            .clickable(onClick = onDelete)
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(Icons.Default.Delete, null, Modifier.size(17.dp), DangerText)
+                        Text(stringResource(R.string.delete), fontSize = TextLabel, fontWeight = FontWeight.Medium, color = DangerText)
+                    }
                 }
             } else {
                 Box(
@@ -720,7 +726,7 @@ private fun DocCard(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () ->
             modifier = Modifier.padding(top = 7.dp),
         )
         Text(
-            text = "${doc.pageLabel()} · ${shortDate(doc.createdAtEpochMs)}",
+            text = "${doc.pageLabel()} · ${formatDate(doc.createdAtEpochMs, "dMMM")}",
             fontSize = TextMeta,
             fontFamily = FontFamily.Monospace,
             color = OnSurfaceFaint,
@@ -790,7 +796,3 @@ private fun ScanBar(onScan: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** Data breve, sotto il titolo di una carta. */
-private fun shortDate(epochMs: Long): String =
-    SimpleDateFormat("d MMM", Locale.ITALY).format(Date(epochMs))

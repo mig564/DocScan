@@ -2,7 +2,6 @@ package it.example.docscan.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
@@ -24,7 +23,16 @@ import kotlinx.serialization.json.Json
  *   {id}.p0.enc     JPEG pagina 1
  *   {id}.pdf.enc    PDF prodotto dallo scanner
  */
-class DocumentRepository(private val context: Context) {
+class DocumentRepository(
+    private val context: Context,
+    /**
+     * Context nella lingua scelta nell'app, per i testi che il repository
+     * costruisce da sé: nomi delle cartelle predefinite e nome di ripiego dei
+     * documenti. Il Context dell'applicazione parla la lingua del telefono, che
+     * non è per forza quella dell'app.
+     */
+    private val localized: () -> Context = { context },
+) {
 
     private val store = SecureStore(context)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -34,6 +42,9 @@ class DocumentRepository(private val context: Context) {
         private const val FOLDERS_FILE = "folders.enc"
         const val FOLDER_UNSORTED = "da-ordinare"
         private const val SHARE_DIR = "condivisi"
+
+        /** Larghezza delle pagine mostrate a schermo: più o meno quella di un telefono. */
+        const val PAGE_DISPLAY_WIDTH = 1200
     }
 
     // ------------------------------------------------------------- Cartelle
@@ -54,7 +65,11 @@ class DocumentRepository(private val context: Context) {
             json.decodeFromString<List<Folder>>(String(store.read(FOLDERS_FILE)))
         }.getOrElse { ArchiveRules.defaultFolders() }
 
-        val migrated = ArchiveRules.migrateFolders(stored) { context.getString(nameRes(it)) }
+        // Il confronto è con il nome italiano, non con quello nella lingua
+        // corrente: gli archivi nati prima della traduzione avevano i nomi
+        // scritti in italiano, qualunque fosse la lingua del telefono.
+        val italian = context.withLanguage(AppLanguage.ITALIAN)
+        val migrated = ArchiveRules.migrateFolders(stored) { italian.getString(nameRes(it)) }
         if (migrated != stored) saveFolders(migrated)
         migrated.sortedBy { it.order }
     }
@@ -75,7 +90,7 @@ class DocumentRepository(private val context: Context) {
 
     /** Nome da mostrare: tradotto se predefinita, testuale se creata dall'utente. */
     fun displayName(folder: Folder): String =
-        folder.nameKey?.let { context.getString(nameRes(it)) } ?: folder.name
+        folder.nameKey?.let { localized().getString(nameRes(it)) } ?: folder.name
 
     /** Null se il nome è vuoto o già in uso. */
     suspend fun addFolder(name: String): List<Folder>? {
@@ -91,11 +106,24 @@ class DocumentRepository(private val context: Context) {
      * Elimina la cartella e sposta i suoi documenti in "Da ordinare".
      * Cancellare in silenzio le scansioni contenute sarebbe la scelta peggiore:
      * l'utente sta riordinando, non buttando via.
+     *
+     * @return le cartelle rimaste, o null se la cartella non si può eliminare
      */
-    suspend fun deleteFolder(folderId: String): List<Folder> {
-        if (folderId == FOLDER_UNSORTED) return folders()
-        records().filter { it.folderId == folderId }.forEach {
-            updateRecord(it.copy(folderId = FOLDER_UNSORTED))
+    suspend fun deleteFolder(folderId: String): List<Folder>? {
+        // "Da ordinare" è dove finiscono i documenti delle cartelle eliminate:
+        // senza, non ci sarebbe un posto dove metterli.
+        if (folderId == FOLDER_UNSORTED) return null
+
+        // Stessa invariante di [moveRecord]: in "Da ordinare" non possono
+        // finire due documenti con lo stesso nome. I titoli occupati si tengono
+        // in memoria e si aggiornano a ogni spostamento, invece di rileggere
+        // l'archivio per ogni documento.
+        val all = records()
+        val taken = ArchiveRules.takenTitles(all, FOLDER_UNSORTED).toMutableSet()
+        all.filter { it.folderId == folderId }.forEach { record ->
+            val title = ArchiveRules.uniqueTitle(fileTitle(record.title), taken)
+            taken += title.lowercase()
+            updateRecord(record.copy(folderId = FOLDER_UNSORTED, title = title))
         }
         val next = folders().filterNot { it.id == folderId }
         saveFolders(next)
@@ -213,9 +241,15 @@ class DocumentRepository(private val context: Context) {
      */
     suspend fun uniqueTitle(title: String, folderId: String, exceptId: String? = null): String =
         withContext(Dispatchers.IO) {
-            val base = title.trim().ifBlank { context.getString(R.string.scan_default_name) }
-            ArchiveRules.uniqueTitle(base, ArchiveRules.takenTitles(records(), folderId, exceptId))
+            ArchiveRules.uniqueTitle(fileTitle(title), ArchiveRules.takenTitles(records(), folderId, exceptId))
         }
+
+    /**
+     * Titolo ripulito per l'uso come nome file, con il nome di ripiego nella
+     * lingua dell'app se non resta nulla.
+     */
+    private fun fileTitle(raw: String): String =
+        ArchiveRules.cleanTitle(raw).ifBlank { localized().getString(R.string.scan_default_name) }
 
     /**
      * Salva pagine, PDF e metadati come un'unica unità. Se fallisce a metà
@@ -324,14 +358,14 @@ class DocumentRepository(private val context: Context) {
      * Decifra una pagina in un Bitmap in memoria, senza file temporanei in
      * chiaro. È il motivo per cui si salvano anche i JPEG: PdfRenderer pretende
      * un file seekable e costringerebbe a scrivere il PDF decifrato.
+     *
+     * Ridotta a [reqWidth]: a piena risoluzione una pagina occupa 40-50 MB, e
+     * il dettaglio ne tiene in memoria più d'una insieme.
      */
-    suspend fun pageBitmap(record: DocumentRecord, index: Int = 0): Bitmap? =
+    suspend fun pageBitmap(record: DocumentRecord, index: Int = 0, reqWidth: Int = PAGE_DISPLAY_WIDTH): Bitmap? =
         withContext(Dispatchers.IO) {
             val name = record.pageFiles.getOrNull(index) ?: return@withContext null
-            runCatching {
-                val bytes = store.read(name)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }.getOrNull()
+            runCatching { Images.decodeSampled(store.read(name), reqWidth) }.getOrNull()
         }
 
     /** Ricerca full-text sul testo OCR conservato, più titolo e campi. */
@@ -345,12 +379,28 @@ class DocumentRepository(private val context: Context) {
     suspend fun exportPdfTo(record: DocumentRecord, destination: Uri): Boolean =
         withContext(Dispatchers.IO) {
             val pdfName = record.pdfFile ?: return@withContext false
-            runCatching {
+            val ok = runCatching {
                 val bytes = store.read(pdfName)
-                context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
-                true
+                writeToUri(destination, bytes)
             }.getOrDefault(false)
+            // Il selettore ha già creato il file vuoto: se la scrittura non è
+            // andata, si toglie, invece di lasciare un PDF da zero byte.
+            if (!ok) runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+            ok
         }
+
+    /**
+     * Scrive [bytes] su [uri] e dice se ci è riuscito davvero.
+     *
+     * "wt" e non il predefinito "w": alcuni provider con "w" non troncano, e
+     * sovrascrivendo un file più lungo ne resterebbe la coda in fondo al PDF.
+     * Uno stream nullo è un fallimento, non un successo silenzioso.
+     */
+    private fun writeToUri(uri: Uri, bytes: ByteArray): Boolean {
+        val stream = context.contentResolver.openOutputStream(uri, "wt") ?: return false
+        stream.use { it.write(bytes) }
+        return true
+    }
 
     /**
      * Scrive il PDF nella cartella predefinita.
@@ -365,20 +415,25 @@ class DocumentRepository(private val context: Context) {
         fileName: String,
     ): Uri? = withContext(Dispatchers.IO) {
         val pdfName = record.pdfFile ?: return@withContext null
-        runCatching {
+        // Si decifra prima di creare il file: se il PDF non si legge, nella
+        // cartella dell'utente non deve comparire niente.
+        val bytes = runCatching { store.read(pdfName) }.getOrNull() ?: return@withContext null
+        val target = runCatching {
             val dirUri = DocumentsContract.buildDocumentUriUsingTree(
                 treeUri,
                 DocumentsContract.getTreeDocumentId(treeUri),
             )
-            val target = DocumentsContract.createDocument(
-                context.contentResolver,
-                dirUri,
-                "application/pdf",
-                fileName,
-            ) ?: return@runCatching null
-            context.contentResolver.openOutputStream(target)?.use { it.write(store.read(pdfName)) }
+            DocumentsContract.createDocument(context.contentResolver, dirUri, "application/pdf", fileName)
+        }.getOrNull() ?: return@withContext null
+
+        if (runCatching { writeToUri(target, bytes) }.getOrDefault(false)) {
             target
-        }.getOrNull()
+        } else {
+            // Creato ma non scritto: un PDF vuoto con il nome giusto è peggio di
+            // nessun file, perché sembra un'esportazione riuscita.
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, target) }
+            null
+        }
     }
 
     /**
@@ -404,9 +459,7 @@ class DocumentRepository(private val context: Context) {
         if (bytes == null) return@withContext null
         runCatching {
             val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-            val safe = fileName.replace(Regex("""[/\\:*?"<>|]"""), "_")
-                .ifBlank { context.getString(R.string.scan_default_name) }
-            val out = File(dir, "$safe.pdf")
+            val out = File(dir, "${fileTitle(fileName)}.pdf")
             out.writeBytes(bytes)
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
         }.getOrNull()
@@ -424,9 +477,7 @@ class DocumentRepository(private val context: Context) {
             val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
             // Il nome del file è quello che vedrà il destinatario, quindi usiamo
             // il titolo del documento e non l'UUID interno.
-            val safeTitle = record.title.replace(Regex("""[/\\:*?"<>|]"""), "_")
-                .ifBlank { context.getString(R.string.scan_default_name) }
-            val out = File(dir, "$safeTitle.pdf")
+            val out = File(dir, "${fileTitle(record.title)}.pdf")
             out.writeBytes(store.read(pdfName))
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
         }.getOrNull()

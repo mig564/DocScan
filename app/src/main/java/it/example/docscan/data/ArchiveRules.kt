@@ -18,6 +18,12 @@ object ArchiveRules {
     /** Il "(2)" finale aggiunto per distinguere due nomi uguali. */
     private val COPY_SUFFIX = Regex("""\s*\(\d+\)$""")
 
+    /** Caratteri che un nome file non può contenere su Android, Windows o nei provider SAF. */
+    private val FORBIDDEN_IN_NAME = Regex("""[/\\:*?"<>|\p{Cntrl}]""")
+
+    /** Oltre questa lunghezza alcuni provider rifiutano il nome, e in elenco non si legge comunque. */
+    const val MAX_TITLE_LENGTH = 120
+
     // ------------------------------------------------------------- Cartelle
 
     /** Cartelle create al primo avvio. */
@@ -89,6 +95,20 @@ object ArchiveRules {
     }
 
     // ------------------------------------------------------------ Documenti
+
+    /**
+     * Titolo utilizzabile anche come nome file: i caratteri vietati diventano
+     * "_", gli spazi ai bordi spariscono, la lunghezza si ferma a [maxLength].
+     *
+     * Unica regola per tutti: prima c'erano quattro copie della stessa regex, e
+     * il salvataggio non ne usava nessuna, quindi un titolo con "/" arrivava
+     * fino al nome del PDF esportato.
+     *
+     * @return stringa vuota se non resta nulla: il ripiego localizzato lo
+     *   sceglie chi ha le risorse in mano
+     */
+    fun cleanTitle(raw: String, maxLength: Int = MAX_TITLE_LENGTH): String =
+        raw.replace(FORBIDDEN_IN_NAME, "_").trim().take(maxLength).trim()
 
     /**
      * Titoli già usati nella cartella, normalizzati per il confronto.

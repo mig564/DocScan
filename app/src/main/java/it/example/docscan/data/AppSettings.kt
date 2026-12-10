@@ -1,8 +1,10 @@
 package it.example.docscan.data
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.core.content.edit
 import it.example.docscan.R
+import java.util.Locale
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
@@ -42,6 +44,30 @@ enum class AppLanguage(val tag: String?) {
 }
 
 /**
+ * Questo Context nella lingua [language], per tutto ciò che legge risorse
+ * fuori da `stringResource`: ViewModel, repository, Toast dell'Activity.
+ *
+ * Unico punto dove si costruisce: prima ognuno se lo faceva da sé, e chi se ne
+ * dimenticava parlava la lingua del telefono invece di quella dell'app.
+ *
+ * Con [AppLanguage.SYSTEM] restituisce il Context com'è.
+ *
+ * @param base configurazione di partenza; in Compose è quella della composizione
+ */
+fun Context.withLanguage(
+    language: AppLanguage,
+    base: Configuration = resources.configuration,
+): Context {
+    val tag = language.tag ?: return this
+    val locale = Locale.forLanguageTag(tag)
+    val config = Configuration(base).apply {
+        setLocale(locale)
+        setLayoutDirection(locale)
+    }
+    return createConfigurationContext(config)
+}
+
+/**
  * Impostazioni dell'app.
  *
  * [defaultFolderUri] non è un percorso: da Android 10 lo storage è isolato e un
@@ -61,7 +87,7 @@ data class AppSettings(
 /**
  * Le impostazioni stanno in SharedPreferences, non nell'archivio cifrato: non
  * sono contenuto dei documenti, e il tema va letto in modo sincrono prima della
- * prima composizione, altrimenti l'app lampeggià in chiaro per un frame.
+ * prima composizione, altrimenti l'app lampeggia in chiaro per un frame.
  */
 class SettingsStore(private val context: Context) {
 
