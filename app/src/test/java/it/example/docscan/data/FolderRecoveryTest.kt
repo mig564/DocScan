@@ -6,8 +6,8 @@ import org.junit.Test
 /**
  * Ricostruzione delle cartelle quando folders.enc non si legge più.
  *
- * Prima si ricadeva sulle sole predefinite: i documenti delle cartelle
- * create dall'utente puntavano a cartelle inesistenti e sparivano dalle mensole.
+ * Con le sole predefinite, i documenti delle cartelle create dall'utente
+ * punterebbero a cartelle inesistenti e sparirebbero dalle mensole.
  */
 class FolderRecoveryTest {
 

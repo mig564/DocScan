@@ -6,11 +6,11 @@ import java.io.File
  * Le immagini che lo scanner di ML Kit lascia nella cache dell'app.
  *
  * Lo scanner restituisce le pagine come JPEG in chiaro dentro cacheDir
- * (in pratica in `mlkit_docscan_ui_client/`). L'archivio ne salva una copia
- * cifrata, ma gli originali restavano lì: dopo il salvataggio, dopo "scarta" e
- * dopo la rimozione di una pagina, una carta d'identità scansionata restava
- * leggibile sul telefono. Il sistema svuota la cache solo quando manca spazio,
- * e nessuno garantisce quando.
+ * (in pratica in `mlkit_docscan_ui_client/`). L'archivio ne tiene una copia
+ * cifrata, quindi gli originali vanno cancellati appena la scansione è salvata
+ * o scartata: altrimenti un documento d'identità resterebbe leggibile sul
+ * telefono finché il sistema non svuota la cache, cosa che fa solo quando
+ * manca spazio.
  *
  * Nessuna dipendenza da Android: lavora su [File], così si può provare in un
  * test JVM.

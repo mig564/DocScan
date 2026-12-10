@@ -190,7 +190,6 @@
     </plurals>
     <string name="msg_default_folder">Default folder: %1$s</string>
     <string name="msg_save_failed">Save failed: %1$s</string>
-    <string name="msg_share_failed">Share failed: %1$s</string>
     <plurals name="scan_count">
         <item quantity="one">%d scan</item>
         <item quantity="other">%d scans</item>

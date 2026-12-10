@@ -56,11 +56,9 @@ class SecureStore(private val context: Context) {
     /**
      * Chiave AES-256 dell'archivio, risolta una volta sola per processo.
      *
-     * Interrogare l'Android Keystore costa: è un servizio di sistema, e la
-     * chiamata attraversa Binder. Farlo a ogni file significava pagarlo una
-     * volta per documento a ogni apertura dell'archivio, e con qualche centinaio
-     * di documenti si sente. La chiave non lascia comunque il Keystore: quello
-     * che teniamo qui è un riferimento opaco, non il materiale crittografico.
+     * Interrogare l'Android Keystore costa una chiamata Binder: farlo per ogni
+     * file rallenterebbe l'apertura di un archivio con centinaia di documenti.
+     * Qui c'è solo un riferimento opaco: la chiave non lascia il Keystore.
      */
     private val key: SecretKey by lazy { getOrCreateKey() }
 
@@ -100,9 +98,7 @@ class SecureStore(private val context: Context) {
      *
      * La scrittura è atomica: si scrive tutto in un file temporaneo, lo si
      * forza su disco e poi lo si rinomina sopra quello vero. Un crash a metà
-     * lascia il file precedente intatto. Prima si scriveva direttamente sul
-     * file finale: un'interruzione lo lasciava troncato, e un folders.enc
-     * troncato faceva sparire tutte le cartelle dell'utente.
+     * lascia intatto il file precedente.
      *
      * @return il file scritto, dentro filesDir/archivio
      * @throws java.io.IOException se il file non si può sostituire
@@ -121,7 +117,7 @@ class SecureStore(private val context: Context) {
                 stream.fd.sync()
             }
             // rename() sullo stesso file system sostituisce il file in un colpo solo.
-            if (!tmp.renameTo(out)) throw IOException("Impossibile sostituire $fileName")
+            if (!tmp.renameTo(out)) throw IOException("Cannot replace $fileName")
         } catch (e: Exception) {
             tmp.delete()
             throw e

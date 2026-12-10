@@ -5,18 +5,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Le due scale del progetto: raggi degli angoli e corpi del testo.
+ * Le due scale del progetto: cinque raggi degli angoli e sei corpi del testo.
  *
- * Esistono perché prima non esistevano. I raggi in uso erano diciassette valori
- * diversi fra 2 e 23dp, e i corpi diciassette fra 10 e 26sp, mezzi punti
- * compresi. Nessuno dei due insieme era una scala: erano numeri scelti uno alla
- * volta, ognuno ragionevole da solo. È il motivo per cui l'interfaccia sembrava
- * assemblata invece che disegnata — quando ogni riquadro è arrotondato in modo
- * appena diverso da quello accanto, l'occhio non trova nessun ordine a cui
- * appoggiarsi, e legge il tutto come una serie di scelte automatiche.
- *
- * Da qui in poi: cinque raggi e sei corpi. Se serve un valore nuovo, quasi
- * sempre vuol dire che il posto giusto è uno di questi.
+ * Ogni misura dell'interfaccia viene da qui: riquadri arrotondati in modo
+ * appena diverso l'uno dall'altro sembrano messi insieme a caso. Se sembra
+ * servire un valore nuovo, quasi sempre il posto giusto è uno di questi.
  */
 
 // ---------------------------------------------------------------- Raggi

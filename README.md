@@ -56,15 +56,29 @@ DocScan/
         │   │   │   ├── A4Composer.kt           both sides on A4 at true scale
         │   │   │   ├── PdfBuilder.kt           multi-page PDF
         │   │   │   ├── AppSettings.kt          theme, accent, card style, language
-        │   │   │   └── Images.kt               downsampled image decoding
+        │   │   │   ├── Images.kt               downsampled image decoding
+        │   │   │   ├── ScanCache.kt            deletes the scanner's plaintext pages
+        │   │   │   ├── Keys.kt                 stored keys of folders and fields
+        │   │   │   ├── LabelRes.kt             key to string resource
+        │   │   │   └── Results.kt              runCatching that keeps cancellation
         │   │   ├── ocr/
         │   │   │   ├── Ocr.kt                  ML Kit, on-device recognition
         │   │   │   ├── ItalianDocumentParser.kt tax code and MRZ
         │   │   │   └── FieldExtractor.kt       labelled fields, checks, PAN masking
         │   │   └── ui/
-        │   │       ├── DocScanViewModel.kt     app state and operations
+        │   │       ├── DocScanViewModel.kt     back navigation, wiring of the controllers
+        │   │       ├── UiState.kt              state: scan, library, dialogs
+        │   │       ├── ControllerSupport.kt    what the controllers share
+        │   │       ├── ScanController.kt       scan session, OCR, save and export
+        │   │       ├── LibraryController.kt    library, folders, archive loading
+        │   │       ├── DocumentController.kt   actions on a saved document
+        │   │       ├── SettingsController.kt   settings
+        │   │       ├── LibraryViews.kt         shelves and folder sorting, pure
+        │   │       ├── DeleteRequest.kt        deletions awaiting confirmation
+        │   │       ├── AppStrings.kt           strings in the app language, cached
         │   │       ├── WithLanguage.kt         applies the chosen language
-        │   │       ├── Labels.kt               field and folder key translation
+        │   │       ├── Labels.kt               labels for the screens
+        │   │       ├── ResourceLabels.kt       the same labels outside Compose
         │   │       ├── BottomSheet.kt          shared bottom sheet
         │   │       ├── AnimatedDialog.kt       shared dialog
         │   │       ├── OverlayPhase.kt         enter and exit of overlays
@@ -98,7 +112,11 @@ DocScan/
             ├── data/FolderNameKeyTest.kt     migration of default folder names
             ├── data/DocumentRecordTest.kt    review badge, pages vs sheets
             ├── data/ImagesTest.kt            downsampling factor
-            └── ocr/ParserTest.kt             tax code, MRZ, IBAN, PAN
+            ├── data/TitleCleanTest.kt        titles usable as file names
+            ├── data/ScanCacheTest.kt         plaintext page cleanup
+            ├── data/FolderRecoveryTest.kt    folders rebuilt from documents
+            ├── ocr/ParserTest.kt             tax code, MRZ, IBAN, PAN
+            └── ui/LibraryViewsTest.kt        shelves and folder sorting
 ```
 
 ## Build and run
@@ -171,10 +189,10 @@ What is covered today:
 | `FolderNameKeyTest` | default folders stuck in Italian after a language change |
 | `DocumentRecordTest` | wrong review badge; a two-sided card counted as two pages |
 | `ImagesTest` | out-of-memory on long documents; scans too blurry to read |
-
-Still untested and worth doing next: the sort in `folderDocuments`, which decides
-the order of every list the user scrolls. It needs the sorting to move out of the
-ViewModel first, the same way the archive rules did.
+| `TitleCleanTest` | titles that break export or sharing as file names |
+| `ScanCacheTest` | plaintext pages left behind, or files deleted outside the cache |
+| `FolderRecoveryTest` | documents left without a shelf when the folder list is unreadable |
+| `LibraryViewsTest` | wrong shelves, filters or sort order in the library |
 
 ## Notes
 
@@ -184,4 +202,12 @@ declare what to draw. There is not a single XML layout in the project.
 The underlined card style drops the container on purpose, so the scanned page
 stays the only solid shape on screen.
 
-Source comments are in Italian.
+Languages in the code: identifiers are in English, comments are in Italian,
+and every text the user sees comes from the string resources. Names and ids
+stored on disk (`archivio`, `condivisi`, `da-ordinare`, the default folder ids,
+the `folder_*` and `field_*` keys) stay as they are, because existing archives
+already contain them. Domain terms without an exact English equivalent keep
+their Italian name (`CodiceFiscale`, `PartitaIva`).
+
+Comments describe the code as it is: why it works this way, not how it used to
+work. History belongs in commit messages.

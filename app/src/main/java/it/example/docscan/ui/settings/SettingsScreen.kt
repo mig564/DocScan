@@ -76,13 +76,9 @@ import it.example.docscan.ui.theme.accentPreview
 import it.example.docscan.ui.theme.SurfaceContainer
 
 /**
- * Schermata impostazioni.
- *
- * Era un pannello a scomparsa, quando le voci erano due. Cresciuta fino a
- * coprire quasi tutto lo schermo, un pannello smette di essere tale: resta con
- * i vincoli del pannello — niente posto per un titolo, scorrimento che litiga
- * con il trascinamento della maniglia — senza più il vantaggio di lasciar
- * vedere cosa c'è sotto.
+ * Schermata impostazioni, a schermo intero e non come pannello a scomparsa:
+ * con tante voci un pannello non avrebbe posto per un titolo e il suo
+ * scorrimento litigherebbe con il trascinamento della maniglia.
  *
  * Copre la schermata sottostante con un fondo pieno, quindi non è trasparente e
  * non lascia passare i tocchi. Entra e esce scorrendo da destra, e il tasto
@@ -125,13 +121,10 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .background(Surface)
-                // Le altre schermate stanno dentro il Box di MainActivity che
-                // applica il padding delle barre di sistema; questa no, perché è un
-                // sovrapposto e i sovrapposti se lo gestiscono da soli — il
-                // pannello si tiene la barra di navigazione, il riquadro di
-                // rinomina usa safeDrawing. Qui mancava del tutto: la barra in alto
-                // finiva sotto l'orologio e il contenuto in fondo sotto la barra di
-                // navigazione. Con questo si comporta come Revisione e Cartella.
+                // È un sovrapposto, fuori dal Box di MainActivity che applica il
+                // padding delle barre di sistema: lo applica da sé, così la barra
+                // in alto non finisce sotto l'orologio né il fondo sotto la barra
+                // di navigazione.
                 .windowInsetsPadding(WindowInsets.systemBars)
                 // Consuma i tocchi: sotto c'è ancora la libreria, e senza questo un
                 // tap su una zona vuota arriverebbe a lei.
@@ -141,10 +134,9 @@ fun SettingsScreen(
                     onClick = {},
                 ),
         ) {
-            // Stesse misure della barra di Revisione e di Cartella: altezza fissa
-            // 60dp, rientro 8dp, titolo a 17sp e filetto sotto. Averle scritte a
-            // occhio la faceva sedere più in basso delle altre, e passando da una
-            // schermata all'altra la freccia si spostava.
+            // Stesse misure della barra di Revisione e di Cartella (altezza 60dp,
+            // rientro 8dp, titolo a 17sp, filetto sotto), così passando da una
+            // schermata all'altra la freccia resta ferma.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
