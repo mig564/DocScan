@@ -6,6 +6,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -79,6 +80,51 @@ class ScanCacheTest {
 
     @Test
     fun `senza cartella dello scanner la pulizia non fa nulla`() {
+        // Un file vecchio altrove nella cache: se la pulizia uscisse dalla
+        // cartella dello scanner, sparirebbe.
+        val condivisa = page(File(cache, "condivisi"), "doc.pdf").apply { setLastModified(1_000L) }
         assertEquals(0, ScanCache(cache).sweepStale(maxAgeMs = 0))
+        assertTrue(condivisa.exists())
+    }
+
+    /** Collegamento simbolico [link] verso [target]; il test si salta dove non si possono creare. */
+    private fun symlink(link: File, target: File) {
+        link.parentFile.mkdirs()
+        val made = runCatching { Files.createSymbolicLink(link.toPath(), target.toPath()) }.isSuccess
+        assumeTrue("collegamenti simbolici non disponibili", made)
+    }
+
+    @Test
+    fun `un collegamento dentro la cartella dello scanner non porta fuori`() {
+        val altrui = page(outside, "foto.jpg").apply { setLastModified(1_000L) }
+        symlink(File(cache, "${ScanCache.SCANNER_DIR}/esterno"), outside)
+
+        assertEquals(0, ScanCache(cache).sweepStale(maxAgeMs = 0))
+        assertEquals(0, ScanCache(cache).delete(listOf(File(cache, "${ScanCache.SCANNER_DIR}/esterno/foto.jpg"))))
+        assertTrue(altrui.exists())
+    }
+
+    @Test
+    fun `una cartella dello scanner che punta fuori non viene pulita`() {
+        val altrui = page(outside, "foto.jpg").apply { setLastModified(1_000L) }
+        symlink(File(cache, ScanCache.SCANNER_DIR), outside)
+
+        assertEquals(0, ScanCache(cache).sweepStale(maxAgeMs = 0))
+        assertTrue(altrui.exists())
+    }
+
+    @Test
+    fun `la cache raggiunta da un altro percorso resta la stessa`() {
+        // Su Android /data/user/0 è un collegamento a /data/data: lo stesso file
+        // può arrivare con l'uno o l'altro percorso.
+        val alias = File(root, "alias")
+        symlink(alias, cache)
+
+        val p1 = page(File(cache, ScanCache.SCANNER_DIR), "p1.jpg")
+        assertEquals(1, ScanCache(alias).delete(listOf(p1)))
+
+        val p2 = page(File(cache, ScanCache.SCANNER_DIR), "p2.jpg")
+        assertEquals(1, ScanCache(cache).delete(listOf(File(alias, "${ScanCache.SCANNER_DIR}/p2.jpg"))))
+        assertFalse(p2.exists())
     }
 }

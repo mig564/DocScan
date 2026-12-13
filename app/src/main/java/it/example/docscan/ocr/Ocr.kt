@@ -47,11 +47,24 @@ class Ocr {
                 .addOnFailureListener { cont.resumeWithException(it) }
         }
 
-    /** Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non si legge conta come vuota. */
-    suspend fun readAllLines(context: Context, imageUris: List<Uri>): List<String> =
-        imageUris.flatMap { uri ->
-            runCatchingCancellable { readLines(context, uri) }.getOrDefault(emptyList())
+    /** Righe lette da più pagine, e quante pagine non si sono potute leggere. */
+    data class Pages(val lines: List<String>, val failedPages: Int)
+
+    /**
+     * Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non si
+     * legge non ferma le altre e conta in [Pages.failedPages]: "nessun testo" e
+     * "lettura fallita" sono due cose diverse.
+     */
+    suspend fun readAllLines(context: Context, imageUris: List<Uri>): Pages {
+        var failed = 0
+        val lines = imageUris.flatMap { uri ->
+            runCatchingCancellable { readLines(context, uri) }.getOrElse {
+                failed++
+                emptyList()
+            }
         }
+        return Pages(lines, failed)
+    }
 
     /** Rilascia il riconoscitore. Da chiamare quando il ViewModel viene distrutto. */
     fun close() = recognizer.close()

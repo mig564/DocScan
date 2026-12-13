@@ -44,9 +44,9 @@ enum class AppLanguage(val tag: String?) {
 }
 
 /**
- * Questo Context nella lingua [language], per tutto ciò che legge risorse
- * fuori da `stringResource`: controller, repository, Toast dell'Activity.
- * È l'unico punto in cui si costruisce.
+ * Questo Context nella lingua [language]. Lo usano WithLanguage per le
+ * composizioni e, fuori da Compose, controller, repository e Toast
+ * dell'Activity. È l'unico punto in cui si costruisce.
  *
  * Con [AppLanguage.SYSTEM] restituisce il Context com'è.
  *
@@ -104,8 +104,8 @@ class SettingsStore(private val context: Context) {
      * Legge le impostazioni salvate, con i valori predefiniti dove mancano.
      *
      * Sincrona di proposito: il tema serve prima del primo frame. Se un valore
-     * salvato non corrisponde più a nessuna costante — è successo un
-     * aggiornamento che ne ha rinominata una — si torna al predefinito invece di
+     * salvato non corrisponde più a nessuna costante, per esempio dopo un
+     * aggiornamento che ne ha rinominata una, si torna al predefinito invece di
      * far crashare l'avvio.
      */
     fun load(): AppSettings = AppSettings(

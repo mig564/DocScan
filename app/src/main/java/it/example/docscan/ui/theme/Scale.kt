@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.sp
 /**
  * Le due scale del progetto: cinque raggi degli angoli e sei corpi del testo.
  *
- * Ogni misura dell'interfaccia viene da qui: riquadri arrotondati in modo
+ * Ogni raggio e ogni corpo del testo dell'interfaccia viene da qui: riquadri arrotondati in modo
  * appena diverso l'uno dall'altro sembrano messi insieme a caso. Se sembra
  * servire un valore nuovo, quasi sempre il posto giusto è uno di questi.
  */
@@ -59,5 +59,5 @@ val TextBody = 15.sp
 /** Testo di servizio: etichette, voci secondarie. */
 val TextLabel = 13.sp
 
-/** Dati e contatori, di solito in monospazio maiuscolo. */
+/** Dati e contatori: date sotto le carte, numeri di pagina, avvisi. */
 val TextMeta = 11.sp

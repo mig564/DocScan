@@ -98,17 +98,27 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Selettore di cartella SAF. takePersistableUriPermission è obbligatorio:
-     * senza, il permesso scade alla chiusura dell'app.
+     * senza, il permesso scade alla chiusura dell'app. Se il sistema non lo
+     * concede, la cartella non diventa predefinita: al prossimo avvio ogni
+     * esportazione fallirebbe.
      */
     private val folderLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
         if (treeUri == null) return@registerForActivityResult
-        runCatching {
+        val granted = runCatching {
             contentResolver.takePersistableUriPermission(
                 treeUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
+        }.isSuccess
+        if (!granted) {
+            Toast.makeText(
+                this,
+                appLanguageContext().getString(R.string.msg_folder_permission_failed),
+                Toast.LENGTH_LONG,
+            ).show()
+            return@registerForActivityResult
         }
         val label = SettingsStore(appLanguageContext())
             .prettyLabel(DocumentsContract.getTreeDocumentId(treeUri))

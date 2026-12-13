@@ -256,6 +256,11 @@
     </plurals>
     <string name="msg_default_folder">Cartella predefinita: %1$s</string>
     <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
+    <string name="msg_change_failed">Modifica non salvata · riprova</string>
+    <string name="msg_delete_failed">Eliminazione non riuscita</string>
+    <string name="msg_ocr_failed">Testo non letto: aggiungi i campi a mano</string>
+    <string name="msg_folder_permission_failed">Accesso alla cartella non concesso</string>
+    <string name="msg_folder_access_lost">Cartella predefinita non più accessibile · scegli dove salvare</string>
     <string name="rename_file">Rinomina file</string>
 
     <!-- Conferma eliminazione -->

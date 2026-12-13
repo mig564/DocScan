@@ -50,8 +50,8 @@ class DocumentController(
             ctx.toast(strings.get(R.string.msg_name_empty))
             return
         }
-        ctx.scope.launch {
-            val updated = repo.renameRecord(record.id, newTitle) ?: return@launch cancelRename()
+        ctx.launchSafely {
+            val updated = repo.renameRecord(record.id, newTitle) ?: return@launchSafely cancelRename()
             showUpdated(updated, strings.get(R.string.msg_renamed_to, updated.title))
             cancelRename()
         }
@@ -65,8 +65,8 @@ class DocumentController(
 
     /** Sposta un documento in un'altra cartella. Cambiano solo i metadati. */
     fun moveDocument(record: DocumentRecord, folder: Folder) {
-        ctx.scope.launch {
-            val updated = repo.moveRecord(record.id, folder.id) ?: return@launch cancelMove()
+        ctx.launchSafely {
+            val updated = repo.moveRecord(record.id, folder.id) ?: return@launchSafely cancelMove()
             showUpdated(updated, strings.get(R.string.msg_moved_to, folderName(strings.resources, folder)))
             cancelMove()
         }
@@ -104,7 +104,7 @@ class DocumentController(
 
     fun removeField(record: DocumentRecord, index: Int) {
         val target = record.fields.getOrNull(index) ?: return
-        edit(record.id, successMessage = { strings.get(R.string.msg_field_removed, target.label) }) { current ->
+        edit(record.id, successMessage = { strings.get(R.string.msg_field_removed, fieldLabel(strings.resources, target.label)) }) { current ->
             val i = indexOfField(current.fields, target, index)
             if (i < 0) current else current.copy(fields = current.fields.toMutableList().apply { removeAt(i) })
         }
@@ -136,15 +136,16 @@ class DocumentController(
     /**
      * Applica [transform] al documento com'è su disco e aggiorna lo schermo.
      * Se non cambia nulla (campo già tolto, documento eliminato) non succede
-     * niente e non compare nessun messaggio.
+     * niente e non compare nessun messaggio; se il documento non si legge o
+     * non si scrive, compare l'errore.
      */
     private fun edit(
         id: String,
         successMessage: (() -> String)? = null,
         transform: (DocumentRecord) -> DocumentRecord,
     ) {
-        ctx.scope.launch {
-            val updated = repo.editRecord(id, transform) ?: return@launch
+        ctx.launchSafely {
+            val updated = repo.editRecord(id, transform) ?: return@launchSafely
             showUpdated(updated, successMessage?.invoke())
         }
     }
@@ -191,10 +192,13 @@ class DocumentController(
     fun askDeleteDocument(record: DocumentRecord) =
         ctx.updateDialogs { copy(actionsFor = null, confirmingDelete = DeleteRequest.Document(record)) }
 
-    /** Elimina un documento e i suoi file. Solo dopo la conferma. */
+    /**
+     * Elimina un documento e i suoi file. Solo dopo la conferma. Se non si
+     * riesce, il documento resta aperto e lo si dice.
+     */
     fun deleteDocument(record: DocumentRecord) {
-        ctx.scope.launch {
-            repo.deleteRecord(record)
+        ctx.launchSafely(failure = R.string.msg_delete_failed) {
+            if (!repo.deleteRecord(record)) return@launchSafely ctx.toast(strings.get(R.string.msg_delete_failed))
             library.reloadRecords()
             ctx.state.update {
                 it.copy(

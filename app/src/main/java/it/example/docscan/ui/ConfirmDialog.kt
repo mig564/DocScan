@@ -104,7 +104,7 @@ fun DeleteConfirmDialog(
             },
             stringResource(R.string.delete),
         )
-        DeleteRequest.Unreadable -> Triple(
+        is DeleteRequest.Unreadable -> Triple(
             stringResource(R.string.confirm_purge_title),
             stringResource(R.string.confirm_purge_body),
             stringResource(R.string.confirm_purge_action),

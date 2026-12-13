@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Mensole della libreria e ordinamento delle cartelle: decidono cosa vede
+ * Mensole della libreria e ordinamento dei documenti nella cartella aperta: decidono cosa vede
  * l'utente e in che ordine, e un errore qui non fa crashare nulla.
  */
 class LibraryViewsTest {
@@ -35,33 +35,33 @@ class LibraryViewsTest {
     @Test
     fun `senza filtro le recenti vengono prima delle cartelle`() {
         val shelves = library.shelves(now)
-        assertEquals(listOf(FOLDER_RECENT, "fatture", "carte"), shelves.map { it.first.id })
-        assertEquals(setOf("2", "3"), shelves.first().second.map { it.id }.toSet())
+        assertEquals(listOf(FOLDER_RECENT, "fatture", "carte"), shelves.map { it.folder.id })
+        assertEquals(setOf("2", "3"), shelves.first().docs.map { it.id }.toSet())
     }
 
     @Test
     fun `le cartelle vuote compaiono solo in modalita modifica`() {
         val empty = Folder("contratti", "", 2, "folder_contracts")
         val withEmpty = library.copy(folders = library.folders + empty)
-        assertTrue(withEmpty.shelves(now).none { it.first.id == "contratti" })
-        assertTrue(withEmpty.copy(editing = true).shelves(now).any { it.first.id == "contratti" })
+        assertTrue(withEmpty.shelves(now).none { it.folder.id == "contratti" })
+        assertTrue(withEmpty.copy(editing = true).shelves(now).any { it.folder.id == "contratti" })
     }
 
     @Test
     fun `con un filtro resta solo quella cartella, anche se vuota`() {
         val shelves = library.copy(filter = "carte").shelves(now)
-        assertEquals(listOf("carte"), shelves.map { it.first.id })
+        assertEquals(listOf("carte"), shelves.map { it.folder.id })
 
         val empty = Folder("contratti", "", 2, "folder_contracts")
         val onEmpty = library.copy(folders = library.folders + empty, filter = "contratti").shelves(now)
-        assertEquals(listOf("contratti"), onEmpty.map { it.first.id })
+        assertEquals(listOf("contratti"), onEmpty.map { it.folder.id })
     }
 
     @Test
     fun `la ricerca da un'unica mensola di esiti, o nessuna`() {
         val found = library.copy(query = "fattura").shelves(now)
-        assertEquals(listOf(FOLDER_SEARCH), found.map { it.first.id })
-        assertEquals(listOf("2"), found.single().second.map { it.id })
+        assertEquals(listOf(FOLDER_SEARCH), found.map { it.folder.id })
+        assertEquals(listOf("2"), found.single().docs.map { it.id })
 
         assertTrue(library.copy(query = "inesistente").shelves(now).isEmpty())
     }
@@ -69,6 +69,15 @@ class LibraryViewsTest {
     @Test
     fun `la ricerca rispetta il filtro`() {
         assertTrue(library.copy(query = "carta", filter = "fatture").shelves(now).isEmpty())
+    }
+
+    @Test
+    fun `aperta, la mensola degli esiti resta dentro il filtro`() {
+        val filtered = library.copy(query = "a", filter = "carte")
+        val shelf = filtered.shelves(now).single()
+        assertEquals(listOf("3"), shelf.docs.map { it.id })
+        // Aprendola si vedono gli stessi documenti, non gli esiti di tutte le cartelle.
+        assertEquals(listOf("3"), filtered.copy(openFolder = shelf.folder).folderDocuments(now).map { it.id })
     }
 
     @Test
@@ -89,7 +98,7 @@ class LibraryViewsTest {
 
     @Test
     fun `la mensola virtuale delle recenti si apre come una cartella`() {
-        val recentFolder = library.shelves(now).first().first
+        val recentFolder = library.shelves(now).first().folder
         val docs = library.copy(openFolder = recentFolder).folderDocuments(now)
         assertEquals(setOf("2", "3"), docs.map { it.id }.toSet())
     }

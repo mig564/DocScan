@@ -43,14 +43,42 @@ object ArchiveRules {
      * @param usedFolderIds le cartelle a cui puntano i documenti in archivio
      * @param recoveredName nome provvisorio della n-esima cartella ricreata, da 1
      */
-    fun recoverFolders(usedFolderIds: Collection<String>, recoveredName: (Int) -> String): List<Folder> {
-        val defaults = defaultFolders()
-        val known = defaults.map { it.id }.toSet()
+    fun recoverFolders(usedFolderIds: Collection<String>, recoveredName: (Int) -> String): List<Folder> =
+        withMissingFolders(defaultFolders(), usedFolderIds, recoveredName)
+
+    /**
+     * [folders] più una cartella per ogni id a cui punta un documento ma che
+     * nell'elenco non c'è, in coda e con un nome provvisorio.
+     *
+     * Serve anche con un elenco leggibile: un documento salvato mentre la sua
+     * cartella veniva eliminata, o un elenco ricostruito quando i documenti non
+     * si leggevano, lasciano documenti senza mensola.
+     *
+     * Il numero del nome provvisorio salta quelli già usati, così due
+     * recuperi in momenti diversi non producono due cartelle con lo stesso nome.
+     *
+     * @return [folders] stesso, se non manca nulla
+     */
+    fun withMissingFolders(
+        folders: List<Folder>,
+        usedFolderIds: Collection<String>,
+        recoveredName: (Int) -> String,
+    ): List<Folder> {
+        val known = folders.map { it.id }.toSet()
         val missing = usedFolderIds.filter { it.isNotBlank() && it !in known }.distinct().sorted()
+        if (missing.isEmpty()) return folders
+
+        val takenNames = folders.map { it.name.trim().lowercase() }.toMutableSet()
+        var n = 0
         val recovered = missing.mapIndexed { i, id ->
-            Folder(id, recoveredName(i + 1), defaults.size + i, null)
+            var name: String
+            do {
+                name = recoveredName(++n)
+            } while (name.trim().lowercase() in takenNames)
+            takenNames += name.trim().lowercase()
+            Folder(id, name, folders.size + i, null)
         }
-        return defaults + recovered
+        return folders + recovered
     }
 
     /**

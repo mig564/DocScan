@@ -16,8 +16,9 @@ with on-device OCR, and keeps everything encrypted on the phone.
 - On-device OCR that extracts Italian tax codes, MRZ lines, IBANs, VAT numbers,
   totals and dates.
 - AES-256-GCM encrypted archive, organised into folders. The scanner's
-  unencrypted pages are deleted as soon as a scan is saved or discarded, and
-  card numbers are masked before anything is stored.
+  unencrypted pages are deleted as soon as a scan is saved or discarded. Card
+  numbers are masked in the extracted text, fields and titles before they are
+  stored; the page images are kept as scanned, encrypted.
 - Full-text search across scans.
 - PDF export and sharing.
 - Interface in Italian or English, or following the phone's language.
@@ -75,7 +76,7 @@ DocScan/
         │   │       ├── LibraryController.kt    library, folders, archive loading
         │   │       ├── DocumentController.kt   actions on a saved document
         │   │       ├── SettingsController.kt   settings
-        │   │       ├── LibraryViews.kt         shelves and folder sorting, pure
+        │   │       ├── LibraryViews.kt         shelves and sorting inside a folder, pure
         │   │       ├── DeleteRequest.kt        deletions awaiting confirmation
         │   │       ├── AppStrings.kt           strings in the app language, cached
         │   │       ├── WithLanguage.kt         applies the chosen language
@@ -97,7 +98,7 @@ DocScan/
         │   │       ├── settings/SettingsScreen.kt settings
         │   │       └── theme/
         │   │           ├── Color.kt               palettes and accent tones
-        │   │           ├── Scale.kt               spacing, radii, type sizes
+        │   │           ├── Scale.kt               corner radii and type sizes
         │   │           └── Theme.kt               theme assembly
         │   └── res/
         │       ├── values/              strings.xml (it), colors.xml, themes.xml
@@ -117,8 +118,9 @@ DocScan/
             ├── data/TitleCleanTest.kt        titles usable as file names
             ├── data/ScanCacheTest.kt         plaintext page cleanup
             ├── data/FolderRecoveryTest.kt    folders rebuilt from documents
+            ├── data/KeysTest.kt              stored folder and field keys
             ├── ocr/ParserTest.kt             tax code, MRZ, IBAN, PAN
-            └── ui/LibraryViewsTest.kt        shelves and folder sorting
+            └── ui/LibraryViewsTest.kt        shelves and sorting inside a folder
 ```
 
 ## Build and run
@@ -126,7 +128,7 @@ DocScan/
 Toolchain: JDK 17, Gradle 8.13 (via the wrapper), Android Gradle Plugin 8.13.2,
 Kotlin 2.0.20, compileSdk 35.
 
-**Android Studio** (Ladybug or later):
+**Android Studio:**
 
 1. `File > Open` and pick the project folder, not a file inside it.
 2. Wait for the Gradle sync. If it fails, `File > Sync Project with Gradle Files`
@@ -152,7 +154,8 @@ silent. A wrong checksum, a duplicate title, a search that quietly returns
 nothing — none of these crash, so nobody notices until the archive is already
 wrong. Those get a test.
 
-What stays out: anything that needs a screen, a bitmap or a real file.
+What stays out: anything that needs a screen, a bitmap, the Keystore or an
+Android `Context`.
 `A4Composer.build`, `PdfBuilder`, `SecureStore` and the Compose screens are all
 covered by opening the app, and testing them would cost an emulator run for
 each change. There is no `androidTest` folder on purpose.
@@ -205,7 +208,7 @@ stays the only solid shape on screen.
 Languages in the code: identifiers are in English, comments are in Italian,
 and every text the user sees comes from the string resources. Names and ids
 stored on disk (`archivio`, `condivisi`, `da-ordinare`, the default folder ids,
-the `folder_*` and `field_*` keys) stay as they are, because existing archives
+the `folder_*`, `unsorted` and `field_*` keys) stay as they are, because existing archives
 already contain them. Domain terms without an exact English equivalent keep
 their Italian name (`CodiceFiscale`, `PartitaIva`).
 

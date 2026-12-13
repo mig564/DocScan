@@ -189,6 +189,11 @@
     </plurals>
     <string name="msg_default_folder">Default folder: %1$s</string>
     <string name="msg_save_failed">Save failed: %1$s</string>
+    <string name="msg_change_failed">Change not saved · try again</string>
+    <string name="msg_delete_failed">Couldn\'t delete the document</string>
+    <string name="msg_ocr_failed">Text not read: add the fields by hand</string>
+    <string name="msg_folder_permission_failed">Folder access not granted</string>
+    <string name="msg_folder_access_lost">Default folder no longer accessible · choose where to save</string>
     <plurals name="scan_count">
         <item quantity="one">%d scan</item>
         <item quantity="other">%d scans</item>

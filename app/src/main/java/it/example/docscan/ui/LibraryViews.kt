@@ -9,53 +9,58 @@ import it.example.docscan.data.FolderKey
 private const val RECENT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
 
 /** Una mensola della libreria: una cartella, vera o virtuale, con i suoi documenti. */
-typealias Shelf = Pair<Folder, List<DocumentRecord>>
+data class Shelf(val folder: Folder, val docs: List<DocumentRecord>)
 
 private val recentShelf = Folder(FOLDER_RECENT, "", -1, FolderKey.RECENT)
 private val resultsShelf = Folder(FOLDER_SEARCH, "", -1, FolderKey.SEARCH_RESULTS)
 
+/** Vero se [record] passa il filtro per cartella. */
+private fun LibraryUi.inFilter(record: DocumentRecord): Boolean =
+    filter == LibraryUi.FILTER_ALL || record.folderId == filter
+
 /**
  * Le mensole visibili nella libreria.
  *
- * Senza ricerca: "Scansioni recenti" (virtuale, gli ultimi documenti di ogni
- * cartella) seguita dalle cartelle, ridotte a quella filtrata se c'è un filtro.
- * Le cartelle vuote compaiono solo in modalità modifica, dove si possono
- * riordinare o eliminare.
+ * Senza ricerca: "Scansioni recenti" (virtuale: i documenti creati negli
+ * ultimi sette giorni, di qualunque cartella) seguita dalle cartelle, ridotte
+ * a quella filtrata se c'è un filtro. Le cartelle vuote compaiono solo in
+ * modalità modifica, dove si possono riordinare o eliminare, o quando sono
+ * quella filtrata.
  *
- * Con una ricerca: un'unica mensola di esiti, così lo stesso documento non
- * compare due volte; lista vuota se non ci sono esiti, e la libreria mostra
- * "Nessun risultato".
+ * Con una ricerca: un'unica mensola di esiti dentro il filtro, così lo stesso
+ * documento non compare due volte; lista vuota se non ci sono esiti, e la
+ * libreria mostra "Nessun risultato".
  */
 fun LibraryUi.shelves(nowMs: Long = System.currentTimeMillis()): List<Shelf> {
     val matching = ArchiveRules.search(records, query)
-    val inFilter = { r: DocumentRecord -> filter == LibraryUi.FILTER_ALL || r.folderId == filter }
 
     if (query.isNotBlank()) {
-        val results = matching.filter(inFilter)
-        return if (results.isEmpty()) emptyList() else listOf(resultsShelf to results)
+        val results = matching.filter { inFilter(it) }
+        return if (results.isEmpty()) emptyList() else listOf(Shelf(resultsShelf, results))
     }
 
-    val real = folders.map { folder -> folder to matching.filter { it.folderId == folder.id } }
+    val real = folders.map { folder -> Shelf(folder, matching.filter { it.folderId == folder.id }) }
     val visible = if (filter == LibraryUi.FILTER_ALL) {
-        listOf(recentShelf to matching.filter { it.isRecent(nowMs) }) + real
+        listOf(Shelf(recentShelf, matching.filter { it.isRecent(nowMs) })) + real
     } else {
-        real.filter { it.first.id == filter }
+        real.filter { it.folder.id == filter }
     }
-    return if (editing || filter != LibraryUi.FILTER_ALL) visible else visible.filter { it.second.isNotEmpty() }
+    return if (editing || filter != LibraryUi.FILTER_ALL) visible else visible.filter { it.docs.isNotEmpty() }
 }
 
 /**
  * Documenti della cartella aperta, filtrati dalla ricerca e ordinati.
  *
  * Le mensole virtuali non corrispondono a nessun `folderId`: si ricalcolano
- * con la loro regola. L'ordinamento per nome ignora le maiuscole, così
+ * con la loro regola, e gli esiti della ricerca restano dentro il filtro come
+ * sulla mensola. L'ordinamento per nome ignora le maiuscole, così
  * "fattura" e "Fattura" stanno vicini.
  */
 fun LibraryUi.folderDocuments(nowMs: Long = System.currentTimeMillis()): List<DocumentRecord> {
     val folder = openFolder ?: return emptyList()
     val matching = ArchiveRules.search(records, query)
     val docs = when (folder.id) {
-        FOLDER_SEARCH -> matching
+        FOLDER_SEARCH -> matching.filter { inFilter(it) }
         FOLDER_RECENT -> matching.filter { it.isRecent(nowMs) }
         else -> matching.filter { it.folderId == folder.id }
     }

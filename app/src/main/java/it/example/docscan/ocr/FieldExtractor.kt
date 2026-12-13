@@ -44,11 +44,18 @@ object FieldExtractor {
      *
      * Le migliaia si separano solo con il punto: con lo spazio, in "Qta 3
      * 150,00" la quantità si attaccherebbe all'importo. I confini ai lati
-     * impediscono di partire o finire in mezzo a un altro numero.
+     * impediscono di partire o finire in mezzo a un altro numero, e un numero
+     * seguito da "%" è un'aliquota, non un importo.
      */
-    private val AMOUNT = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)""")
+    private val AMOUNT = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)(?![ \u00A0]*%)""")
 
-    private val IBAN = Regex("""\bIT\d{2}(?:\s?[A-Z0-9]){23}\b""", RegexOption.IGNORE_CASE)
+    /**
+     * IBAN italiano. Fra i caratteri accetta gli stessi separatori dei numeri
+     * di carta (spazi anche doppi o non separabili, tabulazioni) ma non l'a
+     * capo: un IBAN scritto in modo che la carta lo riconosca deve restare
+     * riconoscibile anche come IBAN.
+     */
+    private val IBAN = Regex("""\bIT\d{2}(?:[\p{Zs}\t]*[A-Z0-9]){23}\b""", RegexOption.IGNORE_CASE)
 
     /**
      * Numero documento: almeno una cifra, garantita dal lookahead, per non
@@ -290,7 +297,7 @@ object FieldExtractor {
         }
         // Un IBAN valido è autoverificante: vale anche senza etichetta.
         if (FieldKey.IBAN !in usedLabels) {
-            IBAN.find(joined)?.value?.replace(" ", "")?.let { iban ->
+            IBAN.find(joined)?.value?.filterNot(Char::isWhitespace)?.let { iban ->
                 if (isIbanValid(iban)) found += ExtractedField(FieldKey.IBAN, formatIban(iban), 1f)
             }
         }
@@ -299,15 +306,28 @@ object FieldExtractor {
 
     private data class Value(val text: String, val confidence: Float)
 
+    /** Dove comincia in [fragment] la prima etichetta nota; la sua lunghezza se non ce n'è. */
+    private fun nextLabelAt(fragment: String): Int {
+        val lower = fragment.lowercase()
+        val first = LABELS.flatMap { it.patterns }.mapNotNull { it.find(lower)?.range?.first }.minOrNull()
+        return (first ?: fragment.length).coerceAtMost(fragment.length)
+    }
+
     /**
      * Estrae il valore dal pezzo di riga che segue l'etichetta.
      *
-     * Per gli importi prende l'ultimo della riga: su "Imponibile 2.032,79 IVA
-     * 447,21" il numero che conta è quello a destra.
+     * Un importo si cerca fino all'etichetta successiva: su "Imponibile
+     * 2.032,79 IVA 447,21" l'imponibile è 2.032,79 e 447,21 è dell'IVA. Fra
+     * più importi prima della prossima etichetta vale l'ultimo ("Totale 3
+     * pezzi 12,00 € 36,00"). Se l'etichetta è seguita subito da un'altra
+     * ("Totale imponibile 100,00"), si prende l'ultimo importo della riga.
      */
     private fun valueFrom(fragment: String, kind: ValueKind): Value? = when (kind) {
-        ValueKind.AMOUNT -> AMOUNT.findAll(fragment).lastOrNull()?.value
-            ?.let { Value("€ $it", 0.85f) }
+        ValueKind.AMOUNT -> {
+            val own = fragment.substring(0, nextLabelAt(fragment))
+            (AMOUNT.findAll(own).lastOrNull() ?: AMOUNT.findAll(fragment).lastOrNull())
+                ?.value?.let { Value("€ $it", 0.85f) }
+        }
 
         ValueKind.DATE -> DATE.find(fragment)?.let { m ->
             normalizeDate(m)?.let { Value(it, 0.85f) }
@@ -324,7 +344,7 @@ object FieldExtractor {
             Value(it, if (isPartitaIvaValid(it)) 1f else 0.45f)
         }
 
-        ValueKind.IBAN_VALUE -> IBAN.find(fragment)?.value?.replace(" ", "")?.let {
+        ValueKind.IBAN_VALUE -> IBAN.find(fragment)?.value?.filterNot(Char::isWhitespace)?.let {
             Value(formatIban(it), if (isIbanValid(it)) 1f else 0.5f)
         }
     }
@@ -332,15 +352,18 @@ object FieldExtractor {
     // ----------------------------------------------- Dati di pagamento
 
     /**
-     * Gruppi di cifre separati da uno spazio o da un trattino, come sono
+     * Gruppi di cifre separati da spazi, tabulazioni o trattini, come sono
      * stampati i numeri di carta (PAN) su plastica e scontrini, senza lettere o
-     * cifre attaccate ai lati.
+     * cifre attaccate ai lati. Fra un gruppo e l'altro possono esserci più
+     * separatori, anche lo spazio non separabile: l'OCR e il copia-incolla li
+     * producono, e un numero di carta non deve sfuggire per uno spazio doppio.
+     * Le righe restano separate: un a capo chiude la sequenza.
      *
      * La sequenza si esamina gruppo per gruppo ([redactRun]): una regex
      * "13-19 cifre" ingloberebbe anche ciò che segue il numero sulla stessa
      * riga ("… 1111 12/27") e il totale non passerebbe Luhn.
      */
-    private val DIGIT_RUN = Regex("""(?<![\p{L}\p{N}])\d+(?:[ -]\d+)*(?![\p{L}\p{N}])""")
+    private val DIGIT_RUN = Regex("""(?<![\p{L}\p{N}])\d+(?:[\p{Zs}\t-]+\d+)*(?![\p{L}\p{N}])""")
     private val DIGIT_GROUP = Regex("""\d+""")
 
     /**
@@ -370,9 +393,27 @@ object FieldExtractor {
      * a riconoscere la carta e da sole non consentono nulla. Il numero completo
      * non deve finire in un archivio: né nel testo per la ricerca, né nel
      * titolo, né nei campi.
+     *
+     * Gli IBAN validi restano interi: scritti a gruppi di quattro, le loro
+     * cifre formano spesso una sequenza che passa Luhn, e mascherarli
+     * toglierebbe dai campi e dalla ricerca un dato verificato. Si salta solo
+     * il tratto dell'IBAN; il resto della riga si controlla come sempre.
      */
-    fun redactPaymentNumbers(text: String): String =
-        DIGIT_RUN.replace(text) { m -> redactRun(m.value) }
+    fun redactPaymentNumbers(text: String): String {
+        val ibans = IBAN.findAll(text).filter { isIbanValid(it.value.filterNot(Char::isWhitespace)) }.toList()
+        if (ibans.isEmpty()) return redactSegment(text)
+        val out = StringBuilder()
+        var copied = 0
+        for (iban in ibans) {
+            out.append(redactSegment(text.substring(copied, iban.range.first)))
+            out.append(iban.value)
+            copied = iban.range.last + 1
+        }
+        out.append(redactSegment(text.substring(copied)))
+        return out.toString()
+    }
+
+    private fun redactSegment(text: String): String = DIGIT_RUN.replace(text) { m -> redactRun(m.value) }
 
     /** Vero se [text] contiene un numero di carta valido. */
     fun containsPaymentNumber(text: String): Boolean = redactPaymentNumbers(text) != text

@@ -36,7 +36,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsController(ctx, SettingsStore(app))
     val library = LibraryController(ctx)
     val documents = DocumentController(ctx, library)
-    val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir))
+    val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir), settings::clearDefaultFolder)
 
     init {
         settings.load()
@@ -76,9 +76,11 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Torna alla libreria chiudendo cartella e documento. Una scansione in
-     * revisione si scarta, con le sue pagine.
+     * revisione si scarta, con le sue pagine; durante il salvataggio non
+     * succede nulla, perché il salvataggio sta ancora leggendo quelle pagine.
      */
     fun backToLibrary() {
+        if (_state.value.scan.exportStage == ExportStage.BUSY) return
         if (_state.value.scan.pending != null) scan.discardScan()
         _state.update {
             it.copy(screen = Screen.LIBRARY, library = it.library.copy(openDoc = null, openFolder = null))
@@ -94,7 +96,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         when (request) {
             is DeleteRequest.Document -> documents.deleteDocument(request.record)
             is DeleteRequest.Folder -> library.deleteFolder(request.folder)
-            DeleteRequest.Unreadable -> library.purgeUnreadable()
+            is DeleteRequest.Unreadable -> library.purgeUnreadable(request.files)
         }
     }
 

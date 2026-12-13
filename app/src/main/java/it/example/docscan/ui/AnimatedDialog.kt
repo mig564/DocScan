@@ -57,7 +57,8 @@ class DialogHandle internal constructor(private val closeWith: ((() -> Unit)?) -
  * Riquadro di dialogo centrato, con velo dietro e apertura animata.
  *
  * Velo, centraggio, insets, consumo dei tocchi e animazione sono qui, in un
- * solo posto, per tutti i dialoghi dell'app (rinomina, nuovo campo).
+ * solo posto, per tutti i dialoghi dell'app (nome di documento o cartella,
+ * nuovo campo, conferma eliminazione).
  *
  * Il movimento è diverso da quello dei pannelli: un riquadro centrato non ha un
  * bordo da cui arrivare, quindi non scorre ma compare sul posto, sfumando e

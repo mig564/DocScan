@@ -30,7 +30,8 @@ class LibraryController(private val ctx: ControllerContext) {
 
     /**
      * Ricarica i documenti, insieme all'elenco dei file illeggibili.
-     * Unico punto di caricamento: ogni modifica all'archivio passa da qui.
+     * Unico punto di caricamento: dopo ogni modifica all'archivio lo stato si
+     * ricarica da qui.
      */
     suspend fun reloadRecords() {
         val archive = runCatchingCancellable { repo.loadArchive() }
@@ -84,8 +85,8 @@ class LibraryController(private val ctx: ControllerContext) {
     }
 
     fun createFolder(name: String) {
-        ctx.scope.launch {
-            val folders = repo.addFolder(name) ?: return@launch ctx.toast(strings.get(R.string.msg_name_invalid))
+        ctx.launchSafely {
+            val folders = repo.addFolder(name) ?: return@launchSafely ctx.toast(strings.get(R.string.msg_name_invalid))
             ctx.updateLibrary { copy(folders = folders) }
             ctx.updateDialogs { copy(creatingFolder = false) }
             ctx.toast(strings.get(R.string.msg_folder_created, name.trim()))
@@ -97,9 +98,9 @@ class LibraryController(private val ctx: ControllerContext) {
      * quindi si aggiorna anche lei. Il filtro lavora sugli id e resta valido.
      */
     fun renameFolder(folder: Folder, newName: String) {
-        ctx.scope.launch {
+        ctx.launchSafely {
             val folders = repo.renameFolder(folder.id, newName)
-                ?: return@launch ctx.toast(strings.get(R.string.msg_name_invalid))
+                ?: return@launchSafely ctx.toast(strings.get(R.string.msg_name_invalid))
             val renamed = folders.firstOrNull { it.id == folder.id }
             ctx.updateLibrary {
                 copy(folders = folders, openFolder = if (openFolder?.id == folder.id) renamed else openFolder)
@@ -123,10 +124,18 @@ class LibraryController(private val ctx: ControllerContext) {
      * Elimina una cartella e sposta i suoi documenti in "Da ordinare": chi
      * riordina l'archivio non si aspetta di perdere scansioni. Filtro e
      * cartella aperta che puntavano alla cartella eliminata tornano a "tutte".
+     *
+     * Se si interrompe a metà, i documenti già spostati restano in "Da
+     * ordinare" e la cartella resta: si ricarica comunque, così lo schermo
+     * mostra com'è davvero l'archivio.
      */
     fun deleteFolder(folder: Folder) {
         ctx.scope.launch {
-            val folders = repo.deleteFolder(folder.id) ?: return@launch
+            val folders = runCatchingCancellable { repo.deleteFolder(folder.id) }.getOrElse {
+                ctx.toast(strings.get(R.string.msg_change_failed))
+                reloadRecords()
+                return@launch
+            } ?: return@launch
             reloadRecords()
             val wasOpen = library.openFolder?.id == folder.id
             ctx.state.update {
@@ -145,7 +154,7 @@ class LibraryController(private val ctx: ControllerContext) {
 
     /** Sposta una cartella di una posizione nell'elenco. */
     fun moveFolder(folder: Folder, delta: Int) {
-        ctx.scope.launch {
+        ctx.launchSafely {
             val folders = repo.moveFolder(folder.id, delta)
             ctx.updateLibrary { copy(folders = folders) }
         }
@@ -153,19 +162,22 @@ class LibraryController(private val ctx: ControllerContext) {
 
     // ---------------------------------------------------- File danneggiati
 
+    /** Chiede conferma per i file illeggibili di adesso, quelli che il dialogo conterà. */
     fun askPurgeUnreadable() {
-        if (library.unreadable.isEmpty()) return
-        ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Unreadable) }
+        val files = library.unreadable
+        if (files.isEmpty()) return
+        ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Unreadable(files)) }
     }
 
     /**
-     * Elimina i file illeggibili. Mai in automatico: potrebbero essere
-     * recuperabili da un backup del telefono.
+     * Elimina i file illeggibili confermati nel dialogo, non quelli trovati
+     * nel frattempo. Mai in automatico: il guasto può essere passeggero (il
+     * Keystore non risponde) e il contenuto ancora buono, mentre cancellarli è
+     * definitivo.
      */
-    fun purgeUnreadable() {
-        val files = library.unreadable
+    fun purgeUnreadable(files: List<String>) {
         if (files.isEmpty()) return
-        ctx.scope.launch {
+        ctx.launchSafely {
             val removed = repo.purgeUnreadable(files)
             reloadRecords()
             ctx.toast(strings.plural(R.plurals.msg_purged, removed, removed))
