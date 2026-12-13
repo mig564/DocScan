@@ -115,7 +115,7 @@ DocScan/
             ├── data/FolderNameTest.kt        folder name uniqueness
             ├── data/DocumentRecordTest.kt    review badge, pages vs sheets
             ├── data/ImagesTest.kt            downsampling factor
-            ├── data/TitleCleanTest.kt        titles usable as file names
+            ├── data/TitleCleanTest.kt        titles usable as filenames
             ├── data/ScanCacheTest.kt         plaintext page cleanup
             ├── data/FolderRecoveryTest.kt    folders rebuilt from documents
             ├── data/KeysTest.kt              stored folder and field keys
@@ -171,8 +171,8 @@ in seconds without a device:
 In Android Studio, right-click `app/src/test` and choose `Run Tests`, or use the
 green arrow next to a class or a single method.
 
-Each test follows the same three steps — build the input, call the one thing
-under test, state what is expected — and the method name says the expected
+Each test follows the same three steps: build the input, call the one thing
+under test, state what is expected. The method name says the expected
 behaviour in words, so a red test reads as a sentence about what broke.
 
 One rule worth keeping: **a test calls the real function, it never re-implements
@@ -183,19 +183,20 @@ the tests call them directly.
 
 What is covered today:
 
-| Test | Guards against |
-|---|---|
-| `ParserTest` | tax code, MRZ and IBAN checksums; invented fields on plain prose; card numbers reaching storage |
-| `A4ComposerTest` | cards printed off-sheet or off true scale |
-| `TitleNumberingTest` | two identical rows in the same folder |
-| `SearchTest` | documents that exist but cannot be found |
-| `FolderNameTest` | two folders that look like the same folder |
-| `DocumentRecordTest` | wrong review badge; a two-sided card counted as two pages |
-| `ImagesTest` | out-of-memory on long documents; scans too blurry to read |
-| `TitleCleanTest` | titles that break export or sharing as file names |
-| `ScanCacheTest` | plaintext pages left behind, or files deleted outside the cache |
-| `FolderRecoveryTest` | documents left without a shelf when the folder list is unreadable |
-| `LibraryViewsTest` | wrong shelves, filters or sort order in the library |
+| Test                 | Guards against                                                                                  |
+|----------------------|-------------------------------------------------------------------------------------------------|
+| `ParserTest`         | tax code, MRZ and IBAN checksums; invented fields on plain prose; card numbers reaching storage |
+| `A4ComposerTest`     | cards printed off-sheet or off true scale                                                       |
+| `TitleNumberingTest` | two identical rows in the same folder                                                           |
+| `SearchTest`         | documents that exist but cannot be found                                                        |
+| `FolderNameTest`     | two folders that look like the same folder                                                      |
+| `DocumentRecordTest` | wrong review badge; a two-sided card counted as two pages                                       |
+| `ImagesTest`         | out-of-memory on long documents; scans too blurry to read                                       |
+| `TitleCleanTest`     | titles that break export or sharing as filenames                                                |
+| `ScanCacheTest`      | plaintext pages left behind, or files deleted outside the cache                                 |
+| `FolderRecoveryTest` | documents left without a shelf when the folder list is unreadable                               |
+| `KeysTest`           | stored folder and field keys changing under existing archives                                   |
+| `LibraryViewsTest`   | wrong shelves, filters or sort order in the library                                             |
 
 ## Notes
 
@@ -203,7 +204,7 @@ The UI is built with Jetpack Compose, so the screens are Kotlin functions that
 declare what to draw. There is not a single XML layout in the project.
 
 The underlined card style drops the container on purpose, so the scanned page
-stays the only solid shape on screen.
+stays the only solid shape in view.
 
 Languages in the code: identifiers are in English, comments are in Italian,
 and every text the user sees comes from the string resources. Names and ids
