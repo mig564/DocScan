@@ -62,7 +62,10 @@ data class DocumentRecord(
      * Se un giorno si toglie la ricerca, va tolto anche questo campo.
      */
     val searchText: String = "",
-    /** Modalità e adattamento della scansione: il dettaglio li usa per mostrare il foglio A4. */
+    /**
+     * Modalità e adattamento della scansione: decidono se il documento è un
+     * foglio A4 ([isSheet]) e come il dettaglio lo disegna.
+     */
     val scanMode: ScanMode = ScanMode.DOCUMENT,
     val fitMode: FitMode = FitMode.TRUE_SCALE,
 ) {

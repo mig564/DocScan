@@ -4,8 +4,9 @@ package it.example.docscan.data
  * Chiavi dei nomi tradotti di cartelle e mensole.
  *
  * Una cartella con `nameKey` mostra il nome tradotto della chiave; una senza
- * mostra il nome scritto dall'utente. Le chiavi sono salvate nell'archivio:
- * non vanno cambiate. La traduzione sta in [folderNameRes].
+ * mostra il nome scritto dall'utente. Le chiavi delle cartelle sono salvate
+ * nell'archivio e non vanno cambiate; quelle delle mensole virtuali stanno
+ * solo in memoria. La traduzione sta in [folderNameRes].
  */
 object FolderKey {
     const val DOCUMENTS = "folder_documents"

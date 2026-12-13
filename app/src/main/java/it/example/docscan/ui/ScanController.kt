@@ -44,6 +44,8 @@ class ScanController(
     private val appContext: Context,
     private val ocr: Ocr,
     private val scanCache: ScanCache,
+    /** Dimentica la cartella predefinita, quando non è più raggiungibile. */
+    private val forgetDefaultFolder: () -> Unit,
 ) {
 
     private val repo get() = ctx.repo
@@ -168,8 +170,12 @@ class ScanController(
         analyzePending()
     }
 
-    /** Butta la scansione in revisione, con le sue pagine. */
+    /**
+     * Butta la scansione in revisione, con le sue pagine. Durante il
+     * salvataggio non fa nulla: il salvataggio sta ancora leggendo le pagine.
+     */
     fun discardScan() {
+        if (scan.exportStage == ExportStage.BUSY) return
         ocrJob?.cancel()
         val pending = scan.pending
         ctx.state.update {
@@ -187,6 +193,9 @@ class ScanController(
      * Annulla la lettura precedente. Il risultato aggiorna solo campi, testo e
      * tipo, e solo se le pagine sono ancora quelle lette; il nome lo propone
      * solo se l'utente non l'ha scritto e nessuna lettura l'ha già proposto.
+     * Se non si legge nessuna pagina lo si dice: senza avviso sembrerebbe una
+     * pagina senza campi, e il documento finirebbe in archivio senza testo
+     * per la ricerca.
      */
     private fun analyzePending() {
         val pages = scan.pending?.pageUris ?: return
@@ -194,8 +203,8 @@ class ScanController(
         ctx.updateScan { copy(reading = true) }
         ocrJob = ctx.scope.launch {
             // Righe, non testo appiattito: l'estrattore si orienta con le etichette sulla stessa riga.
-            val lines = withContext(Dispatchers.Default) { ocr.readAllLines(appContext, pages) }
-            val result = FieldExtractor.extract(lines)
+            val read = withContext(Dispatchers.Default) { ocr.readAllLines(appContext, pages) }
+            val result = FieldExtractor.extract(read.lines)
             ctx.updateScan {
                 val current = pending
                 when {
@@ -217,6 +226,9 @@ class ScanController(
                         ),
                     )
                 }
+            }
+            if (read.failedPages == pages.size && scan.pending?.pageUris == pages) {
+                ctx.toast(strings.get(R.string.msg_ocr_failed))
             }
         }
     }
@@ -275,20 +287,32 @@ class ScanController(
 
     /**
      * Prepara l'esportazione con il selettore di sistema. Il nome proposto è
-     * quello che il documento avrà in archivio, già ripulito e numerato.
+     * quello che il documento avrà in archivio, già ripulito e numerato. Se
+     * intanto la scansione è stata scartata o il pannello chiuso, il selettore
+     * non si apre.
      */
     fun requestExternalExport() {
         val pending = scan.pending ?: return
-        ctx.scope.launch {
+        ctx.launchSafely {
             val title = repo.uniqueTitle(pending.fileName, unsortedFolderId())
-            ctx.updateScan { copy(pendingExportName = "$title.pdf") }
+            ctx.updateScan {
+                if (this.pending == null || exportStage == ExportStage.CLOSED) this
+                else copy(pendingExportName = "$title.pdf")
+            }
         }
     }
 
     fun consumeExportName() = ctx.updateScan { copy(pendingExportName = null) }
 
-    /** Salva in archivio e copia il PDF dove l'utente ha scelto col selettore. */
-    fun onExternalDestinationChosen(destination: Uri) = savePending(unsortedFolderId()) { record ->
+    /**
+     * Salva in archivio e copia il PDF dove l'utente ha scelto col selettore.
+     * Il selettore ha già creato il file: se il salvataggio fallisce, quel file
+     * vuoto si toglie.
+     */
+    fun onExternalDestinationChosen(destination: Uri) = savePending(
+        folderId = unsortedFolderId(),
+        onSaveFailed = { repo.discardIfEmpty(destination) },
+    ) { record ->
         if (repo.exportPdfTo(record, destination)) {
             strings.get(R.string.msg_exported, record.pageLabel(strings.resources))
         } else {
@@ -298,21 +322,48 @@ class ScanController(
 
     /**
      * Salva in archivio e copia il PDF nella cartella fissa delle impostazioni.
-     * Il file prende il nome del documento in archivio. Se il permesso sulla
-     * cartella non vale più, il documento resta comunque in archivio.
+     * Il file prende il nome del documento in archivio.
+     *
+     * Se il permesso sulla cartella non c'è più, prima di salvare: la cartella
+     * si dimentica e si apre il selettore, così l'utente sceglie dove mettere
+     * questo documento e i prossimi. Se la cartella si perde durante la copia,
+     * il documento resta in archivio e la cartella si dimentica lo stesso.
      */
-    fun exportToDefaultFolder(treeUri: Uri) = savePending(unsortedFolderId()) { record ->
-        val written = repo.exportPdfToTree(record, treeUri, "${record.title}.pdf")
-        val label = ctx.state.value.settings.defaultFolderLabel ?: strings.get(R.string.export_folder)
-        if (written != null) strings.get(R.string.msg_exported_in, label) else strings.get(R.string.msg_permission_lost)
+    fun exportToDefaultFolder(treeUri: Uri) {
+        if (!canWriteTo(treeUri)) {
+            forgetDefaultFolder()
+            ctx.toast(strings.get(R.string.msg_folder_access_lost))
+            requestExternalExport()
+            return
+        }
+        savePending(unsortedFolderId()) { record ->
+            val label = ctx.state.value.settings.defaultFolderLabel ?: strings.get(R.string.export_folder)
+            when (repo.exportPdfToTree(record, treeUri, "${record.title}.pdf")) {
+                is DocumentRepository.TreeExport.Written -> strings.get(R.string.msg_exported_in, label)
+                DocumentRepository.TreeExport.FolderLost -> {
+                    forgetDefaultFolder()
+                    strings.get(R.string.msg_permission_lost)
+                }
+                DocumentRepository.TreeExport.Failed -> strings.get(R.string.msg_export_failed)
+            }
+        }
     }
+
+    /** Vero se l'app ha ancora il permesso persistente di scrivere in [treeUri]. */
+    private fun canWriteTo(treeUri: Uri): Boolean =
+        appContext.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
 
     /**
      * Salva la scansione in revisione nella cartella [folderId], poi esegue
      * [afterSave] (per esempio una copia esterna) e chiude la sessione aprendo
-     * il documento salvato con il messaggio restituito da [afterSave].
+     * il documento salvato con il messaggio restituito da [afterSave]. Se il
+     * salvataggio fallisce, la revisione resta aperta ed esegue [onSaveFailed].
      */
-    private fun savePending(folderId: String, afterSave: suspend (DocumentRecord) -> String) {
+    private fun savePending(
+        folderId: String,
+        onSaveFailed: suspend () -> Unit = {},
+        afterSave: suspend (DocumentRecord) -> String,
+    ) {
         val pending = scan.pending ?: return
         ctx.scope.launch {
             ctx.updateScan { copy(exportStage = ExportStage.BUSY) }
@@ -332,6 +383,7 @@ class ScanController(
             } catch (e: Exception) {
                 ctx.updateScan { copy(exportStage = ExportStage.CLOSED) }
                 ctx.toast(strings.get(R.string.msg_save_failed, e.message.orEmpty()))
+                runCatchingCancellable { onSaveFailed() }
                 return@launch
             }
             // Il documento è già in archivio: se il passo successivo fallisce,

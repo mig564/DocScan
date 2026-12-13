@@ -255,7 +255,7 @@ fun LibraryScreen(
 
             shelves.forEach { (folder, docs) ->
                 item(key = folder.id) {
-                    Shelf(
+                    ShelfRow(
                         folder = folder,
                         docs = docs,
                         editing = library.editing &&
@@ -532,7 +532,7 @@ private fun EmptyState(searching: Boolean) {
 
 /** Una cartella con i suoi documenti in orizzontale. */
 @Composable
-private fun Shelf(
+private fun ShelfRow(
     folder: DocFolder,
     docs: List<DocumentRecord>,
     editing: Boolean,

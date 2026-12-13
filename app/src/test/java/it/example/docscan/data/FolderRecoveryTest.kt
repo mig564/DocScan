@@ -1,6 +1,7 @@
 package it.example.docscan.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -38,5 +39,30 @@ class FolderRecoveryTest {
     @Test
     fun `un id vuoto non diventa una cartella`() {
         assertEquals(ArchiveRules.defaultFolders(), ArchiveRules.recoverFolders(listOf("", " "), name))
+    }
+
+    @Test
+    fun `a un elenco completo non si aggiunge nulla`() {
+        val folders = ArchiveRules.defaultFolders()
+        // Lo stesso oggetto: chi chiama lo usa per sapere che non c'è da salvare.
+        assertTrue(folders === ArchiveRules.withMissingFolders(folders, listOf("fatture", "carte"), name))
+    }
+
+    @Test
+    fun `le cartelle mancanti si aggiungono in coda a un elenco leggibile`() {
+        val mine = Folder("uuid-mia", "Bollette", 6, null)
+        val folders = ArchiveRules.defaultFolders() + mine
+        val repaired = ArchiveRules.withMissingFolders(folders, listOf("uuid-mia", "uuid-persa"), name)
+
+        assertEquals(folders, repaired.dropLast(1))
+        assertEquals("uuid-persa", repaired.last().id)
+        assertEquals("Cartella recuperata 1", repaired.last().name)
+    }
+
+    @Test
+    fun `il nome provvisorio non ripete uno già usato`() {
+        val folders = ArchiveRules.defaultFolders() + Folder("uuid-1", "Cartella recuperata 1", 6, null)
+        val repaired = ArchiveRules.withMissingFolders(folders, listOf("uuid-2"), name)
+        assertEquals("Cartella recuperata 2", repaired.last().name)
     }
 }

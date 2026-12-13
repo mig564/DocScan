@@ -11,8 +11,7 @@ import kotlinx.coroutines.withContext
  * Decodifica le immagini riducendole a una larghezza obiettivo.
  *
  * Una scansione a piena risoluzione occupa decine di MB: con dieci pagine e un
- * nastro di miniature si arriva presto a OutOfMemory. Due passaggi: prima solo i
- * bordi con inJustDecodeBounds, poi la decodifica già ridotta.
+ * nastro di miniature si arriva presto a OutOfMemory.
  */
 object Images {
 
