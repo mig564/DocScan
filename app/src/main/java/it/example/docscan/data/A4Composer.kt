@@ -104,11 +104,9 @@ object A4Composer {
             }
 
             doc.finishPage(page)
-            Timing.measure("  scrittura PDF") {
-                ByteArrayOutputStream().use { out ->
-                    doc.writeTo(out)
-                    out.toByteArray()
-                }
+            ByteArrayOutputStream().use { out ->
+                doc.writeTo(out)
+                out.toByteArray()
             }
         } catch (_: Exception) {
             null

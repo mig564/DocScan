@@ -94,4 +94,11 @@ class ArchiveCipherTest {
     fun `una chiave della lunghezza sbagliata si rifiuta`() {
         assertTrue(rejects { ArchiveCipher.encrypt(ByteArray(16), name, ByteArray(1)) })
     }
+
+    @Test
+    fun `per riconoscere il formato bastano i primi byte`() {
+        val file = ArchiveCipher.encrypt(key, "a.p0.enc", ByteArray(50_000) { it.toByte() })
+        assertTrue(ArchiveCipher.hasHeader(file.copyOf(ArchiveCipher.PROBE_SIZE)))
+        assertFalse(ArchiveCipher.hasHeader(ByteArray(ArchiveCipher.PROBE_SIZE)))
+    }
 }

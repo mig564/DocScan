@@ -140,7 +140,7 @@ class PageEditController(
                     id = current.record.id,
                     entries = current.edit.entries,
                     readText = { bytes -> readJpegText(ocr, bytes).also { if (it == null) missing++ } },
-                    pdfOptions = ctx.state.value.settings.pdfOptions,
+                    pdfMethod = ctx.state.value.settings.pdfMethod,
                 )
             }.getOrElse { error ->
                 logProblem("page edit not saved", error)

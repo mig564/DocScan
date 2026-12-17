@@ -96,19 +96,16 @@ object PdfLayout {
 
     /**
      * Le righe di [text] come testo invisibile sopra l'immagine disegnata in
-     * [frame], nel punto e con l'inclinazione da cui sono state lette.
-     *
-     * [transform] cambia il testo prima di scriverlo, per esempio per
-     * mascherare i numeri di carta; una riga che resta vuota si salta, come
-     * una riga che cade fuori dal ritaglio.
+     * [frame], nel punto e con l'inclinazione da cui sono state lette. Una riga
+     * vuota si salta, come una riga che cade fuori dal ritaglio.
      */
-    fun textRuns(text: PageText, frame: Frame, transform: (String) -> String = { it }): List<TextRun> {
+    fun textRuns(text: PageText, frame: Frame): List<TextRun> {
         if (text.imageWidth <= 0 || text.imageHeight <= 0) return emptyList()
         val d = frame.drawn
         val sx = d.width / text.imageWidth
         val sy = d.height / text.imageHeight
         return text.lines.mapNotNull { line ->
-            val shown = transform(line.text).trim()
+            val shown = line.text.trim()
             if (shown.isEmpty()) return@mapNotNull null
             // Dall'immagine, con l'origine in alto, alla pagina, con l'origine in basso.
             val x0 = d.x + line.leftX * sx

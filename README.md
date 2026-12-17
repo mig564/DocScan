@@ -1,6 +1,6 @@
 # DocScan
 
-An Android document scanner. It scans documents and ID cards, pulls the data out
+An Android document scanner. It scans documents and ID cards, reads their text
 with on-device OCR, and keeps everything encrypted on the phone.
 
 <p align="center">
@@ -20,13 +20,10 @@ with on-device OCR, and keeps everything encrypted on the phone.
   in the Android Keystore protects only the archive key, which is unlocked once
   per launch; each file gets its own key derived from it, and its name is bound
   to its content, so files cannot be swapped unnoticed. Files written by
-  earlier versions stay readable: their metadata moves to the new format on
-  the first launch, while their pages and PDFs, which never change, keep the
-  old format, where that check does not exist.
-  The scanner's
-  unencrypted pages are deleted as soon as a scan is saved or discarded. Card
-  numbers are masked in the extracted text and titles before they are
-  stored; the page images are kept as scanned, encrypted.
+  earlier versions are rewritten in the current format at launch, one at a
+  time, in the background; a file that cannot be read yet is tried again at
+  the next launch. The scanner's unencrypted pages are deleted as soon as a
+  scan is saved or discarded.
 - Full-text search across scans.
 - Text reading is a single switch, on by default, for new scans. The review
   screen can change it for a single scan, and a saved document can be read
@@ -47,8 +44,7 @@ with on-device OCR, and keeps everything encrypted on the phone.
 - PDF export and sharing. By default, like Adobe Scan, each page goes in as a
   JPEG with the recognised text laid invisibly on top: the PDF can be searched,
   its text selected and copied, and it can be signed. A setting switches back
-  to the classic PDF drawn by Android, without text. Another chooses whether
-  card numbers in that text keep only their last four digits.
+  to the classic PDF drawn by Android, without text.
 - Interface in Italian or English, or following the phone's language.
 - Light, dark or system theme, with four accent colours: rust (the default),
   blue, plum, green.
@@ -108,9 +104,10 @@ DocScan/
         │   │   ├── ocr/
         │   │   │   ├── Ocr.kt                  ML Kit, on-device recognition
         │   │   │   ├── PageText.kt             recognised lines with their position
+        │   │   │   ├── ExtractedField.kt       fields found by the OCR, kept in memory only
         │   │   │   ├── ItalianDocumentParser.kt tax code and MRZ
         │   │   │   ├── DocumentSearch.kt       search inside a document, highlight geometry, pure
-        │   │   │   └── FieldExtractor.kt       name and type hints, checks, PAN masking
+        │   │   │   └── FieldExtractor.kt       name and type hints, checks
         │   │   └── ui/
         │   │       ├── DocScanViewModel.kt     back navigation, app lock, wiring of the controllers
         │   │       ├── LockPolicy.kt           when the app locks, pure
@@ -134,12 +131,14 @@ DocScan/
         │   │       ├── AnimatedDialog.kt       shared dialog
         │   │       ├── OverlayPhase.kt         enter and exit of overlays
         │   │       ├── Components.kt           card thumbnails, filter chips
-        │   │       ├── DocumentActionsSheet.kt long-press menu, name dialog
+        │   │       ├── DocumentActionsSheet.kt long-press menu
+        │   │       ├── NameDialog.kt           name dialog for documents and folders
         │   │       ├── ConfirmDialog.kt        confirmation of deletions
         │   │       ├── FolderPickerSheet.kt    folder picker
         │   │       ├── library/LibraryScreen.kt   main screen
         │   │       ├── folder/FolderScreen.kt     folder contents
         │   │       ├── review/ReviewScreen.kt     post-scan review
+        │   │       ├── review/ExportSheet.kt      save panel: destination and folder
         │   │       ├── review/A4Preview.kt        A4 sheet preview
         │   │       ├── detail/DetailScreen.kt     open document: bar, search, sheets
         │   │       ├── detail/PageViewer.kt       pages full screen, zoom, highlights
@@ -173,7 +172,7 @@ DocScan/
             ├── data/TitleCleanTest.kt        titles usable as filenames
             ├── data/ScanCacheTest.kt         plaintext page cleanup
             ├── data/FolderRecoveryTest.kt    folders rebuilt from documents
-            ├── data/KeysTest.kt              stored folder and field keys
+            ├── data/KeysTest.kt              stored folder keys
             ├── data/ArchiveCipherTest.kt     encrypted file format
             ├── data/JpegInfoTest.kt          JPEG dimensions and orientation
             ├── data/PdfWriterTest.kt         PDF structure, text encoding
@@ -183,7 +182,8 @@ DocScan/
             ├── data/EditJournalTest.kt       interrupted page edits
             ├── data/PageEditPlanTest.kt      files kept and replaced by a page edit
             ├── ocr/DocumentSearchTest.kt     search inside a document
-            ├── ocr/ParserTest.kt             tax code, MRZ, IBAN, PAN
+            ├── ocr/ParserTest.kt             tax code, MRZ, IBAN
+            ├── ocr/PageTextTest.kt           lines of all pages in order
             ├── ui/LibraryViewsTest.kt        shelves and sorting inside a folder
             ├── ui/PageEditStateTest.kt       page edits before Done
             ├── ui/detail/SearchHighlightsTest.kt highlight boxes per page
@@ -252,7 +252,7 @@ What is covered today:
 
 | Test                 | Guards against                                                                                  |
 |----------------------|-------------------------------------------------------------------------------------------------|
-| `ParserTest`         | tax code, MRZ and IBAN checksums; invented fields on plain prose; card numbers reaching storage |
+| `ParserTest`         | tax code, MRZ and IBAN checksums; invented fields on plain prose                                |
 | `A4ComposerTest`     | cards printed off-sheet or off true scale                                                       |
 | `TitleNumberingTest` | two identical rows in the same folder                                                           |
 | `SearchTest`         | documents that exist but cannot be found                                                        |
@@ -262,15 +262,16 @@ What is covered today:
 | `TitleCleanTest`     | titles that break export or sharing as filenames                                                |
 | `ScanCacheTest`      | plaintext pages left behind, or files deleted outside the cache                                 |
 | `FolderRecoveryTest` | documents left without a shelf when the folder list is unreadable                               |
-| `KeysTest`           | stored folder and field keys changing under existing archives                                   |
+| `KeysTest`           | stored folder keys changing under existing archives                                             |
 | `ArchiveCipherTest`  | documents that no longer decrypt; altered or swapped files accepted as genuine                  |
 | `JpegInfoTest`       | pages stretched or blank in the PDF because a photo was misread                                 |
 | `PdfWriterTest`      | PDFs that readers must repair or reject; broken accents in the text                             |
 | `PdfLayoutTest`      | selectable text away from the line it was read from                                             |
-| `SettingsParseTest`  | text reading or page scrolling reset by an update                                               |
+| `SettingsParseTest`  | text reading reset by an update                                                                 |
 | `PageTextFileTest`   | highlights in the wrong place; a damaged file taken as valid                                    |
 | `EditJournalTest`    | pages lost when an edit is interrupted                                                          |
 | `PageEditPlanTest`   | a page still in use deleted after an edit; text taken from the wrong page                      |
+| `PageTextTest`       | read lines dropped or out of page order                                                         |
 | `DocumentSearchTest` | words not found because of accents, case or spaces; highlights on the wrong letters             |
 | `PageEditStateTest`  | every page deleted; cards reordered or rotated                                                  |
 | `SearchHighlightsTest` | the current match highlighted on the wrong box or page                                        |

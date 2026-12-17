@@ -33,3 +33,6 @@ data class TextLine(
     val rightY: Float,
     val height: Float,
 )
+
+/** Il testo di tutte le righe, pagina dopo pagina; le pagine non lette non danno righe. */
+fun List<PageText?>.allLines(): List<String> = flatMap { page -> page?.lines.orEmpty().map { it.text } }

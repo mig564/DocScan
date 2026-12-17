@@ -42,40 +42,39 @@ internal class AccentTones(
     val onContainer: Color,
     val tint: Color,
     val onTint: Color,
-    val onTintSoft: Color,
 )
 
 private val RustLight = AccentTones(
     base = Color(0xFFB4441F), strong = Color(0xFF8E3316), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFF7E2DA), onContainer = Color(0xFF4A1808),
-    tint = Color(0xFFFAF0EB), onTint = Color(0xFF6B2712), onTintSoft = Color(0xFF8A5B47),
+    tint = Color(0xFFFAF0EB), onTint = Color(0xFF6B2712),
 )
 private val RustDark = AccentTones(
     base = Color(0xFFD0714C), strong = Color(0xFFE08C6B), onBase = Color(0xFF2B0F05),
     container = Color(0xFF4A2113), onContainer = Color(0xFFF3D6C8),
-    tint = Color(0xFF2E1B12), onTint = Color(0xFFEBC3B0), onTintSoft = Color(0xFFB08A78),
+    tint = Color(0xFF2E1B12), onTint = Color(0xFFEBC3B0),
 )
 
 private val BlueLight = AccentTones(
     base = Color(0xFF2B4C8C), strong = Color(0xFF1E3A6E), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFDEE5F3), onContainer = Color(0xFF12244A),
-    tint = Color(0xFFEFF2F9), onTint = Color(0xFF24406F), onTintSoft = Color(0xFF5A6B8C),
+    tint = Color(0xFFEFF2F9), onTint = Color(0xFF24406F),
 )
 private val BlueDark = AccentTones(
     base = Color(0xFF8FAAD9), strong = Color(0xFFA9BFE5), onBase = Color(0xFF0C1526),
     container = Color(0xFF22334F), onContainer = Color(0xFFD6E1F3),
-    tint = Color(0xFF1A2231), onTint = Color(0xFFC3D1E8), onTintSoft = Color(0xFF8E9CB5),
+    tint = Color(0xFF1A2231), onTint = Color(0xFFC3D1E8),
 )
 
 private val PlumLight = AccentTones(
     base = Color(0xFF5E4B8B), strong = Color(0xFF48386D), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFE6E1F1), onContainer = Color(0xFF291D48),
-    tint = Color(0xFFF2EFF8), onTint = Color(0xFF453470), onTintSoft = Color(0xFF6F6690),
+    tint = Color(0xFFF2EFF8), onTint = Color(0xFF453470),
 )
 private val PlumDark = AccentTones(
     base = Color(0xFF9B8AC4), strong = Color(0xFFB3A5D5), onBase = Color(0xFF1B1230),
     container = Color(0xFF322A4A), onContainer = Color(0xFFDED6EE),
-    tint = Color(0xFF221D30), onTint = Color(0xFFCDC3E2), onTintSoft = Color(0xFF9990AE),
+    tint = Color(0xFF221D30), onTint = Color(0xFFCDC3E2),
 )
 
 // Verde bottiglia, non menta: abbastanza scuro da funzionare come inchiostro su
@@ -83,12 +82,12 @@ private val PlumDark = AccentTones(
 private val GreenLight = AccentTones(
     base = Color(0xFF2E6B45), strong = Color(0xFF1F5233), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFDCEBE1), onContainer = Color(0xFF103324),
-    tint = Color(0xFFEDF4EF), onTint = Color(0xFF26583A), onTintSoft = Color(0xFF566F5E),
+    tint = Color(0xFFEDF4EF), onTint = Color(0xFF26583A),
 )
 private val GreenDarkTones = AccentTones(
     base = Color(0xFF6DB287), strong = Color(0xFF8AC79F), onBase = Color(0xFF06281A),
     container = Color(0xFF234A34), onContainer = Color(0xFFCDE6D6),
-    tint = Color(0xFF182A1F), onTint = Color(0xFFBADCC6), onTintSoft = Color(0xFF8FAE9A),
+    tint = Color(0xFF182A1F), onTint = Color(0xFFBADCC6),
 )
 
 internal fun tonesFor(accent: AccentColor, dark: Boolean): AccentTones = when (accent) {
@@ -201,7 +200,6 @@ val AccentContainer: Color @Composable @ReadOnlyComposable get() = tones.contain
 val OnAccentContainer: Color @Composable @ReadOnlyComposable get() = tones.onContainer
 val AccentTint: Color @Composable @ReadOnlyComposable get() = tones.tint
 val OnAccentTint: Color @Composable @ReadOnlyComposable get() = tones.onTint
-val OnAccentTintSoft: Color @Composable @ReadOnlyComposable get() = tones.onTintSoft
 
 /**
  * Tinta di un accento qualsiasi, non solo di quello attivo.

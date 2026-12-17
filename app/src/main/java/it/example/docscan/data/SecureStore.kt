@@ -1,9 +1,7 @@
 package it.example.docscan.data
 
 import android.content.Context
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
@@ -12,7 +10,6 @@ import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -26,12 +23,12 @@ import javax.crypto.spec.GCMParameterSpec
  * Keystore per ogni file: è centinaia di volte più veloce, e senza il
  * Keystore di questo telefono i file restano illeggibili come prima.
  *
- * I file scritti prima, cifrati direttamente con la chiave del Keystore, si
- * leggono ancora, come Signal fa con i suoi allegati vecchi: si riconoscono
- * dall'intestazione e si riscrivono nel formato nuovo alla prossima scrittura.
+ * I file nel formato precedente, cifrati direttamente con la chiave del
+ * Keystore, si leggono ancora: si riconoscono dall'intestazione e all'avvio
+ * si riscrivono tutti nel formato attuale (DocumentRepository.upgradeFiles).
  * Quel formato non lega il nome al contenuto, quindi per loro lo scambio di
- * file non si scopre; per questo i metadati si portano al formato nuovo già
- * al primo avvio (DocumentRepository.upgradeMetadata).
+ * file non si scopre. La lettura del formato precedente si potrà togliere
+ * quando nessun archivio ne conterrà più.
  *
  * Niente androidx.security:security-crypto: fermo da anni, la 1.1 non è mai
  * uscita da alpha, e qui bastano poche decine di righe.
@@ -96,23 +93,8 @@ class SecureStore(private val context: Context) {
      * riferimento opaco: la chiave non lascia il Keystore.
      */
     private val keystoreKey: SecretKey by lazy {
-        getOrCreateKeystoreKey().also { if (Timing.enabled) Timing.log("chiave: ${securityLevel(it)}") }
+        getOrCreateKeystoreKey()
     }
-
-    /** Dove vive la chiave: StrongBox, TEE o software. Solo per le misure dei tempi. */
-    @Suppress("DEPRECATION")
-    private fun securityLevel(key: SecretKey): String = runCatching {
-        val info = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
-            .getKeySpec(key, KeyInfo::class.java) as KeyInfo
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            when (info.securityLevel) {
-                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox"
-                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE"
-                KeyProperties.SECURITY_LEVEL_SOFTWARE -> "software"
-                else -> "livello ${info.securityLevel}"
-            }
-        } else if (info.isInsideSecureHardware) "hardware" else "software"
-    }.getOrDefault("sconosciuto")
 
     /**
      * La prende dal Keystore, o la genera al primo avvio.
@@ -144,11 +126,7 @@ class SecureStore(private val context: Context) {
         archiveKey?.let { return it }
         synchronized(archiveKeyLock) {
             archiveKey?.let { return it }
-            val start = System.nanoTime()
-            return loadOrCreateArchiveKey().also {
-                archiveKey = it
-                Timing.log("chiave dell'archivio sbloccata: ${Timing.ms(start)} ms")
-            }
+            return loadOrCreateArchiveKey().also { archiveKey = it }
         }
     }
 
@@ -231,19 +209,9 @@ class SecureStore(private val context: Context) {
      *   dell'archivio non si legge
      */
     fun write(fileName: String, plain: ByteArray): File {
-        val encryptStart = System.nanoTime()
         val encrypted = ArchiveCipher.encrypt(archiveKey(), fileName, plain)
-        val encryptMs = Timing.ms(encryptStart)
-        val diskStart = System.nanoTime()
         val out = File(dir, fileName)
         writeAtomically(out, encrypted)
-        if (Timing.enabled) {
-            // Il tipo di file, non il nome: il nome contiene l'id del documento.
-            Timing.log(
-                "  scrittura ${fileName.substringAfter('.')} ${Timing.size(plain.size.toLong())}: " +
-                    "cifratura $encryptMs ms, disco ${Timing.ms(diskStart)} ms",
-            )
-        }
         return out
     }
 
@@ -280,30 +248,12 @@ class SecureStore(private val context: Context) {
         val bytes = File(dir, fileName).readBytes()
         if (!ArchiveCipher.hasHeader(bytes)) return readLegacy(fileName, bytes)
         val key = archiveKey()
-        val start = System.nanoTime()
-        val plain = try {
+        return try {
             ArchiveCipher.decrypt(key, fileName, bytes)
         } catch (e: Exception) {
             runCatching { readLegacy(fileName, bytes) }.getOrElse { throw e }
         }
-        if (Timing.enabled) {
-            val ms = Timing.ms(start)
-            if (!firstDecryptLogged) {
-                firstDecryptLogged = true
-                Timing.log("  prima decifratura del processo: $ms ms")
-                val providersStart = System.nanoTime()
-                val providers = runCatching { ArchiveCipher.providers() }.getOrElse { "sconosciuti: ${it.javaClass.simpleName}" }
-                Timing.log("  $providers (${Timing.ms(providersStart)} ms)")
-            } else if (ms > 20) {
-                Timing.log("  lettura lenta ${fileName.substringAfter('.')} ${Timing.size(bytes.size.toLong())}: $ms ms")
-            }
-        }
-        return plain
     }
-
-    /** Vero dopo la prima decifratura del processo, che si misura a parte. */
-    @Volatile
-    private var firstDecryptLogged = false
 
     /** File del formato precedente: IV di 12 byte e testo cifrato con la chiave del Keystore. */
     private fun readLegacy(fileName: String, bytes: ByteArray): ByteArray {
@@ -320,9 +270,20 @@ class SecureStore(private val context: Context) {
      */
     fun isUnlocked(): Boolean = runCatching { archiveKey() }.isSuccess
 
-    /** Vero se [fileName] è già nel formato nuovo. Legge tutto il file: va usato solo per quelli piccoli. */
-    fun isCurrentFormat(fileName: String): Boolean =
-        runCatching { ArchiveCipher.hasHeader(File(dir, fileName).readBytes()) }.getOrDefault(false)
+    /** Vero se [fileName] è già nel formato nuovo. Legge solo l'inizio del file. */
+    fun isCurrentFormat(fileName: String): Boolean = runCatching {
+        val head = ByteArray(ArchiveCipher.PROBE_SIZE)
+        val read = File(dir, fileName).inputStream().use { input ->
+            var total = 0
+            while (total < head.size) {
+                val n = input.read(head, total, head.size - total)
+                if (n < 0) break
+                total += n
+            }
+            total
+        }
+        ArchiveCipher.hasHeader(head.copyOf(read))
+    }.getOrDefault(false)
 
     /** Vero se [fileName] esiste. Non dice nulla sul contenuto: anche un file corrotto esiste. */
     fun exists(fileName: String): Boolean = File(dir, fileName).exists()

@@ -153,7 +153,7 @@
     <string name="category_scanning_summary">Text reading</string>
     <string name="read_text_switch">Read text in new scans</string>
     <string name="read_text_switch_hint">Used for search and selectable PDF text, and suggests the document name. You can change it scan by scan.</string>
-    <string name="category_pdf_summary">Method, card numbers, export folder</string>
+    <string name="category_pdf_summary">Method, export folder</string>
     <string name="category_privacy_summary">App lock, screenshots</string>
     <string name="category_about_summary">Version, restore settings</string>
     <string name="theme">THEME</string>
@@ -198,8 +198,6 @@
     <string name="pdf_method_classic">Classic</string>
     <string name="pdf_method_searchable_hint">JPEG photos with the read text on top: search, copy and sign. Small file, created at once.</string>
     <string name="pdf_method_classic_hint">Android redraws every page: no text, larger file, slower to create.</string>
-    <string name="pdf_card_numbers">Hide card numbers</string>
-    <string name="pdf_card_numbers_hint">The copyable PDF text keeps only the last 4 digits. The image shows them as photographed.</string>
     <string name="export_folder">EXPORT FOLDER</string>
     <string name="ask_every_time">Ask every time</string>
     <string name="pick_folder_hint">Tap to pick a fixed one</string>

@@ -8,6 +8,7 @@ import it.example.docscan.data.Folder
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
 import it.example.docscan.ocr.PageText
+import it.example.docscan.ocr.allLines
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,9 +48,8 @@ class DocumentController(
     fun cancelRename() = ctx.updateDialogs { copy(renaming = null) }
 
     /**
-     * Rinomina un documento. Il repository maschera i numeri di carta, ripulisce
-     * il nome e lo numera se nella cartella è già usato, quindi riceve il testo
-     * digitato così com'è.
+     * Rinomina un documento. Il repository ripulisce il nome e lo numera se
+     * nella cartella è già usato, quindi riceve il testo digitato così com'è.
      */
     fun renameDocument(record: DocumentRecord, newTitle: String) {
         if (ArchiveRules.cleanTitle(newTitle).isBlank()) {
@@ -80,13 +80,13 @@ class DocumentController(
     }
 
     /** Ricarica l'archivio e, se [updated] è il documento aperto, ne mostra la nuova versione. */
-    private suspend fun showUpdated(updated: DocumentRecord, message: String?) {
+    private suspend fun showUpdated(updated: DocumentRecord, message: String) {
         library.reloadRecords()
         ctx.state.update {
             val open = it.library.openDoc
             it.copy(
                 library = it.library.copy(openDoc = if (open?.id == updated.id) updated else open),
-                toast = message ?: it.toast,
+                toast = message,
             )
         }
     }
@@ -94,7 +94,7 @@ class DocumentController(
     // ------------------------------------------------------ Pagine e contenuto
 
     /** Una pagina decifrata, o null se manca o è illeggibile. */
-    suspend fun pageBitmap(record: DocumentRecord, index: Int = 0): Bitmap? = repo.pageBitmap(record, index)
+    suspend fun pageBitmap(record: DocumentRecord, index: Int): Bitmap? = repo.pageBitmap(record, index)
 
     /** Testo per pagina con le posizioni, o null se il documento non l'ha. */
     suspend fun pageTexts(record: DocumentRecord): List<PageText?>? = repo.pageTexts(record)
@@ -150,14 +150,13 @@ class DocumentController(
                     ctx.toast(strings.get(R.string.msg_read_text_failed))
                     return@launchSafely
                 }
-                val lines = pages.flatMap { page -> page?.lines.orEmpty().map { it.text } }
-                val result = FieldExtractor.extract(lines)
+                val result = FieldExtractor.extract(pages.allLines())
                 val updated = repo.applyReading(
                     id = record.id,
                     pageText = pages,
                     searchText = result.searchableText,
                     kind = result.kind,
-                    pdfOptions = settings.pdfOptions,
+                    pdfMethod = settings.pdfMethod,
                 ) ?: run {
                     // Eliminato o con le pagine cambiate mentre si leggeva: niente da salvare.
                     ctx.toast(strings.get(R.string.msg_text_read_changed))

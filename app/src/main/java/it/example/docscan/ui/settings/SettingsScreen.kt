@@ -125,7 +125,6 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onReadTextChange: (Boolean) -> Unit,
     onPdfMethodChange: (PdfMethod) -> Unit,
-    onPdfHideCardNumbersChange: (Boolean) -> Unit,
     onPickFolder: () -> Unit,
     onClearFolder: () -> Unit,
     onAppLockChange: (Boolean) -> Unit,
@@ -351,18 +350,6 @@ fun SettingsScreen(
                                     else R.string.pdf_method_classic_hint,
                                 ),
                             )
-
-                            // Senza testo nel PDF, classico o senza lettura, la scelta sui
-                            // numeri di carta non conta.
-                            if (settings.pdfMethod == PdfMethod.SEARCHABLE && settings.readText) {
-                                Spacer(Modifier.height(12.dp))
-                                SwitchRow(
-                                    title = stringResource(R.string.pdf_card_numbers),
-                                    hint = stringResource(R.string.pdf_card_numbers_hint),
-                                    checked = settings.pdfHideCardNumbers,
-                                    onCheckedChange = onPdfHideCardNumbersChange,
-                                )
-                            }
 
                             Spacer(Modifier.height(22.dp))
 

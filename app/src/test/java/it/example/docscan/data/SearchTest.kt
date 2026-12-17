@@ -1,5 +1,6 @@
 package it.example.docscan.data
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,8 +8,7 @@ import org.junit.Test
 /**
  * Ricerca nell'archivio.
  *
- * La ricerca guarda in tre posti diversi — titolo, testo OCR e campi dei metadati che li contengono —
- * e basta che uno smetta di funzionare perché un documento diventi
+ * La ricerca guarda in due posti — titolo e testo OCR — e basta che uno smetta di funzionare perché un documento diventi
  * irraggiungibile senza che nulla segnali l'errore. È il motivo per cui il testo
  * OCR viene conservato: se la ricerca dentro le scansioni non serve più, va
  * tolto anche quello.
@@ -19,14 +19,12 @@ class SearchTest {
         id = "1",
         title = "Bolletta luce",
         searchText = "ENERGIA SPA importo dovuto entro il 30/09",
-        fields = listOf(ExtractedField("field_total", "€ 84,20")),
     )
 
     private val tessera = record(
         id = "2",
         title = "Tessera sanitaria",
         searchText = "SERVIZIO SANITARIO NAZIONALE",
-        fields = listOf(ExtractedField("field_tax_code", "RSSMRA85T10A562S")),
     )
 
     private val archivio = listOf(bolletta, tessera)
@@ -44,8 +42,12 @@ class SearchTest {
     }
 
     @Test
-    fun `trova per valore di un campo estratto`() {
-        assertEquals(listOf(tessera), ArchiveRules.search(archivio, "RSSMRA85"))
+    fun `le chiavi interne dei campi non fanno trovare nulla`() {
+        // Metadati vecchi con i campi estratti: "total" è solo la loro chiave.
+        val old = """{"id":"3","title":"Scontrino","folderId":"documenti","createdAtEpochMs":0,""" +
+            """"fields":[{"label":"field_total","value":"€ 9,90"}]}"""
+        val record = Json { ignoreUnknownKeys = true }.decodeFromString<DocumentRecord>(old)
+        assertTrue(ArchiveRules.search(listOf(record), "total").isEmpty())
     }
 
     @Test
@@ -77,13 +79,11 @@ class SearchTest {
         id: String,
         title: String,
         searchText: String,
-        fields: List<ExtractedField>,
     ) = DocumentRecord(
         id = id,
         title = title,
         folderId = "documenti",
         createdAtEpochMs = 0L,
         searchText = searchText,
-        fields = fields,
     )
 }

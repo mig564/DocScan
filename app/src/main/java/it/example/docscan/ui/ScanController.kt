@@ -10,10 +10,10 @@ import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.ScanMode
-import it.example.docscan.data.Timing
 import it.example.docscan.data.runCatchingCancellable
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
+import it.example.docscan.ocr.allLines
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -247,12 +247,9 @@ class ScanController(
         ctx.updateScan { copy(reading = true) }
         ocrJob = ctx.scope.launch {
             // Righe, non testo appiattito: l'estrattore si orienta con le etichette sulla stessa riga.
-            val read = Timing.measure("--- lettura testo (OCR) di ${pages.size} pagine") {
-                withContext(Dispatchers.Default) { ocr.readAllLines(appContext, pages) }
-            }
-            // Serve a nome proposto, tipo di documento e testo per la ricerca,
-            // con i numeri di carta mascherati.
-            val result = Timing.measure("estrazione campi") { FieldExtractor.extract(read.lines) }
+            val read = withContext(Dispatchers.Default) { ocr.readPages(appContext, pages) }
+            // Serve a nome proposto, tipo di documento e testo per la ricerca.
+            val result = FieldExtractor.extract(read.pages.allLines())
             ctx.updateScan {
                 val current = pending
                 when {
@@ -304,7 +301,7 @@ class ScanController(
                     fitMode = pending.fitMode,
                     fileName = pending.fileName,
                     pageText = pending.textForPdf,
-                    pdfOptions = ctx.state.value.settings.pdfOptions,
+                    pdfMethod = ctx.state.value.settings.pdfMethod,
                 )
             } finally {
                 ctx.updateScan { copy(sharing = false) }
@@ -417,7 +414,6 @@ class ScanController(
     ) {
         val pending = scan.pending ?: return
         ctx.scope.launch {
-            val totalStart = System.nanoTime()
             ctx.updateScan { copy(exportStage = ExportStage.BUSY) }
             val record = try {
                 repo.save(
@@ -429,7 +425,7 @@ class ScanController(
                     scanMode = pending.scanMode,
                     fitMode = pending.fitMode,
                     pageText = pending.textForPdf,
-                    pdfOptions = ctx.state.value.settings.pdfOptions,
+                    pdfMethod = ctx.state.value.settings.pdfMethod,
                     textRead = pending.readText,
                 )
             } catch (e: CancellationException) {
@@ -442,14 +438,10 @@ class ScanController(
             }
             // Il documento è già in archivio: se il passo successivo fallisce,
             // lo si dice senza perdere il salvataggio.
-            Timing.log("salvataggio in archivio: ${Timing.ms(totalStart)} ms")
-            val message = Timing.measure("passo dopo il salvataggio (copia esterna, se c'è)") {
-                runCatchingCancellable { afterSave(record) }
-                    .getOrElse { strings.get(R.string.msg_export_failed) }
-            }
+            val message = runCatchingCancellable { afterSave(record) }
+                .getOrElse { strings.get(R.string.msg_export_failed) }
             deletePages(pending.pageUris)
-            Timing.measure("libreria ricaricata") { library.reloadRecords() }
-            Timing.log("TOTALE dal tocco al documento aperto: ${Timing.ms(totalStart)} ms")
+            library.reloadRecords()
             ctx.state.update {
                 it.copy(
                     screen = Screen.DETAIL,

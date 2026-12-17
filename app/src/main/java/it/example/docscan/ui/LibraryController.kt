@@ -1,12 +1,9 @@
 package it.example.docscan.ui
 
-import android.os.Process
-import android.os.SystemClock
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.Folder
-import it.example.docscan.data.Timing
 import it.example.docscan.data.logProblem
 import it.example.docscan.data.runCatchingCancellable
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +34,6 @@ class LibraryController(private val ctx: ControllerContext) {
      */
     fun refresh() {
         refreshJob = ctx.scope.launch(Dispatchers.IO) {
-            val start = System.nanoTime()
             val loaded = runCatchingCancellable { repo.library() }.getOrNull()
             if (loaded == null) {
                 reloadRecords()
@@ -51,26 +47,21 @@ class LibraryController(private val ctx: ControllerContext) {
                     unreadable = loaded.archive.unreadable,
                 )
             }
-            if (Timing.enabled) {
-                val sinceProcess = SystemClock.uptimeMillis() - Process.getStartUptimeMillis()
-                Timing.log("libreria nello stato: ${Timing.ms(start)} ms, $sinceProcess ms dall'avvio del processo")
-            }
         }
     }
 
     /**
-     * Chiude le modifiche pagine rimaste a metà e porta al formato di
-     * cifratura nuovo i metadati scritti dalle versioni precedenti. In
-     * sottofondo e dopo il caricamento della libreria, per non farla
-     * aspettare: se non riesce, i file restano come sono e ci si riprova al
-     * prossimo avvio.
+     * Manutenzione dell'archivio all'avvio: chiude le modifiche pagine rimaste
+     * a metà e porta al formato di cifratura attuale i file ancora nel
+     * precedente. In sottofondo e dopo il caricamento della libreria, per non
+     * farla aspettare: quello che non riesce si riprova al prossimo avvio.
      */
-    fun upgradeArchive() {
+    fun maintainArchive() {
         val after = refreshJob
         ctx.scope.launch {
             after?.join()
             runCatchingCancellable { repo.recoverPageEdits() }.onFailure { logProblem("page edit recovery failed", it) }
-            runCatchingCancellable { repo.upgradeMetadata() }.onFailure { logProblem("metadata upgrade failed", it) }
+            runCatchingCancellable { repo.upgradeFiles() }.onFailure { logProblem("archive upgrade failed", it) }
         }
     }
 

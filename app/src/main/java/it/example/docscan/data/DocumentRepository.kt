@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import it.example.docscan.R
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.PageText
+import it.example.docscan.ocr.allLines
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -65,6 +66,9 @@ class DocumentRepository(
         private const val EDIT_DIR = "modifica-pagine"
         private const val JOURNAL_SUFFIX = ".modifica.enc"
 
+        /** Chiave dei campi estratti nei metadati scritti quando si salvavano. */
+        private const val OLD_FIELDS_KEY = "\"fields\""
+
         /**
          * Serializza ogni lettura-modifica-scrittura di cartelle e metadati,
          * così due operazioni ravvicinate si applicano una dopo l'altra.
@@ -111,7 +115,6 @@ class DocumentRepository(
      * schermata, e ogni ritorno lo farebbe aspettare.
      */
     suspend fun library(): Library = withContext(Dispatchers.IO) {
-        val start = System.nanoTime()
         processLock.withLock {
             val read = readFolders()
             val archive = loadArchive()
@@ -119,7 +122,7 @@ class DocumentRepository(
             val repaired = ArchiveRules.withMissingFolders(read.folders, archive.records.map { it.folderId }, ::recoveredName)
             if (repaired !== read.folders) runCatchingCancellable { writeFolders(repaired) }
             Library(repaired, archive)
-        }.also { Timing.log("cartelle e documenti pronti: ${Timing.ms(start)} ms") }
+        }
     }
 
     /**
@@ -144,10 +147,7 @@ class DocumentRepository(
         val exists = store.exists(FOLDERS_FILE)
         if (exists) {
             val stored = runCatching {
-                val plain = Timing.measure("  elenco cartelle decifrato") { store.read(FOLDERS_FILE) }
-                Timing.measure("  elenco cartelle interpretato (JSON)") {
-                    json.decodeFromString<List<Folder>>(String(plain))
-                }
+                json.decodeFromString<List<Folder>>(String(store.read(FOLDERS_FILE)))
             }.getOrNull()
             if (stored != null) return@withContext FolderList(stored.sortedBy { it.order }, writable = true)
         }
@@ -266,7 +266,6 @@ class DocumentRepository(
 
     /** Legge tutto l'archivio, separando i documenti leggibili dai file rotti. */
     suspend fun loadArchive(): ArchiveContents = withContext(Dispatchers.IO) {
-        val start = System.nanoTime()
         val readable = mutableListOf<DocumentRecord>()
         val broken = mutableListOf<String>()
 
@@ -279,7 +278,6 @@ class DocumentRepository(
                 if (record != null) readable += record else broken += name
             }
 
-        Timing.log("  archivio letto: ${readable.size + broken.size} metadati decifrati in ${Timing.ms(start)} ms")
         ArchiveContents(
             records = readable.sortedByDescending { it.createdAtEpochMs },
             unreadable = broken,
@@ -287,28 +285,40 @@ class DocumentRepository(
     }
 
     /**
-     * Riscrive nel formato nuovo i metadati e l'elenco delle cartelle ancora
-     * nel formato precedente, con lo stesso contenuto byte per byte.
+     * Riscrive nel formato di cifratura attuale ogni file dell'archivio ancora
+     * nel formato precedente: pagine, PDF, metadati ed elenco delle cartelle.
+     * I metadati che contengono ancora i campi estratti si riscrivono senza.
      *
-     * Sono file piccoli, quindi basta un attimo. Si fa sotto il lock perché i
-     * metadati cambiano con le modifiche; pagine e PDF restano nel formato in
-     * cui sono stati scritti. Un file che non si legge si lascia stare: lo
-     * gestisce la libreria come ogni file illeggibile.
-     *
-     * Il lock si prende e si lascia in sottofondo: se lo si lasciasse sul
-     * thread principale, chi aspetta il lock aspetterebbe anche l'interfaccia.
+     * Un file alla volta, ciascuno sotto il lock: le pagine sono grandi e il
+     * resto dell'archivio non deve aspettare la fine di tutto. Un file che
+     * non si legge si lascia stare: lo gestisce la libreria come ogni file
+     * illeggibile. Quello che resta si riprova al prossimo avvio.
      *
      * @return quanti file sono stati riscritti
      */
-    suspend fun upgradeMetadata(): Int = withContext(Dispatchers.IO) {
-        processLock.withLock {
-            if (!store.isUnlocked()) return@withLock 0
-            store.list()
-                .filter { it.endsWith(META_SUFFIX) || it == FOLDERS_FILE }
-                .filterNot { store.isCurrentFormat(it) }
-                .count { name -> runCatching { store.write(name, store.read(name)) }.isSuccess }
-                .also { if (it > 0) Timing.log("metadati portati al formato nuovo: $it") }
+    suspend fun upgradeFiles(): Int = withContext(Dispatchers.IO) {
+        if (!store.isUnlocked()) return@withContext 0
+        var rewritten = 0
+        for (name in store.list()) {
+            val done = processLock.withLock {
+                runCatching {
+                    val isMeta = name.endsWith(META_SUFFIX)
+                    val current = store.isCurrentFormat(name)
+                    if (current && !isMeta) return@runCatching false
+                    val bytes = store.read(name)
+                    if (isMeta) {
+                        val text = bytes.decodeToString()
+                        if (current && !text.contains(OLD_FIELDS_KEY)) return@runCatching false
+                        writeRecord(json.decodeFromString<DocumentRecord>(text))
+                    } else {
+                        store.write(name, bytes)
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            if (done) rewritten++
         }
+        rewritten
     }
 
     /** Solo i documenti leggibili. */
@@ -348,12 +358,11 @@ class DocumentRepository(
         }
 
     /**
-     * Titolo usabile come nome file: numeri di carta mascherati (il titolo è il
-     * nome del PDF condiviso ed esportato, fuori dall'archivio cifrato),
-     * caratteri vietati sostituiti, e il nome di ripiego se non resta nulla.
+     * Titolo usabile come nome file: caratteri vietati sostituiti, e il nome
+     * di ripiego se non resta nulla.
      */
     private fun fileTitle(raw: String): String =
-        ArchiveRules.cleanTitle(FieldExtractor.redactPaymentNumbers(raw))
+        ArchiveRules.cleanTitle(raw)
             .ifBlank { localized().getString(R.string.scan_default_name) }
 
     /**
@@ -377,45 +386,40 @@ class DocumentRepository(
         scanMode: ScanMode = ScanMode.DOCUMENT,
         fitMode: FitMode = FitMode.TRUE_SCALE,
         pageText: List<PageText?>? = null,
-        pdfOptions: PdfOptions = PdfOptions(),
+        pdfMethod: PdfMethod,
         textRead: Boolean = true,
     ): DocumentRecord = withContext(Dispatchers.IO) {
-        Timing.log("--- salvataggio: ${pageUris.size} pagine, modalità $scanMode, PDF ${pdfOptions.method}")
-        val pdfBytes = Timing.measure("creazione PDF", { b: ByteArray? -> b?.let { Timing.size(it.size.toLong()) }.orEmpty() }) {
-            buildPdf(pageUris, scanMode, fitMode, pageText, pdfOptions, title)
-        } ?: throw IOException("PDF not generated")
+        val pdfBytes = buildPdf(pageUris, scanMode, fitMode, pageText, pdfMethod, title)
+            ?: throw IOException("PDF not generated")
         val id = UUID.randomUUID().toString()
         val written = mutableListOf<String>()
         try {
-            val pageFiles = Timing.measure("pagine lette e cifrate") {
-                pageUris.mapIndexedNotNull { index, uri ->
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: return@mapIndexedNotNull null
-                    val name = "$id.p$index.enc"
-                    store.write(name, bytes)
-                    written += name
-                    name
-                }
+            val pageFiles = pageUris.mapIndexedNotNull { index, uri ->
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: return@mapIndexedNotNull null
+                val name = "$id.p$index.enc"
+                store.write(name, bytes)
+                written += name
+                name
             }
 
-            val pdfFile = "$id.pdf.enc"
-            Timing.measure("PDF cifrato") { store.write(pdfFile, pdfBytes) }
+            val pdfFile = DocumentRecord.pdfFileOf(id)
+            store.write(pdfFile, pdfBytes)
             written += pdfFile
 
             if (pageText != null) {
-                store.write("$id.text.enc", PageTextFile.encode(pageText))
-                written += "$id.text.enc"
+                val textFile = DocumentRecord.textFileOf(id)
+                store.write(textFile, PageTextFile.encode(pageText))
+                written += textFile
             }
 
             // Il nome si sceglie sotto lock, subito prima dei metadati, così due
             // salvataggi ravvicinati non prendono lo stesso nome. Pagine e PDF,
             // la parte lenta, si scrivono prima e fuori dal lock.
-            val lockStart = System.nanoTime()
             processLock.withLock {
-                Timing.log("attesa del lock: ${Timing.ms(lockStart)} ms")
                 val record = DocumentRecord(
                     id = id,
-                    title = Timing.measure("scelta del nome") { uniqueTitle(title, folderId) },
+                    title = uniqueTitle(title, folderId),
                     folderId = folderId,
                     createdAtEpochMs = System.currentTimeMillis(),
                     kind = kind,
@@ -426,9 +430,9 @@ class DocumentRepository(
                     fitMode = fitMode,
                     textRead = textRead,
                     modifiedAtEpochMs = System.currentTimeMillis(),
-                    pdfHasText = pdfOptions.method == PdfMethod.SEARCHABLE && pageText != null,
+                    pdfHasText = pdfMethod == PdfMethod.SEARCHABLE && pageText != null,
                 )
-                Timing.measure("metadati scritti") { writeRecord(record) }
+                writeRecord(record)
                 record
             }
         } catch (e: Exception) {
@@ -439,7 +443,7 @@ class DocumentRepository(
 
     /** Riscrive i metadati. Le pagine e il PDF restano quelli. Richiede il lock. */
     private suspend fun writeRecord(record: DocumentRecord) = withContext(Dispatchers.IO) {
-        store.write(record.metaFile, json.encodeToString(record.forStorage()).toByteArray())
+        store.write(record.metaFile, json.encodeToString(record).toByteArray())
         Unit
     }
 
@@ -516,7 +520,7 @@ class DocumentRepository(
      * Ridotta a [reqWidth]: a piena risoluzione una pagina occupa 40-50 MB, e
      * il dettaglio ne tiene in memoria più d'una insieme.
      */
-    suspend fun pageBitmap(record: DocumentRecord, index: Int = 0, reqWidth: Int = PAGE_DISPLAY_WIDTH): Bitmap? =
+    suspend fun pageBitmap(record: DocumentRecord, index: Int, reqWidth: Int = PAGE_DISPLAY_WIDTH): Bitmap? =
         withContext(Dispatchers.IO) {
             val name = record.pageFiles.getOrNull(index) ?: return@withContext null
             runCatching { Images.decodeSampled(store.read(name), reqWidth) }.getOrNull()
@@ -660,12 +664,12 @@ class DocumentRepository(
         id: String,
         entries: List<PageEntry>,
         readText: suspend (ByteArray) -> PageText?,
-        pdfOptions: PdfOptions,
+        pdfMethod: PdfMethod,
     ): DocumentRecord? = withContext(Dispatchers.IO) {
         require(entries.isNotEmpty()) { "no pages" }
         if (!editsInProgress.add(id)) return@withContext null
         try {
-            applyPageEditLocked(id, entries, readText, pdfOptions)
+            applyPageEditLocked(id, entries, readText, pdfMethod)
         } finally {
             editsInProgress.remove(id)
         }
@@ -676,7 +680,7 @@ class DocumentRepository(
         id: String,
         entries: List<PageEntry>,
         readText: suspend (ByteArray) -> PageText?,
-        pdfOptions: PdfOptions,
+        pdfMethod: PdfMethod,
     ): DocumentRecord? {
         val before = processLock.withLock { readRecord(id) } ?: return null
         val oldText = if (before.textRead) pageTexts(before) else null
@@ -711,7 +715,7 @@ class DocumentRepository(
                 File(work, "p$i.jpg").apply { writeBytes(bytes) }.let(Uri::fromFile)
             }
             val pageText = if (before.textRead) texts else null
-            val pdf = buildPdf(workUris, before.scanMode, before.fitMode, pageText, pdfOptions, before.title)
+            val pdf = buildPdf(workUris, before.scanMode, before.fitMode, pageText, pdfMethod, before.title)
                 ?: throw IOException("PDF not generated")
             store.write(newPdf, pdf)
 
@@ -731,12 +735,11 @@ class DocumentRepository(
                         textWritten = true
                         store.write(current.textFile, PageTextFile.encode(pageText))
                     }
-                    val lines = pageText.orEmpty().flatMap { page -> page?.lines.orEmpty().map { it.text } }
                     val record = current.copy(
                         pageFiles = finalFiles,
                         pdfFile = newPdf,
-                        searchText = if (pageText != null) FieldExtractor.searchableText(lines) else current.searchText,
-                        pdfHasText = pdfOptions.method == PdfMethod.SEARCHABLE && pageText != null,
+                        searchText = if (pageText != null) FieldExtractor.searchableText(pageText.allLines()) else current.searchText,
+                        pdfHasText = pdfMethod == PdfMethod.SEARCHABLE && pageText != null,
                         modifiedAtEpochMs = System.currentTimeMillis(),
                     )
                     writeRecord(record)
@@ -783,7 +786,7 @@ class DocumentRepository(
                 val journal = EditJournal.decode(bytes)
                 if (journal == null) {
                     logProblem("page edit journal unreadable, discarded")
-                    deleteQuietly("$id.text.enc")
+                    deleteQuietly(DocumentRecord.textFileOf(id))
                     if (runCatching { store.delete(name) }.getOrDefault(false)) closed++
                     continue
                 }
@@ -833,20 +836,19 @@ class DocumentRepository(
         pageText: List<PageText?>,
         searchText: String,
         kind: DocKind?,
-        pdfOptions: PdfOptions,
+        pdfMethod: PdfMethod,
     ): DocumentRecord? = withContext(Dispatchers.IO) {
         val before = processLock.withLock { readRecord(id) } ?: return@withContext null
         // Il PDF si prepara fuori dal lock, che resta libero per il resto
         // dell'archivio; se intanto le pagine cambiano, sotto il lock si rinuncia.
-        val pdf = if (pdfOptions.method == PdfMethod.SEARCHABLE) {
+        val pdf = if (pdfMethod == PdfMethod.SEARCHABLE) {
             SearchablePdfBuilder.build(
                 pages = before.pageFiles.map { name -> { runCatching { store.read(name) }.getOrNull() } },
                 scanMode = before.scanMode,
                 fitMode = before.fitMode,
                 text = pageText,
-                hideCardNumbers = pdfOptions.hideCardNumbers,
                 title = fileTitle(before.title),
-                language = localized().resources.configuration.locales.get(0)?.toLanguageTag(),
+                language = pdfLanguage(),
             ) ?: throw IOException("PDF not generated")
         } else {
             null
@@ -854,7 +856,7 @@ class DocumentRepository(
         processLock.withLock {
             val current = readRecord(id) ?: return@withLock null
             if (current.pageFiles != before.pageFiles) return@withLock null
-            val pdfFile = current.pdfFile ?: "$id.pdf.enc"
+            val pdfFile = current.pdfFile ?: DocumentRecord.pdfFileOf(id)
             if (pdf != null) store.write(pdfFile, pdf)
             store.write(current.textFile, PageTextFile.encode(pageText))
             val updated = current.copy(
@@ -884,18 +886,17 @@ class DocumentRepository(
         scanMode: ScanMode,
         fitMode: FitMode,
         pageText: List<PageText?>?,
-        options: PdfOptions,
+        method: PdfMethod,
         title: String,
-    ): ByteArray? = when (options.method) {
+    ): ByteArray? = when (method) {
         PdfMethod.SEARCHABLE -> SearchablePdfBuilder.build(
             context = context,
             pageUris = pageUris,
             scanMode = scanMode,
             fitMode = fitMode,
             text = pageText,
-            hideCardNumbers = options.hideCardNumbers,
             title = fileTitle(title),
-            language = localized().resources.configuration.locales.get(0)?.toLanguageTag(),
+            language = pdfLanguage(),
         )
         PdfMethod.CLASSIC -> {
             val format = scanMode.format
@@ -915,29 +916,34 @@ class DocumentRepository(
         fitMode: FitMode,
         fileName: String,
         pageText: List<PageText?>? = null,
-        pdfOptions: PdfOptions = PdfOptions(),
+        pdfMethod: PdfMethod,
     ): Uri? = withContext(Dispatchers.IO) {
-        val bytes = buildPdf(pageUris, scanMode, fitMode, pageText, pdfOptions, fileName)
+        val bytes = buildPdf(pageUris, scanMode, fitMode, pageText, pdfMethod, fileName)
             ?: return@withContext null
-        runCatching {
-            val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-            val out = File(dir, "${fileTitle(fileName)}.pdf")
-            out.writeBytes(bytes)
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-        }.getOrNull()
+        runCatching { writeShareCopy(fileName, bytes) }
+            .onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()
     }
 
     /** PDF di un documento in archivio, decifrato nella stessa cartella temporanea dell'altra forma. */
     suspend fun pdfForSharing(record: DocumentRecord): Uri? = withContext(Dispatchers.IO) {
         val pdfName = record.pdfFile ?: return@withContext null
-        runCatching {
-            val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
-            // Il destinatario vede il nome del file: il titolo, non l'UUID.
-            val out = File(dir, "${fileTitle(record.title)}.pdf")
-            out.writeBytes(store.read(pdfName))
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-        }.onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()
+        runCatching { writeShareCopy(record.title, store.read(pdfName)) }
+            .onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()
     }
+
+    /**
+     * Scrive la copia in chiaro da passare a un'altra app. Il destinatario vede
+     * il nome del file: il titolo, non l'UUID.
+     */
+    private fun writeShareCopy(title: String, bytes: ByteArray): Uri {
+        val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
+        val out = File(dir, "${fileTitle(title)}.pdf")
+        out.writeBytes(bytes)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
+    }
+
+    /** Lingua dichiarata nel PDF con testo: quella dell'interfaccia. */
+    private fun pdfLanguage(): String? = localized().resources.configuration.locales.get(0)?.toLanguageTag()
 
     /** Cancella [names] dall'archivio, ignorando i file che mancano o non si cancellano. */
     private fun deleteQuietly(names: Iterable<String>) = names.forEach { deleteQuietly(it) }

@@ -205,7 +205,7 @@
     <string name="category_scanning_summary">Lettura del testo</string>
     <string name="read_text_switch">Leggi il testo nelle nuove scansioni</string>
     <string name="read_text_switch_hint">Serve alla ricerca e al PDF con testo selezionabile, e propone il nome del documento. Puoi cambiarlo scansione per scansione.</string>
-    <string name="category_pdf_summary">Metodo, numeri di carta, cartella di esportazione</string>
+    <string name="category_pdf_summary">Metodo, cartella di esportazione</string>
     <string name="category_privacy_summary">Blocco dell\'app, screenshot</string>
     <string name="category_about_summary">Versione, ripristino delle impostazioni</string>
     <string name="theme">TEMA</string>
@@ -250,8 +250,6 @@
     <string name="pdf_method_classic">Classico</string>
     <string name="pdf_method_searchable_hint">Foto in JPEG con sopra il testo letto: si cerca, si copia e si firma. File leggero, creato subito.</string>
     <string name="pdf_method_classic_hint">Android ridisegna ogni pagina: niente testo, file più pesante e più lento da creare.</string>
-    <string name="pdf_card_numbers">Nascondi i numeri di carta</string>
-    <string name="pdf_card_numbers_hint">Nel testo copiabile del PDF restano solo le ultime 4 cifre. Nell\'immagine si vedono come sono stati fotografati.</string>
     <string name="export_folder">CARTELLA DI ESPORTAZIONE</string>
     <string name="ask_every_time">Chiedi ogni volta</string>
     <string name="pick_folder_hint">Tocca per sceglierne una fissa</string>

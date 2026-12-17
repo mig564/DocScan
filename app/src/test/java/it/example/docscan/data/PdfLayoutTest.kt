@@ -1,6 +1,5 @@
 package it.example.docscan.data
 
-import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.PageText
 import it.example.docscan.ocr.TextLine
 import org.junit.Assert.assertEquals
@@ -101,13 +100,6 @@ class PdfLayoutTest {
             TextLine("fuori", 60f, 50f, 95f, 50f, 5f),
         ))
         assertEquals(listOf("dentro"), PdfLayout.textRuns(text, clipped).map { it.text })
-    }
-
-    @Test
-    fun `con i numeri di carta nascosti il testo del PDF li maschera`() {
-        val text = PageText(100, 100, listOf(TextLine("Carta 4539 5787 6362 1486", 0f, 50f, 90f, 50f, 5f)))
-        val run = PdfLayout.textRuns(text, frame, FieldExtractor::redactPaymentNumbers).single()
-        assertTrue(run.text, !run.text.contains("4539") && run.text.endsWith("1486"))
     }
 
     @Test

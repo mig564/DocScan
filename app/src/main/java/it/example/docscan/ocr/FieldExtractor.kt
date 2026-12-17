@@ -1,8 +1,6 @@
 package it.example.docscan.ocr
 
 import it.example.docscan.data.DocKind
-import it.example.docscan.data.ExtractedField
-import it.example.docscan.data.FieldKey
 import java.util.Locale
 
 /**
@@ -25,27 +23,17 @@ object FieldExtractor {
     /** Sotto questa soglia il campo si scarta: è rumore, non un dato. */
     private const val CONFIDENCE_FLOOR = 0.5f
 
-    enum class DocType { IDENTITY, COMMERCIAL, GENERIC }
-
     data class Result(
         val fields: List<ExtractedField>,
         val kind: DocKind,
         val suggestedTitle: String,
-        val docType: DocType,
-        /**
-         * Testo da salvare per la ricerca, con i numeri di carta di pagamento
-         * mascherati. Non è il testo grezzo: vedi [redactPaymentNumbers].
-         */
+        /** Testo da salvare per la ricerca: una riga per riga letta. */
         val searchableText: String = "",
     )
 
-    /**
-     * Il testo da salvare per la ricerca, senza estrarre nulla: una riga per
-     * riga letta, con i numeri di carta mascherati. È quello che si salva
-     * quando si è scelto di leggere solo il testo.
-     */
+    /** Il testo da salvare per la ricerca: una riga per riga letta, senza le righe vuote. */
     fun searchableText(lines: List<String>): String =
-        redactPaymentNumbers(lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n"))
+        lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n")
 
     // ------------------------------------------------------------- Pattern
 
@@ -60,10 +48,9 @@ object FieldExtractor {
     private val AMOUNT = Regex("""(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)(?![ \u00A0]*%)""")
 
     /**
-     * IBAN italiano. Fra i caratteri accetta gli stessi separatori dei numeri
-     * di carta (spazi anche doppi o non separabili, tabulazioni) ma non l'a
-     * capo: un IBAN scritto in modo che la carta lo riconosca deve restare
-     * riconoscibile anche come IBAN.
+     * IBAN italiano. Fra i caratteri accetta spazi, anche doppi o non
+     * separabili, e tabulazioni, ma non l'a capo: un IBAN non va cercato a
+     * cavallo di due righe.
      */
     private val IBAN = Regex("""\bIT\d{2}(?:[\p{Zs}\t]*[A-Z0-9]){23}\b""", RegexOption.IGNORE_CASE)
 
@@ -154,21 +141,20 @@ object FieldExtractor {
      * Meglio nessun campo che un campo inventato.
      *
      * @param lines le righe della pagina nell'ordine in cui compaiono
-     * @return campi, tipo di documento e testo già ripulito dai numeri di carta
+     * @return campi, tipo di documento, nome proposto e testo per la ricerca
      */
     fun extract(lines: List<String>): Result {
         val clean = lines.map { it.trim() }.filter { it.isNotBlank() }
         val joined = clean.joinToString("\n")
-        val safeText = searchableText(clean)
+        val text = searchableText(clean)
 
         val mrz = ItalianDocumentParser.findMrz(joined)
         identityFields(joined, mrz)?.let { fields ->
             return Result(
-                fields = stripPaymentData(fields),
+                fields = fields,
                 kind = DocKind.FORM,
-                suggestedTitle = redactPaymentNumbers(identityTitle(mrz)),
-                docType = DocType.IDENTITY,
-                searchableText = safeText,
+                suggestedTitle = identityTitle(mrz),
+                searchableText = text,
             )
         }
 
@@ -176,18 +162,14 @@ object FieldExtractor {
             return Result(
                 fields = emptyList(),
                 kind = DocKind.FORM,
-                // Il titolo nasce dalle righe grezze, quindi va mascherato a parte.
-                suggestedTitle = redactPaymentNumbers(genericTitle(clean)),
-                docType = DocType.GENERIC,
-                searchableText = safeText,
+                suggestedTitle = genericTitle(clean),
+                searchableText = text,
             )
         }
 
-        val fields = stripPaymentData(
-            commercialFields(clean, joined)
-                .filter { it.confidence >= CONFIDENCE_FLOOR }
-                .distinctBy { it.label },
-        )
+        val fields = commercialFields(clean, joined)
+            .filter { it.confidence >= CONFIDENCE_FLOOR }
+            .distinctBy { it.label }
 
         val kind = if (fields.none { it.label == FieldKey.VAT_NUMBER } && fields.size <= 3)
             DocKind.RECEIPT else DocKind.FORM
@@ -195,9 +177,8 @@ object FieldExtractor {
         return Result(
             fields = fields,
             kind = kind,
-            suggestedTitle = redactPaymentNumbers(commercialTitle(clean, fields)),
-            docType = DocType.COMMERCIAL,
-            searchableText = safeText,
+            suggestedTitle = commercialTitle(clean, fields),
+            searchableText = text,
         )
     }
 
@@ -207,7 +188,7 @@ object FieldExtractor {
      * Campi di un documento d'identità, oppure null se la pagina non ne contiene.
      *
      * La confidenza è piena solo per i campi il cui checksum torna. Gli altri
-     * escono intorno al 55-60%: abbastanza da mostrarli, non da darli per buoni.
+     * escono intorno al 55-60%: abbastanza da proporre un nome, non da darli per buoni.
      */
     private fun identityFields(text: String, mrz: ItalianDocumentParser.Mrz?): List<ExtractedField>? {
         val cf = ItalianDocumentParser.findCodiceFiscale(text)
@@ -358,145 +339,6 @@ object FieldExtractor {
             Value(formatIban(it), if (isIbanValid(it)) 1f else 0.5f)
         }
     }
-
-    // ----------------------------------------------- Dati di pagamento
-
-    /**
-     * Gruppi di cifre separati da spazi, tabulazioni o trattini, come sono
-     * stampati i numeri di carta (PAN) su plastica e scontrini, senza lettere o
-     * cifre attaccate ai lati. Fra un gruppo e l'altro possono esserci più
-     * separatori, anche lo spazio non separabile: l'OCR e il copia-incolla li
-     * producono, e un numero di carta non deve sfuggire per uno spazio doppio.
-     * Le righe restano separate: un a capo chiude la sequenza.
-     *
-     * La sequenza si esamina gruppo per gruppo ([redactRun]): una regex
-     * "13-19 cifre" ingloberebbe anche ciò che segue il numero sulla stessa
-     * riga ("… 1111 12/27") e il totale non passerebbe Luhn.
-     */
-    private val DIGIT_RUN = Regex("""(?<![\p{L}\p{N}])\d+(?:[\p{Zs}\t-]+\d+)*(?![\p{L}\p{N}])""")
-    private val DIGIT_GROUP = Regex("""\d+""")
-
-    /**
-     * Verifica di Luhn. Serve a distinguere un vero PAN da una qualsiasi lunga
-     * sequenza di cifre: senza di essa mascheremmo anche numeri di protocollo e
-     * codici a barre, rendendo il testo inutilizzabile.
-     */
-    fun isLuhnValid(digits: String): Boolean {
-        val d = digits.filter { it.isDigit() }
-        if (d.length !in 13..19) return false
-        var sum = 0
-        var alternate = false
-        for (i in d.length - 1 downTo 0) {
-            var n = d[i] - '0'
-            if (alternate) {
-                n *= 2
-                if (n > 9) n -= 9
-            }
-            sum += n
-            alternate = !alternate
-        }
-        return sum % 10 == 0
-    }
-
-    /**
-     * Maschera i numeri di carta lasciando le ultime quattro cifre, che servono
-     * a riconoscere la carta e da sole non consentono nulla. Il numero completo
-     * non deve finire in un archivio: né nel testo per la ricerca, né nel
-     * titolo, né nei campi.
-     *
-     * Gli IBAN validi restano interi: scritti a gruppi di quattro, le loro
-     * cifre formano spesso una sequenza che passa Luhn, e mascherarli
-     * toglierebbe dai campi e dalla ricerca un dato verificato. Si salta solo
-     * il tratto dell'IBAN; il resto della riga si controlla come sempre.
-     */
-    fun redactPaymentNumbers(text: String): String {
-        val ibans = IBAN.findAll(text).filter { isIbanValid(it.value.filterNot(Char::isWhitespace)) }.toList()
-        if (ibans.isEmpty()) return redactSegment(text)
-        val out = StringBuilder()
-        var copied = 0
-        for (iban in ibans) {
-            out.append(redactSegment(text.substring(copied, iban.range.first)))
-            out.append(iban.value)
-            copied = iban.range.last + 1
-        }
-        out.append(redactSegment(text.substring(copied)))
-        return out.toString()
-    }
-
-    private fun redactSegment(text: String): String = DIGIT_RUN.replace(text) { m -> redactRun(m.value) }
-
-    /** Vero se [text] contiene un numero di carta valido. */
-    fun containsPaymentNumber(text: String): Boolean = redactPaymentNumbers(text) != text
-
-    /**
-     * Maschera i PAN dentro una sequenza di gruppi di cifre.
-     *
-     * Un PAN occupa sempre gruppi interi: per ogni gruppo di partenza si cerca
-     * la serie di gruppi consecutivi più lunga che somma 13-19 cifre e passa
-     * Luhn. Le serie che si sovrappongono si uniscono e si maschera l'unione.
-     * Ciò che sta prima o dopo (una scadenza, un numero di rate) resta com'è.
-     *
-     * L'unione serve perché anche un gruppo corto davanti al numero può, per
-     * caso, formare una serie valida con i primi gruppi della carta ("17 4539
-     * 5787 6362"): mascherandone solo una, resterebbero in chiaro le ultime
-     * cifre della carta. Fra mascherare troppo e troppo poco si sceglie troppo;
-     * in quel caso cambiano solo le quattro cifre mostrate.
-     *
-     * Si lavora solo su gruppi interi, non su finestre libere di cifre, per
-     * non mascherare pezzi di codici a barre o protocolli: in una lunga
-     * sequenza qualsiasi, una finestra su dieci passerebbe Luhn per caso.
-     */
-    private fun redactRun(run: String): String {
-        val groups = DIGIT_GROUP.findAll(run).toList()
-        val spans = mergeOverlapping(
-            groups.indices.mapNotNull { i -> longestPanFrom(groups, i).takeIf { it >= 0 }?.let { i..it } },
-        )
-        if (spans.isEmpty()) return run
-
-        val out = StringBuilder()
-        var copied = 0
-        for (span in spans) {
-            val digits = span.joinToString("") { groups[it].value }
-            out.append(run, copied, groups[span.first].range.first)
-            out.append("•••• •••• •••• ").append(digits.takeLast(4))
-            copied = groups[span.last].range.last + 1
-        }
-        out.append(run, copied, run.length)
-        return out.toString()
-    }
-
-    /** Unisce gli intervalli di gruppi che si sovrappongono. In ingresso sono ordinati per inizio. */
-    private fun mergeOverlapping(spans: List<IntRange>): List<IntRange> {
-        val merged = mutableListOf<IntRange>()
-        for (span in spans) {
-            val last = merged.lastOrNull()
-            if (last != null && span.first <= last.last) {
-                merged[merged.lastIndex] = last.first..maxOf(last.last, span.last)
-            } else {
-                merged += span
-            }
-        }
-        return merged
-    }
-
-    /**
-     * Indice dell'ultimo gruppo del PAN più lungo che comincia al gruppo
-     * [start], o -1 se da lì non ne comincia nessuno.
-     */
-    private fun longestPanFrom(groups: List<MatchResult>, start: Int): Int {
-        var digits = ""
-        var best = -1
-        for (j in start until groups.size) {
-            digits += groups[j].value
-            if (digits.length > 19) break
-            if (isLuhnValid(digits)) best = j
-        }
-        return best
-    }
-
-    /** Nessun campo estratto può contenere un PAN valido. */
-    private fun stripPaymentData(fields: List<ExtractedField>): List<ExtractedField> =
-        fields.filterNot { containsPaymentNumber(it.value) }
 
     // ------------------------------------------------------------ Verifiche
 

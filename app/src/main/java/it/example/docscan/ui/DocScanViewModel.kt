@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.SettingsStore
-import it.example.docscan.data.Timing
 import it.example.docscan.ocr.Ocr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,12 +40,11 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     val pages = PageEditController(ctx, library, ocr, ScanCache(app.cacheDir))
 
     init {
-        Timing.init(app)
         settings.load()
         // All'avvio, con il blocco attivo, si parte bloccati.
         _state.update { it.copy(locked = it.settings.appLock) }
         library.refresh()
-        library.upgradeArchive()
+        library.maintainArchive()
         scan.sweepStalePages()
     }
 
