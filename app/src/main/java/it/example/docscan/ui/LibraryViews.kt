@@ -23,7 +23,8 @@ private fun LibraryUi.inFilter(record: DocumentRecord): Boolean =
  *
  * Senza ricerca: "Scansioni recenti" (virtuale: i documenti creati negli
  * ultimi sette giorni, di qualunque cartella) seguita dalle cartelle, ridotte
- * a quella filtrata se c'è un filtro. Le cartelle vuote compaiono solo in
+ * a quella filtrata se c'è un filtro. Le recenti mancano se ripetono soltanto
+ * documenti già visibili in un'altra mensola. Le cartelle vuote compaiono solo in
  * modalità modifica, dove si possono riordinare o eliminare, o quando sono
  * quella filtrata.
  *
@@ -41,11 +42,24 @@ fun LibraryUi.shelves(nowMs: Long = System.currentTimeMillis()): List<Shelf> {
 
     val real = folders.map { folder -> Shelf(folder, matching.filter { it.folderId == folder.id }) }
     val visible = if (filter == LibraryUi.FILTER_ALL) {
-        listOf(Shelf(recentShelf, matching.filter { it.isRecent(nowMs) })) + real
+        val recent = matching.filter { it.isRecent(nowMs) }
+        if (repeatsAnotherShelf(recent, matching, real)) real else listOf(Shelf(recentShelf, recent)) + real
     } else {
         real.filter { it.folder.id == filter }
     }
     return if (editing || filter != LibraryUi.FILTER_ALL) visible else visible.filter { it.docs.isNotEmpty() }
+}
+
+/**
+ * Vero se "Scansioni recenti" mostrerebbe documenti già tutti visibili allo
+ * stesso modo altrove: tutti quelli dell'archivio, oppure esattamente quelli
+ * di una cartella. Succede soprattutto con pochi documenti, e la mensola
+ * ripetuta fa sembrare l'archivio il doppio di quello che è.
+ */
+private fun repeatsAnotherShelf(recent: List<DocumentRecord>, all: List<DocumentRecord>, real: List<Shelf>): Boolean {
+    if (recent.isEmpty()) return false
+    val ids = recent.mapTo(HashSet()) { it.id }
+    return ids.size == all.size || real.any { shelf -> shelf.docs.size == ids.size && shelf.docs.all { it.id in ids } }
 }
 
 /**

@@ -8,24 +8,20 @@ enum class DocKind { FORM, RECEIPT }
 /**
  * Un campo letto dal documento scansionato.
  *
- * [confidence] non è il punteggio grezzo di ML Kit: dice quanto il valore è
- * stato verificato (checksum del codice fiscale, cifra MRZ, IBAN mod-97). Un
- * valore basso accende il badge "da verificare".
+ * Serve solo dentro l'app, a proporre nome e tipo di documento: non si
+ * mostra e non si salva. [confidence] dice quanto il valore è stato
+ * verificato (checksum del codice fiscale, cifra MRZ, IBAN mod-97).
  */
 @Serializable
 data class ExtractedField(
     /**
-     * Etichetta mostrata. Per i campi riconosciuti è una chiave stabile
-     * (`field_total`); per quelli aggiunti a mano è il testo scritto
-     * dall'utente. La chiave si traduce, il testo no — ed è giusto così.
+     * Chiave stabile del campo (`field_total`). Nei metadati esistenti può
+     * esserci anche un'etichetta scritta a mano.
      */
     val label: String,
     val value: String,
     val confidence: Float = 1f,
-) {
-    val needsReview: Boolean get() = confidence < 0.8f
-    val confidencePercent: Int get() = (confidence * 100).toInt()
-}
+)
 
 @Serializable
 data class Folder(
@@ -68,8 +64,24 @@ data class DocumentRecord(
      */
     val scanMode: ScanMode = ScanMode.DOCUMENT,
     val fitMode: FitMode = FitMode.TRUE_SCALE,
+    /**
+     * Vero se il testo è stato letto: un [searchText] vuoto può voler dire
+     * "letto, ma non c'era testo" oppure "non letto". Se i metadati non lo
+     * registrano vale vero: quei documenti sono stati letti al salvataggio.
+     */
+    val textRead: Boolean = true,
+    /** Ultima modifica fatta dall'utente; null se i metadati non la registrano. */
+    val modifiedAtEpochMs: Long? = null,
+    /**
+     * Vero se il PDF ha il testo selezionabile, falso se è solo immagini; null
+     * se i metadati non lo registrano.
+     */
+    val pdfHasText: Boolean? = null,
 ) {
     val metaFile: String get() = "$id.meta.enc"
+
+    /** Testo letto con le posizioni delle righe, una voce per pagina: vedi PageTextFile. */
+    val textFile: String get() = "$id.text.enc"
     val pageCount: Int get() = pageFiles.size.coerceAtLeast(1)
 
     /**
@@ -78,5 +90,9 @@ data class DocumentRecord(
      */
     val isSheet: Boolean get() = scanMode.isTwoSided
 
-    val needsReviewCount: Int get() = fields.count { it.needsReview }
+    /**
+     * Il record com'è da scrivere su disco, senza campi estratti: [fields]
+     * serve solo a leggere metadati che li contengono.
+     */
+    fun forStorage(): DocumentRecord = if (fields.isEmpty()) this else copy(fields = emptyList())
 }

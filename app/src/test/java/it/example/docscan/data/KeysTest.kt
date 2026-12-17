@@ -6,9 +6,9 @@ import org.junit.Test
 /**
  * Valori delle chiavi salvate negli archivi cifrati.
  *
- * Un archivio già esistente contiene queste stringhe: se una cambia, le
- * cartelle predefinite restano senza nome e i campi mostrano la chiave invece
- * dell'etichetta tradotta.
+ * Un archivio già esistente contiene queste stringhe: se una chiave di
+ * cartella cambia, le cartelle predefinite restano senza nome; le chiavi dei
+ * campi compaiono nei metadati esistenti e nella ricerca.
  */
 class KeysTest {
 

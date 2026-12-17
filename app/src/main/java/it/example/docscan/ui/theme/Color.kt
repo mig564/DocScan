@@ -22,8 +22,8 @@ import it.example.docscan.data.CardStyle
  * staccano da sole.
  */
 val LocalDarkTheme = staticCompositionLocalOf { false }
-val LocalAccent = staticCompositionLocalOf { AccentColor.BLUE }
-val LocalCardStyle = staticCompositionLocalOf { CardStyle.ROUNDED }
+val LocalAccent = staticCompositionLocalOf { AccentColor.RUST }
+val LocalCardStyle = staticCompositionLocalOf { CardStyle.UNDERLINED }
 
 // ------------------------------------------------------------------- Accenti
 
@@ -114,7 +114,9 @@ private val LOnSurface = Color(0xFF20201E)
 private val LOnSurfaceStrong = Color(0xFF33332F)
 private val LOnSurfaceMid = Color(0xFF4C4C48)
 private val LOnSurfaceSoft = Color(0xFF3E3E3A)
-private val LOnSurfaceVariant = Color(0xFF77776F)
+// Il grigio dei testi secondari: almeno 4,5:1 anche sui contenitori, perché
+// ci scriviamo spiegazioni a 13sp.
+private val LOnSurfaceVariant = Color(0xFF6B6B64)
 private val LOnSurfaceFaint = Color(0xFF8D8D87)
 private val LOnSurfaceGhost = Color(0xFFB4B4AE)
 
@@ -122,6 +124,7 @@ private val LOutline = Color(0xFFD9D9D4)
 private val LOutlineSoft = Color(0xFFE5E5E1)
 private val LOutlineFaint = Color(0xFFEEEEEB)
 private val LOutlineDashed = Color(0xFFCBCBC5)
+private val LOutlineControl = Color(0xFF8A8A84)
 
 private val LDangerText = Color(0xFF8C2F1E)
 private val LDangerContainer = Color(0xFFF6E2DD)
@@ -159,6 +162,7 @@ private val DOutline = Color(0xFF464643)
 private val DOutlineSoft = Color(0xFF2F2F2D)
 private val DOutlineFaint = Color(0xFF262624)
 private val DOutlineDashed = Color(0xFF575752)
+private val DOutlineControl = Color(0xFF78786F)
 
 private val DDangerText = Color(0xFFF2B4A2)
 private val DDangerContainer = Color(0xFF4A1E14)
@@ -227,6 +231,13 @@ val Outline: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.c
 val OutlineSoft: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutlineSoft, DOutlineSoft)
 val OutlineFaint: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutlineFaint, DOutlineFaint)
 val OutlineDashed: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutlineDashed, DOutlineDashed)
+
+/**
+ * Bordo dei controlli che si riconoscono solo dal contorno, come le opzioni non
+ * scelte: almeno 3:1 sul fondo e sui contenitori, a differenza dei filetti di
+ * separazione che possono restare tenui.
+ */
+val OutlineControl: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutlineControl, DOutlineControl)
 
 val DangerText: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LDangerText, DDangerText)
 val DangerContainer: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LDangerContainer, DDangerContainer)

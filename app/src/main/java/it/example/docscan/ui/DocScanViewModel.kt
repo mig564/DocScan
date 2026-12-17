@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.SettingsStore
+import it.example.docscan.data.Timing
 import it.example.docscan.ocr.Ocr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,14 +36,40 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings = SettingsController(ctx, SettingsStore(app))
     val library = LibraryController(ctx)
-    val documents = DocumentController(ctx, library)
+    val documents = DocumentController(ctx, library, ocr)
     val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir), settings::clearDefaultFolder)
+    val pages = PageEditController(ctx, library, ocr, ScanCache(app.cacheDir))
 
     init {
+        Timing.init(app)
         settings.load()
+        // All'avvio, con il blocco attivo, si parte bloccati.
+        _state.update { it.copy(locked = it.settings.appLock) }
         library.refresh()
+        library.upgradeArchive()
         scan.sweepStalePages()
     }
+
+    // ------------------------------------------------------------------ Blocco
+
+    private val lockPolicy = LockPolicy()
+
+    /** Sta per aprirsi una schermata di sistema chiesta dall'app: vedi [LockPolicy]. */
+    fun expectExternalReturn() = lockPolicy.expectExternalReturn()
+
+    /** L'app è passata in background. [now] in millisecondi monotoni. */
+    fun onAppHidden(now: Long) = lockPolicy.onLeave(now)
+
+    /** L'app è di nuovo attiva: vedi [LockPolicy.onResume]. */
+    fun onAppResumed() = lockPolicy.onResume()
+
+    /** L'app è tornata in primo piano: si blocca se la regola lo chiede. */
+    fun onAppShown(now: Long) {
+        if (lockPolicy.onReturn(now, _state.value.settings.appLock)) _state.update { it.copy(locked = true) }
+    }
+
+    /** Identità verificata dall'Activity. */
+    fun unlock() = _state.update { it.copy(locked = false) }
 
     /**
      * Tasto indietro: chiude prima il livello più interno. Il pannello di
@@ -54,6 +81,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val d = s.dialogs
         when {
+            s.pageEdit?.confirmDiscard == true -> pages.cancelDiscard()
+            s.screen == Screen.PAGE_EDIT -> pages.close()
             d.confirmingDelete != null -> cancelDelete()
             d.renaming != null -> documents.cancelRename()
             d.renamingFolder != null -> library.cancelFolderRename()
@@ -104,7 +133,14 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeShare() = _state.update { it.copy(pendingShareUri = null) }
 
-    /** Cancella i PDF decifrati per la condivisione. L'Activity la chiama a ogni rientro. */
+    fun consumeOpen() = _state.update { it.copy(pendingOpenUri = null) }
+
+    /**
+     * Cancella i PDF decifrati per condividere o aprire con un'altra app.
+     * L'Activity la chiama all'avvio, cambiando schermata o documento e quando
+     * l'app si blocca. Non al rientro: chi condivide o firma passa spesso
+     * avanti e indietro, e l'altra app può leggere il file anche più tardi.
+     */
     fun clearShareCache() = ctx.repo.clearShareCache()
 
     override fun onCleared() {

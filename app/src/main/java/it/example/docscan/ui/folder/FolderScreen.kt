@@ -239,14 +239,6 @@ private fun DocumentRow(doc: DocumentRecord, onClick: () -> Unit, onLongClick: (
                     color = OnSurfaceFaint,
                 )
             }
-            if (doc.needsReviewCount > 0) {
-                Text(
-                    text = pluralStringResource(R.plurals.fields_to_check, doc.needsReviewCount, doc.needsReviewCount),
-                    fontSize = TextMeta,
-                    color = Accent,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
         }
         Box(
             modifier = Modifier

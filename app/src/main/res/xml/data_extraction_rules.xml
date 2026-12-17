@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   L'archivio non deve finire in un backup cloud né in un trasferimento
-  device-to-device: la chiave AES vive nel Keystore del dispositivo originale,
-  quindi i file sarebbero comunque illeggibili, ma escluderli evita di
-  trasferire dati personali inutilmente.
+  device-to-device: la chiave dell'archivio è cifrata da una chiave che vive
+  nel Keystore del dispositivo originale, quindi i file sarebbero comunque
+  illeggibili, ma escluderli evita di trasferire dati personali inutilmente.
 -->
 <data-extraction-rules>
     <cloud-backup>

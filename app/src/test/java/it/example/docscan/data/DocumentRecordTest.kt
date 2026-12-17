@@ -4,50 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Test
 
 /**
  * Le proprietà calcolate del modello.
  *
- * Sono poche righe, ma decidono due cose che l'utente vede subito: se accanto a
- * un campo compare il badge "da verificare", e se un documento si conta in
- * pagine o in fogli. Nessuna delle due fallisce rumorosamente — semplicemente
- * l'app dice la cosa sbagliata con la faccia di chi ha ragione.
+ * Decidono se un documento si conta in pagine o in fogli, e cosa finisce
+ * nei metadati su disco.
  */
 class DocumentRecordTest {
-
-    // ------------------------------------------------------- Campi estratti
-
-    @Test
-    fun `un valore verificato non chiede conferma`() {
-        // Codice fiscale con checksum giusto, IBAN che passa il mod-97: 1f.
-        assertFalse(ExtractedField("field_iban", "IT60X0542811101000000123456").needsReview)
-    }
-
-    @Test
-    fun `sotto la soglia il campo chiede conferma`() {
-        assertTrue(ExtractedField("field_total", "€ 84,20", confidence = 0.5f).needsReview)
-    }
-
-    @Test
-    fun `la soglia e inclusiva a 0,8`() {
-        // Il confine è dove si sbaglia: 0.8 esatto è considerato affidabile,
-        // appena sotto no. Spostarlo cambia quanti badge vede l'utente.
-        assertFalse(ExtractedField("x", "y", confidence = 0.8f).needsReview)
-        assertTrue(ExtractedField("x", "y", confidence = 0.79f).needsReview)
-    }
-
-    @Test
-    fun `il conteggio dei campi da verificare guarda solo quelli incerti`() {
-        val record = record(
-            fields = listOf(
-                ExtractedField("field_tax_code", "RSSMRA85T10A562S"),
-                ExtractedField("field_total", "€ 84,20", confidence = 0.5f),
-                ExtractedField("field_issue_date", "18/07/2026", confidence = 0.6f),
-            ),
-        )
-        assertEquals(2, record.needsReviewCount)
-    }
 
     // ------------------------------------------------------------ Documento
 
@@ -110,4 +77,29 @@ class DocumentRecordTest {
         pageFiles = pageFiles,
         fields = fields,
     )
+
+    // ------------------------------------------------- Metadati su disco
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    @Test
+    fun `i metadati vecchi con i campi si leggono ancora`() {
+        val old = """{"id":"a","title":"Bolletta","folderId":"f","createdAtEpochMs":1,""" +
+            """"fields":[{"label":"field_total","value":"€ 84,20"},{"label":"field_iban","value":"IT60"}]}"""
+        val record = json.decodeFromString<DocumentRecord>(old)
+        assertEquals("Bolletta", record.title)
+        assertEquals(2, record.fields.size)
+    }
+
+    @Test
+    fun `quello che si salva non porta i campi`() {
+        val record = DocumentRecord(
+            id = "a", title = "Bolletta", folderId = "f", createdAtEpochMs = 1,
+            fields = listOf(ExtractedField("field_total", "€ 84,20")),
+        )
+        val stored = record.forStorage()
+        assertTrue(stored.fields.isEmpty())
+        assertFalse(json.encodeToString(stored).contains("field_total"))
+        assertEquals(record.copy(fields = emptyList()), stored)
+    }
 }

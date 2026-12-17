@@ -6,6 +6,8 @@ import it.example.docscan.data.AccentColor
 import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.AppSettings
 import it.example.docscan.data.CardStyle
+import it.example.docscan.data.PageScroll
+import it.example.docscan.data.PdfMethod
 import it.example.docscan.data.SettingsStore
 import it.example.docscan.data.ThemeMode
 import kotlinx.coroutines.flow.update
@@ -34,6 +36,23 @@ class SettingsController(
 
     fun setCardStyle(style: CardStyle) = updateSettings { copy(cardStyle = style) }
 
+    fun setReadText(on: Boolean) = updateSettings { copy(readText = on) }
+
+    fun setPageScroll(scroll: PageScroll) = updateSettings { copy(pageScroll = scroll) }
+
+    fun setPdfMethod(method: PdfMethod) = updateSettings { copy(pdfMethod = method) }
+
+    fun setPdfHideCardNumbers(hide: Boolean) = updateSettings { copy(pdfHideCardNumbers = hide) }
+
+    /**
+     * Accende o spegne il blocco. Per accenderlo l'Activity deve aver già
+     * verificato che l'utente sa sbloccare il telefono: un blocco che non si
+     * riesce a togliere chiuderebbe fuori dal proprio archivio.
+     */
+    fun setAppLock(on: Boolean) = updateSettings { copy(appLock = on) }
+
+    fun setHideScreens(hide: Boolean) = updateSettings { copy(hideScreens = hide) }
+
     /** [label] arriva già leggibile dall'Activity, che sa interrogare SAF. */
     fun setDefaultFolder(uri: Uri, label: String) {
         updateSettings { copy(defaultFolderUri = uri.toString(), defaultFolderLabel = label) }
@@ -48,6 +67,18 @@ class SettingsController(
 
     /** Cartella fissa per le esportazioni, o null: allora si apre il selettore. */
     fun defaultFolderUri(): String? = ctx.state.value.settings.defaultFolderUri
+
+    /**
+     * Torna ai valori predefiniti. Restano la cartella di esportazione, che
+     * porta con sé un permesso concesso dall'utente, e il blocco dell'app, che
+     * non deve spegnersi per un tocco: lo dice anche la riga sotto il pulsante.
+     */
+    fun resetToDefaults() {
+        updateSettings {
+            AppSettings(defaultFolderUri = defaultFolderUri, defaultFolderLabel = defaultFolderLabel, appLock = appLock)
+        }
+        ctx.toast(ctx.strings.get(R.string.msg_settings_reset))
+    }
 
     private fun updateSettings(transform: AppSettings.() -> AppSettings) {
         val next = ctx.state.value.settings.transform()

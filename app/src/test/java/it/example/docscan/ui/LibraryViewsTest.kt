@@ -40,6 +40,20 @@ class LibraryViewsTest {
     }
 
     @Test
+    fun `se tutti i documenti sono recenti la mensola delle recenti non c'è`() {
+        val young = library.copy(records = listOf(recent, card))
+        assertEquals(listOf("fatture", "carte"), young.shelves(now).map { it.folder.id })
+    }
+
+    @Test
+    fun `se le recenti sono proprio i documenti di una cartella la mensola non c'è`() {
+        // Le recenti sono la sola carta, e la cartella "carte" contiene solo lei.
+        val oldInvoice = doc("4", "bolletta gas", invoices, ageDays = 40)
+        val onlyCardRecent = library.copy(records = listOf(old, oldInvoice, card))
+        assertEquals(listOf("fatture", "carte"), onlyCardRecent.shelves(now).map { it.folder.id })
+    }
+
+    @Test
     fun `le cartelle vuote compaiono solo in modalita modifica`() {
         val empty = Folder("contratti", "", 2, "folder_contracts")
         val withEmpty = library.copy(folders = library.folders + empty)

@@ -80,12 +80,20 @@ dependencies {
     // Acquisizione: UI propria, rilevamento bordi, deskew, pagine in JPEG.
     // Gira via Google Play services; il modulo si scarica al primo uso, ma le
     // immagini non lasciano il dispositivo.
-    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 
     // OCR con modello bundled nell'APK: nessuna rete.
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // Blocco dell'app con impronta, volto o PIN del telefono, su tutte le
+    // versioni di Android supportate.
+    implementation("androidx.biometric:biometric:1.1.0")
+    // biometric porta con sé fragment 1.2.5, che rifiuta i codici di richiesta
+    // usati da activity 1.9 per lanciare scanner e selettori: senza questa
+    // riga l'app si chiuderebbe al primo tocco su "Scansiona".
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     testImplementation("junit:junit:4.13.2")
 }

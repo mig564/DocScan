@@ -484,4 +484,48 @@ class ParserTest {
         assertFalse(result.fields.any { it.value.contains("4539") })
         assertEquals("Acme Srl", result.suggestedTitle)
     }
+
+    // ------------------------------------------------- Maiuscole del nome
+
+    @Test
+    fun `un emittente tutto maiuscolo non resta in maiuscolo`() {
+        val result = FieldExtractor.extract(listOf("ENEL ENERGIA SPA", "Fattura n. 1184", "Totale 84,20"))
+        assertTrue(result.suggestedTitle, result.suggestedTitle.startsWith("Enel energia spa"))
+    }
+
+    @Test
+    fun `un titolo tutto maiuscolo parte con la maiuscola e prosegue minuscolo`() {
+        val result = FieldExtractor.extract(listOf("VERBALE DI CONSEGNA", "Si consegna quanto segue"))
+        assertEquals("Verbale di consegna", result.suggestedTitle)
+    }
+
+    @Test
+    fun `un titolo tutto minuscolo parte con la maiuscola`() {
+        val result = FieldExtractor.extract(listOf("verbale di consegna", "Si consegna quanto segue"))
+        assertEquals("Verbale di consegna", result.suggestedTitle)
+    }
+
+    @Test
+    fun `un titolo con maiuscole miste resta com'è`() {
+        val result = FieldExtractor.extract(listOf("Contratto luce ACME", "Si consegna quanto segue"))
+        assertEquals("Contratto luce ACME", result.suggestedTitle)
+    }
+
+    @Test
+    fun `il nome completo tiene il numero come stampato`() {
+        val result = FieldExtractor.extract(listOf("ENEL ENERGIA SPA", "Fattura n. FT/2026/AB12", "Totale 84,20"))
+        assertEquals("Enel energia spa · FT/2026/AB12", result.suggestedTitle)
+    }
+
+    @Test
+    fun `se il nome comincia con un numero la maiuscola va sulla prima lettera`() {
+        val result = FieldExtractor.extract(listOf("1° SOLLECITO DI PAGAMENTO", "Si consegna quanto segue"))
+        assertEquals("1° Sollecito di pagamento", result.suggestedTitle)
+    }
+
+    @Test
+    fun `se il nome comincia con un simbolo la maiuscola va sulla prima lettera`() {
+        val result = FieldExtractor.extract(listOf("«verbale di consegna»", "Si consegna quanto segue"))
+        assertEquals("«Verbale di consegna»", result.suggestedTitle)
+    }
 }

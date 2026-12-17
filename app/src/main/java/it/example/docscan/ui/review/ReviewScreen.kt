@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -91,6 +92,8 @@ import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.CornerSmall
 import it.example.docscan.ui.theme.DangerText
 import it.example.docscan.ui.theme.Accent
+import it.example.docscan.ui.theme.AccentContainer
+import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnAccent
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceFaint
@@ -154,6 +157,7 @@ fun ReviewScreen(
     onAddPages: () -> Unit,
     onShare: () -> Unit,
     onFitModeChange: (FitMode) -> Unit,
+    onReadTextChange: (Boolean) -> Unit,
     captureLabel: String?,
 ) {
     // Lo stato "sto rinominando" si accende con il fuoco del campo, che cambia
@@ -279,10 +283,11 @@ fun ReviewScreen(
                             CaptureBackButton(captureLabel, onAddPages)
                         }
                         FitModeSelector(pending.fitMode, onFitModeChange)
+                        ReadTextToggle(pending.readText, onReadTextChange)
                     }
                 } else {
                     PageStrip(pending, onSelectPage, onAddPages)
-                    PageActions(pending, onRemovePage)
+                    PageActions(pending, onRemovePage, onReadTextChange)
                 }
             }
 
@@ -572,17 +577,20 @@ private fun PageThumb(index: Int, selected: Boolean, pending: PendingScan, onCli
     }
 }
 
-/** L'eliminazione nomina la pagina: una X minuscola sulla miniatura si preme per sbaglio. */
+/**
+ * Sotto le miniature: a sinistra la lettura del testo per questa scansione, a
+ * destra "Rimuovi pagina" quando le pagine sono più di una. L'eliminazione è
+ * scritta per esteso: una X minuscola sulla miniatura si preme per sbaglio.
+ */
 @Composable
-private fun PageActions(pending: PendingScan, onRemovePage: (Int) -> Unit) {
-    if (pending.pageCount <= 1) {
-        Spacer(Modifier.height(4.dp))
-        return
-    }
+private fun PageActions(pending: PendingScan, onRemovePage: (Int) -> Unit, onReadTextChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        ReadTextToggle(pending.readText, onReadTextChange)
+        if (pending.pageCount <= 1) return@Row
         Row(
             modifier = Modifier
                 .height(32.dp)
@@ -600,6 +608,33 @@ private fun PageActions(pending: PendingScan, onRemovePage: (Int) -> Unit) {
                 color = DangerText,
             )
         }
+    }
+}
+
+/**
+ * "Leggi il testo" per la sola scansione in revisione. Parte dall'impostazione:
+ * spento, il documento si salva senza testo e con un PDF senza testo
+ * selezionabile, ma più in fretta.
+ */
+@Composable
+private fun ReadTextToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CornerMedium)
+            .then(if (on) Modifier.background(AccentContainer) else Modifier.border(1.dp, Outline, CornerMedium))
+            .clickable { onChange(!on) }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (on) Icon(Icons.Default.Check, null, Modifier.size(16.dp), OnAccentContainer)
+        Text(
+            text = stringResource(R.string.review_read_text),
+            fontSize = TextLabel,
+            fontWeight = FontWeight.Medium,
+            color = if (on) OnAccentContainer else OnSurfaceStrong,
+        )
     }
 }
 

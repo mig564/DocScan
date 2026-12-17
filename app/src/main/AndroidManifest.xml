@@ -26,6 +26,14 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Per sapere se c'è un'app che apre i PDF prima di aprire il selettore "Apri con…". -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/pdf" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

@@ -9,7 +9,6 @@ import androidx.compose.ui.res.stringResource
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
-import it.example.docscan.data.fieldLabelRes
 import it.example.docscan.data.folderNameRes
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,10 +26,6 @@ fun DocumentRecord.pageLabel(): String = pendingPageLabel(pageCount, isSheet)
 fun pendingPageLabel(pageCount: Int, isSheet: Boolean): String =
     if (isSheet) stringResource(R.string.one_a4_sheet)
     else pluralStringResource(R.plurals.pages, pageCount, pageCount)
-
-/** Etichetta tradotta di un campo, o il testo dell'utente per i campi aggiunti a mano. */
-@Composable
-fun fieldLabel(label: String): String = fieldLabelRes(label)?.let { stringResource(it) } ?: label
 
 /** Nome tradotto di una cartella predefinita o mensola, o il nome scritto dall'utente. */
 @Composable

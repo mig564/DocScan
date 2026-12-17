@@ -4,12 +4,13 @@ import android.net.Uri
 import it.example.docscan.data.AppSettings
 import it.example.docscan.data.DocKind
 import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.ExtractedField
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
+import it.example.docscan.data.PageEntry
 import it.example.docscan.data.ScanMode
+import it.example.docscan.ocr.PageText
 
-enum class Screen { LIBRARY, FOLDER, REVIEW, DETAIL }
+enum class Screen { LIBRARY, FOLDER, REVIEW, DETAIL, PAGE_EDIT }
 
 /** Criterio di ordinamento nella schermata cartella. */
 enum class SortField { NAME, MODIFIED }
@@ -28,17 +29,36 @@ data class PendingScan(
     val scanMode: ScanMode = ScanMode.DOCUMENT,
     val fitMode: FitMode = FitMode.TRUE_SCALE,
     val pageUris: List<Uri> = emptyList(),
-    val fields: List<ExtractedField> = emptyList(),
     val searchText: String = "",
     val kind: DocKind = DocKind.FORM,
     val fileName: String = "",
     /** Vero quando l'utente ha modificato il nome: da lì l'OCR non lo propone più. */
     val fileNameEdited: Boolean = false,
-    /** Vero dopo la prima lettura OCR: prima i campi sono ancora vuoti. */
+    /** Vero quando la revisione è pronta: dopo la prima lettura, o subito se la lettura è spenta. */
     val analyzed: Boolean = false,
     /** Pagina in anteprima nella schermata di revisione. */
     val selectedPage: Int = 0,
+    /**
+     * Testo letto pagina per pagina, con le posizioni, per il testo
+     * selezionabile del PDF. Vale solo se allineato a [pageUris]: vedi [textForPdf].
+     */
+    val pageText: List<PageText?> = emptyList(),
+    /** Le pagine a cui si riferisce [pageText]. */
+    val pageTextFor: List<Uri> = emptyList(),
+    /**
+     * Vero se per questa scansione si legge il testo. Parte dall'impostazione,
+     * e si cambia in revisione per la sola scansione in corso.
+     */
+    val readText: Boolean = true,
 ) {
+
+    /**
+     * Il testo per il PDF, se è stato letto proprio dalle pagine attuali. Dopo
+     * aver tolto o aggiunto una pagina vale null finché la nuova lettura non
+     * finisce: meglio un PDF senza testo che testo sopra la pagina sbagliata.
+     */
+    val textForPdf: List<PageText?>? get() = pageText.takeIf { pageTextFor == pageUris && it.size == pageUris.size }
+
     val pageCount: Int get() = pageUris.size.coerceAtLeast(1)
     val selectedUri: Uri? get() = pageUris.getOrNull(selectedPage)
 }
@@ -67,6 +87,10 @@ data class ScanUi(
 
 /** Archivio: cosa contiene e come lo si sta guardando. */
 data class LibraryUi(
+    /** Vero dopo il primo caricamento: prima, una libreria vuota non vuol dire archivio vuoto. */
+    val loaded: Boolean = false,
+    /** Il documento di cui si sta leggendo il testo, se ce n'è uno. */
+    val readingTextOf: String? = null,
     val folders: List<Folder> = emptyList(),
     val records: List<DocumentRecord> = emptyList(),
     /** File dell'archivio che non si riesce a decifrare o interpretare. */
@@ -119,6 +143,12 @@ data class UiState(
     val toast: String? = null,
     /** Uri da passare all'intent di condivisione; l'Activity la consuma. */
     val pendingShareUri: String? = null,
+    /** PDF da aprire in un'altra app con "Apri con…": l'Activity lo consuma. */
+    val pendingOpenUri: String? = null,
+    /** Modifica delle pagine del documento aperto, se è in corso. */
+    val pageEdit: PageEditUi? = null,
+    /** Vero mentre l'app è bloccata: si vede solo la schermata di sblocco. */
+    val locked: Boolean = false,
 ) {
     /** Vero se il tasto indietro ha qualcosa da chiudere dentro l'app. */
     val canGoBack: Boolean
@@ -128,3 +158,30 @@ data class UiState(
             scan.showModes ||
             scan.exportStage != ExportStage.CLOSED
 }
+
+/** Richiesta allo scanner partita da "Modifica pagine": l'Activity la consuma. */
+sealed interface PageScanRequest {
+    /** Pagine nuove, in fondo. */
+    data object Add : PageScanRequest
+
+    /**
+     * Una pagina sola, al posto di [target], che era in posizione [index]:
+     * se al ritorno lì c'è un'altra pagina, la scansione non si usa.
+     */
+    data class Retake(val index: Int, val target: PageEntry) : PageScanRequest
+}
+
+/**
+ * Stato della schermata "Modifica pagine".
+ *
+ * @param record il documento com'era all'apertura della modifica
+ * @param saving vero mentre "Fatto" scrive l'archivio
+ * @param confirmDiscard vero mentre si chiede se scartare le modifiche
+ */
+data class PageEditUi(
+    val record: DocumentRecord,
+    val edit: PageEditState,
+    val saving: Boolean = false,
+    val confirmDiscard: Boolean = false,
+    val scanRequest: PageScanRequest? = null,
+)
