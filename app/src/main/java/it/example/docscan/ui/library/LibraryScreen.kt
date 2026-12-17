@@ -78,9 +78,8 @@ import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.Folder as DocFolder
+import it.example.docscan.data.FolderKey
 import it.example.docscan.ui.BackButton
-import it.example.docscan.ui.FOLDER_RECENT
-import it.example.docscan.ui.FOLDER_SEARCH
 import it.example.docscan.ui.LibraryFilter
 import it.example.docscan.ui.LibraryUi
 import it.example.docscan.ui.PaperThumb
@@ -260,8 +259,8 @@ fun LibraryScreen(
                         folder = folder,
                         docs = docs,
                         editing = library.editing &&
-                            folder.id != FOLDER_RECENT &&
-                            folder.id != FOLDER_SEARCH,
+                            folder.id != FolderKey.RECENT &&
+                            folder.id != FolderKey.SEARCH_RESULTS,
                         onOpenDocument = onOpenDocument,
                         onDocumentActions = onDocumentActions,
                         onOpenFolder = { onOpenFolder(folder) },

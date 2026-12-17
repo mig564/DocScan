@@ -5,24 +5,6 @@ import kotlinx.serialization.Serializable
 /** Categoria visiva del documento: decide quale segnaposto disegnare in anteprima. */
 enum class DocKind { FORM, RECEIPT }
 
-/**
- * Un campo letto dal documento scansionato.
- *
- * Serve solo dentro l'app, a proporre nome e tipo di documento: non si
- * mostra e non si salva. [confidence] dice quanto il valore è stato
- * verificato (checksum del codice fiscale, cifra MRZ, IBAN mod-97).
- */
-@Serializable
-data class ExtractedField(
-    /**
-     * Chiave stabile del campo (`field_total`). Nei metadati esistenti può
-     * esserci anche un'etichetta scritta a mano.
-     */
-    val label: String,
-    val value: String,
-    val confidence: Float = 1f,
-)
-
 @Serializable
 data class Folder(
     val id: String,
@@ -49,12 +31,11 @@ data class DocumentRecord(
     val kind: DocKind = DocKind.FORM,
     val pageFiles: List<String> = emptyList(),
     val pdfFile: String? = null,
-    val fields: List<ExtractedField> = emptyList(),
     /**
      * Testo OCR completo, serve alla ricerca dentro le scansioni.
      *
      * È cifrato come il resto, ma resta il dato più sensibile dell'archivio:
-     * contiene tutto ciò che era stampato. I numeri di carta sono già mascherati.
+     * contiene tutto ciò che era stampato.
      * Se un giorno si toglie la ricerca, va tolto anche questo campo.
      */
     val searchText: String = "",
@@ -81,7 +62,7 @@ data class DocumentRecord(
     val metaFile: String get() = "$id.meta.enc"
 
     /** Testo letto con le posizioni delle righe, una voce per pagina: vedi PageTextFile. */
-    val textFile: String get() = "$id.text.enc"
+    val textFile: String get() = textFileOf(id)
     val pageCount: Int get() = pageFiles.size.coerceAtLeast(1)
 
     /**
@@ -90,9 +71,11 @@ data class DocumentRecord(
      */
     val isSheet: Boolean get() = scanMode.isTwoSided
 
-    /**
-     * Il record com'è da scrivere su disco, senza campi estratti: [fields]
-     * serve solo a leggere metadati che li contengono.
-     */
-    fun forStorage(): DocumentRecord = if (fields.isEmpty()) this else copy(fields = emptyList())
+    companion object {
+        /** Nome del file del testo letto, anche quando i metadati non si leggono. */
+        fun textFileOf(id: String): String = "$id.text.enc"
+
+        /** Nome del primo PDF di un documento. */
+        fun pdfFileOf(id: String): String = "$id.pdf.enc"
+    }
 }

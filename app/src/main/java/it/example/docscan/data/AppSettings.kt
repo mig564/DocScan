@@ -71,15 +71,9 @@ fun Context.withLanguage(
  * SEARCHABLE: le foto entrano come JPEG e sopra c'è il testo letto, invisibile
  * ma selezionabile, come in Adobe Scan; il file è leggero e si crea subito.
  * CLASSIC: Android ridisegna ogni pagina; niente testo, file più pesanti e più
- * lenti da creare. Resta per confronto.
+ * lenti da creare. Si sceglie nelle impostazioni.
  */
 enum class PdfMethod { SEARCHABLE, CLASSIC }
-
-/** Come creare un PDF: le due impostazioni che lo riguardano, prese insieme. */
-data class PdfOptions(
-    val method: PdfMethod = PdfMethod.SEARCHABLE,
-    val hideCardNumbers: Boolean = true,
-)
 
 /**
  * Impostazioni dell'app.
@@ -104,11 +98,6 @@ data class AppSettings(
      */
     val readText: Boolean = true,
     val pdfMethod: PdfMethod = PdfMethod.SEARCHABLE,
-    /**
-     * Vero: nel testo selezionabile del PDF i numeri di carta mostrano solo le
-     * ultime quattro cifre. Sull'immagine restano come sono stati fotografati.
-     */
-    val pdfHideCardNumbers: Boolean = true,
     /** Chiede impronta, volto o PIN del telefono all'apertura: vedi LockPolicy. */
     val appLock: Boolean = false,
     /**
@@ -117,9 +106,7 @@ data class AppSettings(
      * d'identità.
      */
     val hideScreens: Boolean = true,
-) {
-    val pdfOptions: PdfOptions get() = PdfOptions(pdfMethod, pdfHideCardNumbers)
-}
+)
 
 /**
  * Le impostazioni stanno in SharedPreferences, non nell'archivio cifrato: non
@@ -140,7 +127,6 @@ class SettingsStore(private val context: Context) {
         private const val KEY_FOLDER_LABEL = "default_folder_label"
         private const val KEY_TEXT_READING = "text_reading"
         private const val KEY_PDF_METHOD = "pdf_method"
-        private const val KEY_PDF_HIDE_CARDS = "pdf_hide_card_numbers"
         private const val KEY_APP_LOCK = "app_lock"
         private const val KEY_HIDE_SCREENS = "hide_screens"
     }
@@ -157,13 +143,12 @@ class SettingsStore(private val context: Context) {
         themeMode = enumPref(KEY_THEME, ThemeMode.SYSTEM),
         accent = enumPref(KEY_ACCENT, AccentColor.RUST),
         cardStyle = enumPref(KEY_CARD_STYLE, CardStyle.UNDERLINED),
-        pageScroll = parsePageScroll(prefs.getString(KEY_PAGE_SCROLL, null)),
+        pageScroll = enumPref(KEY_PAGE_SCROLL, PageScroll.HORIZONTAL),
         language = enumPref(KEY_LANGUAGE, AppLanguage.SYSTEM),
         defaultFolderUri = prefs.getString(KEY_FOLDER_URI, null),
         defaultFolderLabel = prefs.getString(KEY_FOLDER_LABEL, null),
         readText = parseReadText(prefs.getString(KEY_TEXT_READING, null)),
         pdfMethod = enumPref(KEY_PDF_METHOD, PdfMethod.SEARCHABLE),
-        pdfHideCardNumbers = prefs.getBoolean(KEY_PDF_HIDE_CARDS, true),
         appLock = prefs.getBoolean(KEY_APP_LOCK, false),
         hideScreens = prefs.getBoolean(KEY_HIDE_SCREENS, true),
     )
@@ -185,7 +170,6 @@ class SettingsStore(private val context: Context) {
             putString(KEY_FOLDER_LABEL, settings.defaultFolderLabel)
             putString(KEY_TEXT_READING, readTextPref(settings.readText))
             putString(KEY_PDF_METHOD, settings.pdfMethod.name)
-            putBoolean(KEY_PDF_HIDE_CARDS, settings.pdfHideCardNumbers)
             putBoolean(KEY_APP_LOCK, settings.appLock)
             putBoolean(KEY_HIDE_SCREENS, settings.hideScreens)
         }

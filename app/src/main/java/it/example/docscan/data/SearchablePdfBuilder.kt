@@ -3,7 +3,6 @@ package it.example.docscan.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.PageText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +41,6 @@ object SearchablePdfBuilder {
         scanMode: ScanMode,
         fitMode: FitMode,
         text: List<PageText?>?,
-        hideCardNumbers: Boolean,
         title: String?,
         language: String?,
     ): ByteArray? = build(
@@ -52,7 +50,6 @@ object SearchablePdfBuilder {
         scanMode = scanMode,
         fitMode = fitMode,
         text = text,
-        hideCardNumbers = hideCardNumbers,
         title = title,
         language = language,
     )
@@ -67,8 +64,6 @@ object SearchablePdfBuilder {
      * @param scanMode documento a pagine, oppure carta o passaporto su A4
      * @param text il testo di ogni pagina, nell'ordine di [pages]; null, o
      *   null per una pagina, vuol dire una pagina senza testo selezionabile
-     * @param hideCardNumbers se vero, i numeri di carta nel testo selezionabile
-     *   restano visibili solo con le ultime quattro cifre
      * @return i byte del PDF, o null se nessuna pagina è leggibile
      */
     suspend fun build(
@@ -76,7 +71,6 @@ object SearchablePdfBuilder {
         scanMode: ScanMode,
         fitMode: FitMode,
         text: List<PageText?>?,
-        hideCardNumbers: Boolean,
         title: String?,
         language: String?,
     ): ByteArray? = withContext(Dispatchers.IO) {
@@ -92,13 +86,11 @@ object SearchablePdfBuilder {
         }
         if (prepared.isEmpty()) return@withContext null
 
-        val transform: (String) -> String =
-            if (hideCardNumbers) FieldExtractor::redactPaymentNumbers else { s -> s }
         val pdfPages = if (format != null) {
             val frames = PdfLayout.cardSheet(format, fitMode, prepared.map { (image, _) -> image.pixelWidth to image.pixelHeight })
             val placements = prepared.zip(frames) { (image, _), frame -> PdfWriter.Placement(image, frame.drawn, frame.clip) }
             val runs = prepared.zip(frames) { (_, pageText), frame ->
-                pageText?.let { PdfLayout.textRuns(it, frame, transform) }.orEmpty()
+                pageText?.let { PdfLayout.textRuns(it, frame) }.orEmpty()
             }.flatten()
             listOf(PdfWriter.Page(PdfLayout.A4_SHORT, PdfLayout.A4_LONG, placements, runs))
         } else {
@@ -108,7 +100,7 @@ object SearchablePdfBuilder {
                     width = page.width,
                     height = page.height,
                     images = listOf(PdfWriter.Placement(image, page.frame.drawn)),
-                    text = pageText?.let { PdfLayout.textRuns(it, page.frame, transform) }.orEmpty(),
+                    text = pageText?.let { PdfLayout.textRuns(it, page.frame) }.orEmpty(),
                 )
             }
         }

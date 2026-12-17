@@ -11,8 +11,9 @@ private const val RECENT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
 /** Una mensola della libreria: una cartella, vera o virtuale, con i suoi documenti. */
 data class Shelf(val folder: Folder, val docs: List<DocumentRecord>)
 
-private val recentShelf = Folder(FOLDER_RECENT, "", -1, FolderKey.RECENT)
-private val resultsShelf = Folder(FOLDER_SEARCH, "", -1, FolderKey.SEARCH_RESULTS)
+// Le mensole virtuali usano la propria chiave anche come id: non esistono su disco.
+private val recentShelf = Folder(FolderKey.RECENT, "", -1, FolderKey.RECENT)
+private val resultsShelf = Folder(FolderKey.SEARCH_RESULTS, "", -1, FolderKey.SEARCH_RESULTS)
 
 /** Vero se [record] passa il filtro per cartella. */
 private fun LibraryUi.inFilter(record: DocumentRecord): Boolean =
@@ -74,13 +75,13 @@ fun LibraryUi.folderDocuments(nowMs: Long = System.currentTimeMillis()): List<Do
     val folder = openFolder ?: return emptyList()
     val matching = ArchiveRules.search(records, query)
     val docs = when (folder.id) {
-        FOLDER_SEARCH -> matching.filter { inFilter(it) }
-        FOLDER_RECENT -> matching.filter { it.isRecent(nowMs) }
+        FolderKey.SEARCH_RESULTS -> matching.filter { inFilter(it) }
+        FolderKey.RECENT -> matching.filter { it.isRecent(nowMs) }
         else -> matching.filter { it.folderId == folder.id }
     }
     val sorted = when (sortField) {
         SortField.NAME -> docs.sortedBy { it.title.lowercase() }
-        SortField.MODIFIED -> docs.sortedBy { it.createdAtEpochMs }
+        SortField.MODIFIED -> docs.sortedBy { it.modifiedAtEpochMs ?: it.createdAtEpochMs }
     }
     return if (sortAscending) sorted else sorted.reversed()
 }

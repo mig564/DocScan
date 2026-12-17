@@ -67,7 +67,6 @@ class DocumentRecordTest {
         id: String = "1",
         scanMode: ScanMode = ScanMode.DOCUMENT,
         pageFiles: List<String> = listOf("1.p0.enc"),
-        fields: List<ExtractedField> = emptyList(),
     ) = DocumentRecord(
         id = id,
         title = "Documento",
@@ -75,7 +74,6 @@ class DocumentRecordTest {
         createdAtEpochMs = 0L,
         scanMode = scanMode,
         pageFiles = pageFiles,
-        fields = fields,
     )
 
     // ------------------------------------------------- Metadati su disco
@@ -83,23 +81,11 @@ class DocumentRecordTest {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Test
-    fun `i metadati vecchi con i campi si leggono ancora`() {
+    fun `i metadati con i campi estratti si leggono ancora`() {
         val old = """{"id":"a","title":"Bolletta","folderId":"f","createdAtEpochMs":1,""" +
             """"fields":[{"label":"field_total","value":"€ 84,20"},{"label":"field_iban","value":"IT60"}]}"""
         val record = json.decodeFromString<DocumentRecord>(old)
         assertEquals("Bolletta", record.title)
-        assertEquals(2, record.fields.size)
-    }
-
-    @Test
-    fun `quello che si salva non porta i campi`() {
-        val record = DocumentRecord(
-            id = "a", title = "Bolletta", folderId = "f", createdAtEpochMs = 1,
-            fields = listOf(ExtractedField("field_total", "€ 84,20")),
-        )
-        val stored = record.forStorage()
-        assertTrue(stored.fields.isEmpty())
-        assertFalse(json.encodeToString(stored).contains("field_total"))
-        assertEquals(record.copy(fields = emptyList()), stored)
+        assertFalse(json.encodeToString(record).contains("field_total"))
     }
 }

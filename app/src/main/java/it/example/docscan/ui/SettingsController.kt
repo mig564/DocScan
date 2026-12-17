@@ -42,8 +42,6 @@ class SettingsController(
 
     fun setPdfMethod(method: PdfMethod) = updateSettings { copy(pdfMethod = method) }
 
-    fun setPdfHideCardNumbers(hide: Boolean) = updateSettings { copy(pdfHideCardNumbers = hide) }
-
     /**
      * Accende o spegne il blocco. Per accenderlo l'Activity deve aver già
      * verificato che l'utente sa sbloccare il telefono: un blocco che non si

@@ -29,11 +29,4 @@ class SettingsParseTest {
         assertEquals("FULL", readTextPref(true))
         assertEquals("OFF", readTextPref(false))
     }
-
-    @Test
-    fun `scorrimento pagine - orizzontale se manca o non si riconosce`() {
-        assertEquals(PageScroll.HORIZONTAL, parsePageScroll(null))
-        assertEquals(PageScroll.HORIZONTAL, parsePageScroll("boh"))
-        assertEquals(PageScroll.VERTICAL, parsePageScroll("VERTICAL"))
-    }
 }

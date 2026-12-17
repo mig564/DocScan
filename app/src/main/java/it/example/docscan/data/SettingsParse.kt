@@ -6,10 +6,6 @@ package it.example.docscan.data
 /** Come scorrono le pagine nel documento aperto. */
 enum class PageScroll { HORIZONTAL, VERTICAL }
 
-/** Scorrimento dal valore salvato sotto `page_scroll`; orizzontale se manca o non si riconosce. */
-fun parsePageScroll(raw: String?): PageScroll =
-    PageScroll.entries.firstOrNull { it.name == raw } ?: PageScroll.HORIZONTAL
-
 /**
  * Interruttore "leggi il testo" dal valore salvato sotto `text_reading`:
  * "OFF" spegne; qualsiasi altro valore ("FULL", "TEXT_ONLY") o nessun valore

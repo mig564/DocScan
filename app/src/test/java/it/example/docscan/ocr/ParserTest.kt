@@ -1,5 +1,6 @@
 package it.example.docscan.ocr
 
+import it.example.docscan.data.DocKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -143,7 +144,7 @@ class ParserTest {
         )
 
         val result = FieldExtractor.extract(libro)
-        assertEquals(FieldExtractor.DocType.GENERIC, result.docType)
+        assertEquals(DocKind.FORM, result.kind)
         assertTrue(result.fields.isEmpty())
     }
 
@@ -231,101 +232,8 @@ class ParserTest {
         )
 
         val result = FieldExtractor.extract(cie)
-        assertEquals(FieldExtractor.DocType.IDENTITY, result.docType)
         assertTrue(result.fields.any { it.label == "field_tax_code" })
         assertFalse(result.fields.any { it.label == "field_total" || it.label == "field_vat_number" })
-    }
-
-    @Test
-    fun `il numero di carta di pagamento non viene conservato`() {
-        assertTrue(FieldExtractor.isLuhnValid("4539 5787 6362 1486"))
-        assertFalse(FieldExtractor.isLuhnValid("4539578763621487"))
-
-        val carta = listOf(
-            "BANCA ESEMPIO",
-            "Ricevuta di pagamento",
-            "4539 5787 6362 1486",
-            "Scadenza 08/29",
-            "Totale 0,00",
-        )
-        val result = FieldExtractor.extract(carta)
-
-        // Pagina commerciale, così i campi si estraggono davvero e il controllo
-        // sotto può fallire. Il PAN non deve finire né nei campi né nel testo
-        // ricercabile.
-        assertEquals(FieldExtractor.DocType.COMMERCIAL, result.docType)
-        assertFalse(result.fields.any { it.value.contains("4539") })
-        assertFalse(result.searchableText.contains("4539"))
-        // Le ultime quattro cifre restano: servono a riconoscere la carta e da
-        // sole non consentono nulla.
-        assertTrue(result.searchableText.contains("1486"))
-    }
-
-    @Test
-    fun `un numero lungo che non e un PAN resta leggibile`() {
-        val text = "Protocollo 2026000123456789 del 18/07/2026"
-        assertTrue(FieldExtractor.redactPaymentNumbers(text).contains("2026000123456789"))
-    }
-
-    @Test
-    fun `le cifre che seguono il PAN sulla stessa riga non lo salvano dal mascheramento`() {
-        // Scadenza, rate o altre cifre sulla stessa riga non devono impedire il
-        // mascheramento del numero di carta. Se per caso anche il PAN più le
-        // cifre successive passa Luhn ("…1486 123" ha 19 cifre valide), si
-        // maschera tutto il blocco: le ultime quattro mostrate cambiano, ma
-        // nessuna cifra del numero resta in chiaro. Fra mascherare troppo e
-        // troppo poco, si sceglie troppo.
-        for (line in listOf(
-            "Carta 4539 5787 6362 1486 12 rate",
-            "4539 5787 6362 1486 08/29",
-            "4539 5787 6362 1486 123",
-            "VISA 4539578763621486 08 29",
-            "4539-5787-6362-1486",
-        )) {
-            val out = FieldExtractor.redactPaymentNumbers(line)
-            assertFalse("PAN in chiaro in: $out", out.contains("4539") || out.contains("5787"))
-        }
-        // Quando le cifre che seguono non formano un PAN, restano com'erano.
-        assertEquals(
-            "Carta •••• •••• •••• 1486 12 rate",
-            FieldExtractor.redactPaymentNumbers("Carta 4539 5787 6362 1486 12 rate"),
-        )
-        // Qui invece anche "5787 6362 1486 08" passa Luhn per caso: si maschera
-        // l'unione, mese compreso. Nessuna cifra della carta resta in chiaro.
-        val scadenza = FieldExtractor.redactPaymentNumbers("4539 5787 6362 1486 08/29")
-        assertFalse(scadenza, Regex("""4539|5787|6362""").containsMatchIn(scadenza))
-        assertTrue(scadenza, scadenza.endsWith("/29"))
-    }
-
-    @Test
-    fun `un gruppo corto davanti al PAN non lascia in chiaro le ultime cifre`() {
-        // "17 4539 5787 6362" passa Luhn per caso: mascherando solo quella serie,
-        // "6362 1486" resterebbe leggibile.
-        val out = FieldExtractor.redactPaymentNumbers("17 4539 5787 6362 1486")
-        assertFalse(out, out.contains("6362"))
-        assertFalse(out, out.contains("4539"))
-    }
-
-    @Test
-    fun `il PAN non diventa il titolo proposto`() {
-        // Il titolo nasce dalle righe grezze, quindi va mascherato anche lui.
-        val carta = FieldExtractor.extract(listOf("Carta 4539 5787 6362 1486", "Scadenza 08/29"))
-        assertFalse(carta.suggestedTitle.contains("4539"))
-
-        val scontrino = FieldExtractor.extract(
-            listOf("VISA 4539 5787 6362 1486", "Ricevuta n. 9", "Totale 12,00", "Importo pagato 12,00"),
-        )
-        assertFalse(scontrino.suggestedTitle.contains("4539"))
-    }
-
-    @Test
-    fun `numeri attaccati a lettere o cifre non vengono toccati`() {
-        // IBAN e codici: le cifre stanno attaccate a lettere, non sono un PAN
-        // stampato da solo.
-        val iban = "IT60X0542811101000000123456"
-        assertEquals(iban, FieldExtractor.redactPaymentNumbers(iban))
-        val codice = "COD4539578763621486X"
-        assertEquals(codice, FieldExtractor.redactPaymentNumbers(codice))
     }
 
     // ------------------------------------------- Importi e parole chiave
@@ -367,7 +275,9 @@ class ParserTest {
             "entra in vigore dopo la fase attiva di consultazione.",
             "Informativa sulla privacy allegata.",
         )
-        assertEquals(FieldExtractor.DocType.GENERIC, FieldExtractor.extract(testo).docType)
+        val result = FieldExtractor.extract(testo)
+        assertEquals(DocKind.FORM, result.kind)
+        assertTrue(result.fields.isEmpty())
     }
 
     @Test
@@ -384,69 +294,6 @@ class ParserTest {
 
         val numero = FieldExtractor.extract(listOf("Acme Srl", "Fattura numero 46", "Totale 10,00")).fields
         assertEquals("46", numero.first { it.label == "field_document_number" }.value)
-    }
-
-    @Test
-    fun `un IBAN valido non viene scambiato per un numero di carta`() {
-        // A gruppi di quattro, "2811 1010 0000 0147 213" passa Luhn: senza
-        // l'eccezione per gli IBAN, il campo sparirebbe e la ricerca non lo
-        // troverebbe.
-        val iban = "IT82 X054 2811 1010 0000 0147 213"
-        val fields = FieldExtractor.extract(
-            listOf("Acme Srl", "Fattura n. 1", "Totale 10,00", "IBAN $iban"),
-        ).fields
-        val field = fields.first { it.label == "field_iban" }
-        assertEquals(iban, field.value)
-        assertEquals(1f, field.confidence)
-
-        assertEquals("IBAN $iban", FieldExtractor.redactPaymentNumbers("IBAN $iban"))
-        // Un numero di carta sulla stessa riga si maschera lo stesso.
-        val mixed = FieldExtractor.redactPaymentNumbers("IBAN $iban carta 4539 5787 6362 1486")
-        assertTrue(mixed, mixed.startsWith("IBAN $iban carta "))
-        assertFalse(mixed, mixed.contains("4539"))
-    }
-
-    @Test
-    fun `un IBAN con spazi doppi o speciali resta intero`() {
-        for (iban in listOf(
-            "IT82  X054  2811  1010  0000  0147  213",
-            "IT82\u00A0X054\u00A02811\u00A01010\u00A00000\u00A00147\u00A0213",
-        )) {
-            assertEquals(iban, FieldExtractor.redactPaymentNumbers(iban))
-            val field = FieldExtractor.extract(listOf("Acme Srl", "Fattura n. 1", "Totale 10,00", "IBAN $iban"))
-                .fields.first { it.label == "field_iban" }
-            assertEquals("IT82 X054 2811 1010 0000 0147 213", field.value)
-        }
-    }
-
-    @Test
-    fun `un IBAN non valido non protegge le cifre che contiene`() {
-        // Cifra di controllo sbagliata: non è un IBAN, e le sue cifre si
-        // controllano come tutte le altre.
-        val out = FieldExtractor.redactPaymentNumbers("IT00 X054 2811 1010 0000 0147 213")
-        assertTrue(out, out.contains("••••"))
-    }
-
-    @Test
-    fun `un numero di carta con spazi doppi o speciali viene mascherato`() {
-        for (line in listOf(
-            "4539  5787  6362  1486",
-            "4539\u00A05787\u00A06362\u00A01486",
-            "4539\t5787\t6362\t1486",
-            "4539 - 5787 - 6362 - 1486",
-        )) {
-            val out = FieldExtractor.redactPaymentNumbers(line)
-            assertFalse("PAN in chiaro in: $out", out.contains("4539") || out.contains("5787"))
-            assertTrue(FieldExtractor.containsPaymentNumber(line))
-        }
-    }
-
-    @Test
-    fun `un a capo separa due numeri`() {
-        // Le righe non si uniscono: "4539 5787" e "6362 1486" su righe diverse
-        // non sono una carta, e restano leggibili.
-        val text = "Codice 4539 5787\nRif 6362 1486"
-        assertEquals(text, FieldExtractor.redactPaymentNumbers(text))
     }
 
     @Test
@@ -474,15 +321,6 @@ class ParserTest {
         ).fields
         assertEquals("€ 122,00", fields.first { it.label == "field_total" }.value)
         assertEquals("€ 100,00", fields.first { it.label == "field_taxable" }.value)
-    }
-
-    @Test
-    fun `un numero di carta non diventa numero documento`() {
-        val result = FieldExtractor.extract(listOf("Acme Srl", "Ricevuta n. 4539-5787-6362-1486", "Totale 12,00"))
-        assertEquals(FieldExtractor.DocType.COMMERCIAL, result.docType)
-        assertFalse(result.fields.any { it.label == "field_document_number" })
-        assertFalse(result.fields.any { it.value.contains("4539") })
-        assertEquals("Acme Srl", result.suggestedTitle)
     }
 
     // ------------------------------------------------- Maiuscole del nome

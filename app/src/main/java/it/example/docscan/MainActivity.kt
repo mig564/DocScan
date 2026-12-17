@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Process
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.view.View
@@ -42,7 +41,6 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import it.example.docscan.data.SettingsStore
-import it.example.docscan.data.Timing
 import it.example.docscan.data.logProblem
 import it.example.docscan.data.withLanguage
 import it.example.docscan.ui.DeleteConfirmDialog
@@ -213,13 +211,7 @@ class MainActivity : FragmentActivity() {
                 override fun onPreDraw(): Boolean {
                     val waited = SystemClock.uptimeMillis() - startedAt
                     val ready = state.value.library.loaded || waited >= FIRST_FRAME_MAX_WAIT_MS
-                    if (ready) {
-                        content.viewTreeObserver.removeOnPreDrawListener(this)
-                        Timing.log(
-                            "prima schermata disegnata: ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms " +
-                                "dall'avvio del processo (attesa dei dati $waited ms)",
-                        )
-                    }
+                    if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
                     return ready
                 }
             },
@@ -530,7 +522,6 @@ class MainActivity : FragmentActivity() {
                                 onLanguageChange = vm.settings::setLanguage,
                                 onReadTextChange = vm.settings::setReadText,
                                 onPdfMethodChange = vm.settings::setPdfMethod,
-                                onPdfHideCardNumbersChange = vm.settings::setPdfHideCardNumbers,
                                 onPickFolder = {
                                     vm.expectExternalReturn()
                                     folderLauncher.launch(null)

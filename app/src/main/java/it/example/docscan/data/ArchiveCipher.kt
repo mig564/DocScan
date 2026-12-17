@@ -39,6 +39,9 @@ object ArchiveCipher {
     private const val TAG_SIZE = TAG_BITS / 8
     private val HEADER_SIZE = MAGIC.size + SALT_SIZE + IV_SIZE
 
+    /** Byte iniziali che bastano a [hasHeader]: non serve leggere tutto il file. */
+    val PROBE_SIZE = HEADER_SIZE + TAG_SIZE
+
     /** Separa le chiavi dei file da qualsiasi altro uso della chiave dell'archivio. */
     private val KEY_INFO = "docscan-file-key-v2".toByteArray()
 
@@ -79,15 +82,6 @@ object ArchiveCipher {
         val iv = data.copyOfRange(at, at + IV_SIZE).also { at += IV_SIZE }
         val cipher = cipher(Cipher.DECRYPT_MODE, archiveKey, salt, iv, fileName)
         return cipher.doFinal(data, at, data.size - at)
-    }
-
-    /** Chi fornisce AES-GCM e HMAC su questo dispositivo, per le misure dei tempi. */
-    fun providers(): String {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, SecretKeySpec(ByteArray(KEY_SIZE), "AES"), GCMParameterSpec(TAG_BITS, ByteArray(IV_SIZE)))
-        }
-        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(ByteArray(KEY_SIZE), "HmacSHA256")) }
-        return "AES-GCM da ${cipher.provider.name}, HMAC da ${mac.provider.name}"
     }
 
     private fun cipher(mode: Int, archiveKey: ByteArray, salt: ByteArray, iv: ByteArray, fileName: String): Cipher {

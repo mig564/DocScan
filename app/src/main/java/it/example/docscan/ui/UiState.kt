@@ -18,12 +18,6 @@ enum class SortField { NAME, MODIFIED }
 /** Fasi del pannello di salvataggio. */
 enum class ExportStage { CLOSED, DESTINATIONS, FOLDERS, BUSY }
 
-/** Id della mensola virtuale "Scansioni recenti": non esiste su disco. */
-const val FOLDER_RECENT = "__recent"
-
-/** Id della mensola virtuale con gli esiti della ricerca: non esiste su disco. */
-const val FOLDER_SEARCH = "__results"
-
 /** Scansione acquisita e non ancora salvata. */
 data class PendingScan(
     val scanMode: ScanMode = ScanMode.DOCUMENT,

@@ -155,16 +155,12 @@ object ArchiveRules {
         return "$root ($n)"
     }
 
-    /** Ricerca full-text sul testo OCR conservato, più titolo e campi dei metadati che li contengono. */
+    /** Ricerca full-text sul testo OCR conservato, più il titolo. */
     fun search(records: List<DocumentRecord>, query: String): List<DocumentRecord> {
         val q = query.trim().lowercase()
         if (q.isEmpty()) return records
         return records.filter { r ->
-            r.title.lowercase().contains(q) ||
-                    r.searchText.lowercase().contains(q) ||
-                    r.fields.any {
-                        it.value.lowercase().contains(q) || it.label.lowercase().contains(q)
-                    }
+            r.title.lowercase().contains(q) || r.searchText.lowercase().contains(q)
         }
     }
 }

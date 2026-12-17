@@ -85,25 +85,21 @@ class Ocr {
     }
 
     /**
-     * Righe lette da più pagine, e quante pagine non si sono potute leggere.
+     * Testo letto da più pagine, e quante pagine non si sono potute leggere.
      *
      * @property pages una per pagina, nell'ordine delle pagine; null dove la
      *   lettura è fallita
      */
-    data class Pages(val lines: List<String>, val failedPages: Int, val pages: List<PageText?>)
+    data class Pages(val failedPages: Int, val pages: List<PageText?>)
 
     /**
-     * Righe di tutte le pagine, nell'ordine di scansione. Una pagina che non si
+     * Testo di tutte le pagine, nell'ordine di scansione. Una pagina che non si
      * legge non ferma le altre e conta in [Pages.failedPages]: "nessun testo" e
      * "lettura fallita" sono due cose diverse.
      */
-    suspend fun readAllLines(context: Context, imageUris: List<Uri>): Pages {
+    suspend fun readPages(context: Context, imageUris: List<Uri>): Pages {
         val pages = imageUris.map { uri -> runCatchingCancellable { readPage(context, uri) }.getOrNull() }
-        return Pages(
-            lines = pages.flatMap { page -> page?.lines.orEmpty().map { it.text } },
-            failedPages = pages.count { it == null },
-            pages = pages,
-        )
+        return Pages(failedPages = pages.count { it == null }, pages = pages)
     }
 
     /** Rilascia il riconoscitore. Da chiamare quando il ViewModel viene distrutto. */

@@ -2,6 +2,7 @@ package it.example.docscan.ui
 
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
+import it.example.docscan.data.FolderKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,7 +36,7 @@ class LibraryViewsTest {
     @Test
     fun `senza filtro le recenti vengono prima delle cartelle`() {
         val shelves = library.shelves(now)
-        assertEquals(listOf(FOLDER_RECENT, "fatture", "carte"), shelves.map { it.folder.id })
+        assertEquals(listOf(FolderKey.RECENT, "fatture", "carte"), shelves.map { it.folder.id })
         assertEquals(setOf("2", "3"), shelves.first().docs.map { it.id }.toSet())
     }
 
@@ -74,7 +75,7 @@ class LibraryViewsTest {
     @Test
     fun `la ricerca da un'unica mensola di esiti, o nessuna`() {
         val found = library.copy(query = "fattura").shelves(now)
-        assertEquals(listOf(FOLDER_SEARCH), found.map { it.folder.id })
+        assertEquals(listOf(FolderKey.SEARCH_RESULTS), found.map { it.folder.id })
         assertEquals(listOf("2"), found.single().docs.map { it.id })
 
         assertTrue(library.copy(query = "inesistente").shelves(now).isEmpty())
@@ -115,5 +116,18 @@ class LibraryViewsTest {
         val recentFolder = library.shelves(now).first().folder
         val docs = library.copy(openFolder = recentFolder).folderDocuments(now)
         assertEquals(setOf("2", "3"), docs.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `ultima modifica ordina per data di modifica e, se manca, di creazione`() {
+        // Creata 30 giorni fa ma modificata oggi: con l'ordine crescente va in fondo.
+        val touched = old.copy(modifiedAtEpochMs = now)
+        val open = library.copy(
+            records = listOf(touched, recent),
+            openFolder = invoices,
+            sortField = SortField.MODIFIED,
+            sortAscending = true,
+        )
+        assertEquals(listOf("2", "1"), open.folderDocuments(now).map { it.id })
     }
 }
