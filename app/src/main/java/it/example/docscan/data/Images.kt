@@ -3,9 +3,11 @@ package it.example.docscan.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * Decodifica le immagini riducendole a una larghezza obiettivo.
@@ -79,5 +81,29 @@ object Images {
             sample *= 2
         }
         return sample
+    }
+
+    /**
+     * Il JPEG ruotato di [quarterTurns] quarti di giro in senso orario e
+     * ricompresso. Senza rotazione restituisce i byte com'erano.
+     *
+     * @throws IllegalArgumentException se i byte non sono un'immagine leggibile
+     */
+    fun rotateJpeg(bytes: ByteArray, quarterTurns: Int, quality: Int = 92): ByteArray {
+        val turns = Math.floorMod(quarterTurns, 4)
+        if (turns == 0) return bytes
+        val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IllegalArgumentException("not an image")
+        val matrix = Matrix().apply { postRotate(90f * turns) }
+        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        if (rotated !== source) source.recycle()
+        return try {
+            ByteArrayOutputStream().use { out ->
+                rotated.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                out.toByteArray()
+            }
+        } finally {
+            rotated.recycle()
+        }
     }
 }

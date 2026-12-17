@@ -91,8 +91,8 @@ private val DocScanTypography = Typography(
 @Composable
 fun DocScanTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accent: AccentColor = AccentColor.BLUE,
-    cardStyle: CardStyle = CardStyle.ROUNDED,
+    accent: AccentColor = AccentColor.RUST,
+    cardStyle: CardStyle = CardStyle.UNDERLINED,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {

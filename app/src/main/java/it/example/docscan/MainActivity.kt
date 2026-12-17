@@ -1,17 +1,29 @@
 package it.example.docscan
 
+import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
 import android.provider.DocumentsContract
+import android.view.View
+import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -30,16 +42,21 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import it.example.docscan.data.SettingsStore
+import it.example.docscan.data.Timing
+import it.example.docscan.data.logProblem
 import it.example.docscan.data.withLanguage
 import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
+import it.example.docscan.ui.LockScreen
 import it.example.docscan.ui.FolderPickerSheet
 import it.example.docscan.ui.NameDialog
+import it.example.docscan.ui.PageScanRequest
 import it.example.docscan.ui.RenameDialog
 import it.example.docscan.ui.Screen
 import it.example.docscan.ui.WithLanguage
 import it.example.docscan.ui.detail.DetailScreen
+import it.example.docscan.ui.detail.PageEditorScreen
 import it.example.docscan.ui.folder.FolderScreen
 import it.example.docscan.ui.folderDocuments
 import it.example.docscan.ui.folderName
@@ -52,7 +69,44 @@ import it.example.docscan.ui.theme.DocScanTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
+/** Pagine che si aggiungono in una volta da "Modifica pagine", come in una scansione. */
+private const val PAGE_EDIT_SCAN_LIMIT = 10
+
+/**
+ * FragmentActivity e non ComponentActivity: la richiesta di impronta o PIN di
+ * androidx.biometric ne ha bisogno. Per Compose non cambia nulla.
+ */
+class MainActivity : FragmentActivity() {
+
+    private companion object {
+        /** Attesa massima dei dati prima di disegnare la prima schermata. */
+        const val FIRST_FRAME_MAX_WAIT_MS = 800L
+
+        /** Impronta o volto, oppure il blocco schermo del telefono: funziona su tutte le versioni supportate. */
+        const val AUTHENTICATORS =
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    }
+
+    /** Creata in onCreate, come chiede androidx.biometric, per sopravvivere alle rotazioni. */
+    private lateinit var biometricPrompt: BiometricPrompt
+
+    /** Cosa fare quando l'identità è verificata: sbloccare, o accendere il blocco. */
+    private var onAuthenticated: (() -> Unit)? = null
+
+    /**
+     * Android 9 e precedenti: la conferma del blocco schermo del sistema. Lì
+     * la finestra dell'impronta di androidx.biometric può usare finestre che
+     * vogliono un tema AppCompat, e questa app non lo usa.
+     */
+    private val confirmCredential = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) onAuthenticated?.invoke()
+        onAuthenticated = null
+    }
+
+    private val appVersion: String by lazy {
+        @Suppress("DEPRECATION")
+        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+    }
 
     private val vm: DocScanViewModel by viewModels()
 
@@ -82,6 +136,20 @@ class MainActivity : ComponentActivity() {
         val pages: List<Uri> = scan.pages.orEmpty().mapNotNull { it.imageUri }
         if (pages.isEmpty()) return@registerForActivityResult
         vm.scan.onScanned(pages)
+    }
+
+    /** Richiesta di "Modifica pagine" per cui è aperto lo scanner. */
+    private var pageScanFor: PageScanRequest? = null
+
+    /** Scanner aperto da "Modifica pagine": aggiunge pagine o ne rifà una. */
+    private val pageScanLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { activityResult ->
+        val request = pageScanFor ?: return@registerForActivityResult
+        pageScanFor = null
+        val scan = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
+            ?: return@registerForActivityResult
+        vm.pages.onScanned(request, scan.pages.orEmpty().mapNotNull { it.imageUri })
     }
 
     /**
@@ -125,10 +193,60 @@ class MainActivity : ComponentActivity() {
         vm.settings.setDefaultFolder(treeUri, label)
     }
 
+    /**
+     * Tiene la schermata di avvio di sistema finché la libreria non è caricata,
+     * al massimo [FIRST_FRAME_MAX_WAIT_MS]. Senza, il primo disegno mostra una
+     * libreria vuota e i documenti compaiono un attimo dopo.
+     *
+     * È lo schema che Android indica per la schermata di avvio: finché
+     * onPreDraw restituisce false il disegno si rimanda al fotogramma
+     * successivo. Il tetto evita che un archivio lento lasci lo schermo fermo.
+     */
+    private fun holdFirstFrameUntilLoaded() {
+        // Il ViewModel nasce qui e non alla prima composizione: il caricamento
+        // parte un po' prima, mentre si costruisce l'interfaccia.
+        val state = vm.state
+        val content = findViewById<View>(android.R.id.content)
+        val startedAt = SystemClock.uptimeMillis()
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    val waited = SystemClock.uptimeMillis() - startedAt
+                    val ready = state.value.library.loaded || waited >= FIRST_FRAME_MAX_WAIT_MS
+                    if (ready) {
+                        content.viewTreeObserver.removeOnPreDrawListener(this)
+                        Timing.log(
+                            "prima schermata disegnata: ${SystemClock.uptimeMillis() - Process.getStartUptimeMillis()} ms " +
+                                "dall'avvio del processo (attesa dei dati $waited ms)",
+                        )
+                    }
+                    return ready
+                }
+            },
+        )
+    }
+
     /** Costruisce l'interfaccia e collega gli overlay alle schermate. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        holdFirstFrameUntilLoaded()
+        // Prima del primo disegno: l'anteprima nelle app recenti si prende presto.
+        applyHideScreens(vm.state.value.settings.hideScreens)
+        biometricPrompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onAuthenticated?.invoke()
+                    onAuthenticated = null
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    onAuthenticated = null
+                }
+            },
+        )
         setContent {
             val state by vm.state.collectAsStateWithLifecycle()
 
@@ -156,21 +274,44 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    LaunchedEffect(state.pageEdit?.scanRequest) {
+                        vm.pages.consumeScanRequest()?.let(::startPageScan)
+                    }
+
+                    LaunchedEffect(state.pendingOpenUri) {
+                        state.pendingOpenUri?.let {
+                            startOpenWith(it.toUri())
+                            vm.consumeOpen()
+                        }
+                    }
+
+                    // Quando si cancellano le copie in chiaro: vedi DocScanViewModel.clearShareCache.
+                    LaunchedEffect(state.screen, state.library.openDoc?.id, state.locked) {
+                        vm.clearShareCache()
+                    }
+
                     // Stesso schema della condivisione: lo ScanController prepara il
                     // nome definitivo, l'Activity apre il selettore.
                     LaunchedEffect(state.scan.pendingExportName) {
                         state.scan.pendingExportName?.let {
+                            vm.expectExternalReturn()
                             exportLauncher.launch(it)
                             vm.scan.consumeExportName()
                         }
                     }
 
-                    BackHandler(enabled = state.canGoBack) { vm.goBack() }
+                    LaunchedEffect(state.settings.hideScreens) { applyHideScreens(state.settings.hideScreens) }
+
+                    BackHandler(enabled = state.canGoBack && !state.locked) { vm.goBack() }
 
                     // La Surface riempie tutta la finestra, quindi il colore del
                     // tema arriva anche dietro la barra di stato: niente banda
                     // bianca in alto. L'inset lo prende solo il contenuto.
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    // Ad app bloccata non si compone nulla dell'archivio: né
+                    // documenti né miniature, nemmeno dietro la schermata di sblocco.
+                    if (state.locked) {
+                        LockScreen(onUnlock = ::unlock)
+                    } else Surface(modifier = Modifier.fillMaxSize()) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -232,6 +373,7 @@ class MainActivity : ComponentActivity() {
                                     onSaveToFolder = vm.scan::saveToFolder,
                                     onShare = vm.scan::shareScan,
                                     onFitModeChange = vm.scan::setFitMode,
+                                    onReadTextChange = vm.scan::setReadText,
                                     captureLabel = if (state.scan.mode.isTwoSided && !state.scan.bothSidesCaptured) {
                                         stringResource(R.string.scan_back)
                                     } else {
@@ -247,6 +389,30 @@ class MainActivity : ComponentActivity() {
                                     onAddPages = ::startScan,
                                 )
 
+                                Screen.PAGE_EDIT -> {
+                                    val edit = state.pageEdit
+                                    if (edit == null) {
+                                        LaunchedEffect(Unit) { vm.backToLibrary() }
+                                    } else {
+                                        PageEditorScreen(
+                                            ui = edit,
+                                            toast = state.toast,
+                                            loadThumb = vm.pages::thumbnail,
+                                            onToggle = vm.pages::toggle,
+                                            onMoveTo = vm.pages::moveTo,
+                                            onMove = vm.pages::move,
+                                            onRotate = vm.pages::rotate,
+                                            onRetake = vm.pages::requestRetake,
+                                            onDelete = vm.pages::delete,
+                                            onAdd = vm.pages::requestAdd,
+                                            onDone = vm.pages::done,
+                                            onClose = vm.pages::close,
+                                            onCancelDiscard = vm.pages::cancelDiscard,
+                                            onDiscard = vm.pages::discard,
+                                        )
+                                    }
+                                }
+
                                 Screen.DETAIL -> {
                                     val doc = state.library.openDoc
                                     if (doc == null) {
@@ -255,15 +421,23 @@ class MainActivity : ComponentActivity() {
                                         DetailScreen(
                                             record = doc,
                                             toast = state.toast,
+                                            scroll = state.settings.pageScroll,
                                             loadPage = { index -> vm.documents.pageBitmap(doc, index) },
+                                            loadTexts = { vm.documents.pageTexts(doc) },
+                                            loadPdfSize = { vm.documents.pdfSize(doc) },
+                                            folderName = state.library.folders
+                                                .firstOrNull { it.id == doc.folderId }
+                                                ?.let { folderName(it) }
+                                                .orEmpty(),
+                                            readingText = state.library.readingTextOf == doc.id,
                                             onBack = vm::goBack,
-                                            onFieldChange = { i, value -> vm.documents.updateField(doc, i, value) },
-                                            onFieldAdd = { l, v -> vm.documents.addField(doc, l, v) },
-                                            onFieldRemove = { i -> vm.documents.removeField(doc, i) },
-                                            onDelete = { vm.documents.askDeleteDocument(doc) },
+                                            onReadText = { vm.documents.readText(doc) },
+                                            onOpenWith = { vm.documents.openWith(doc) },
                                             onShare = { vm.documents.shareDocument(doc) },
-                                            onCopyAll = { vm.documents.copyAllText(doc) },
-                                            onConfirmAll = { vm.documents.confirmAllFields(doc) },
+                                            onRename = { vm.documents.startRename(doc) },
+                                            onMove = { vm.documents.startMove(doc) },
+                                            onEditPages = { vm.pages.start(doc) },
+                                            onDelete = { vm.documents.askDeleteDocument(doc) },
                                         )
                                     }
                                 }
@@ -271,102 +445,189 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    val dialogs = state.dialogs
+                    // Ad app bloccata nemmeno finestre, menu e impostazioni: si
+                    // disegnerebbero sopra la schermata di sblocco.
+                    if (!state.locked) {
+                        val dialogs = state.dialogs
 
-                    dialogs.renamingFolder?.let { folder ->
-                        NameDialog(
-                            title = stringResource(R.string.rename_folder_action),
-                            initial = folderName(folder),
-                            validate = { vm.library.folderNameError(it, exceptId = folder.id) },
-                            onConfirm = { vm.library.renameFolder(folder, it) },
-                            onDismiss = vm.library::cancelFolderRename,
-                        )
-                    }
+                        dialogs.renamingFolder?.let { folder ->
+                            NameDialog(
+                                title = stringResource(R.string.rename_folder_action),
+                                initial = folderName(folder),
+                                validate = { vm.library.folderNameError(it, exceptId = folder.id) },
+                                onConfirm = { vm.library.renameFolder(folder, it) },
+                                onDismiss = vm.library::cancelFolderRename,
+                            )
+                        }
 
-                    if (dialogs.creatingFolder) {
-                        NameDialog(
-                            title = stringResource(R.string.new_folder),
-                            initial = "",
-                            confirmLabel = stringResource(R.string.add),
-                            validate = { vm.library.folderNameError(it) },
-                            onConfirm = vm.library::createFolder,
-                            onDismiss = vm.library::cancelFolderCreate,
-                        )
-                    }
+                        if (dialogs.creatingFolder) {
+                            NameDialog(
+                                title = stringResource(R.string.new_folder),
+                                initial = "",
+                                confirmLabel = stringResource(R.string.add),
+                                validate = { vm.library.folderNameError(it) },
+                                onConfirm = vm.library::createFolder,
+                                onDismiss = vm.library::cancelFolderCreate,
+                            )
+                        }
 
-                    dialogs.movingDoc?.let { doc ->
-                        FolderPickerSheet(
-                            title = stringResource(R.string.move_to),
-                            subtitle = doc.title,
-                            folders = state.library.folders,
-                            currentFolderId = doc.folderId,
-                            onPick = { vm.documents.moveDocument(doc, it) },
-                            onDismiss = vm.documents::cancelMove,
-                        )
-                    }
+                        dialogs.movingDoc?.let { doc ->
+                            FolderPickerSheet(
+                                title = stringResource(R.string.move_to),
+                                subtitle = doc.title,
+                                folders = state.library.folders,
+                                currentFolderId = doc.folderId,
+                                onPick = { vm.documents.moveDocument(doc, it) },
+                                onDismiss = vm.documents::cancelMove,
+                            )
+                        }
 
-                    if (state.scan.showModes) {
-                        ScanModeSheet(
-                            selected = state.scan.mode,
-                            onSelect = vm.scan::setScanMode,
-                            onStart = { vm.scan.closeScanModes(); startScan() },
-                            onDismiss = vm.scan::closeScanModes,
-                            buttonLabel = vm.scan.scanButtonLabel(),
-                            stepLabel = vm.scan.scanStepLabel(),
-                        )
-                    }
+                        if (state.scan.showModes) {
+                            ScanModeSheet(
+                                selected = state.scan.mode,
+                                onSelect = vm.scan::setScanMode,
+                                onStart = { vm.scan.closeScanModes(); startScan() },
+                                onDismiss = vm.scan::closeScanModes,
+                                buttonLabel = vm.scan.scanButtonLabel(),
+                                stepLabel = vm.scan.scanStepLabel(),
+                            )
+                        }
 
-                    dialogs.actionsFor?.let { doc ->
-                        DocumentActionsSheet(
-                            record = doc,
-                            onRename = { vm.documents.startRename(doc) },
-                            onMove = { vm.documents.startMove(doc) },
-                            onShare = { vm.documents.shareDocument(doc) },
-                            onDelete = { vm.documents.askDeleteDocument(doc) },
-                            onDismiss = vm.documents::hideActions,
-                        )
-                    }
+                        dialogs.actionsFor?.let { doc ->
+                            DocumentActionsSheet(
+                                record = doc,
+                                onRename = { vm.documents.startRename(doc) },
+                                onMove = { vm.documents.startMove(doc) },
+                                onShare = { vm.documents.shareDocument(doc) },
+                                onDelete = { vm.documents.askDeleteDocument(doc) },
+                                onDismiss = vm.documents::hideActions,
+                            )
+                        }
 
-                    dialogs.renaming?.let { doc ->
-                        RenameDialog(
-                            record = doc,
-                            onConfirm = { vm.documents.renameDocument(doc, it) },
-                            onDismiss = vm.documents::cancelRename,
-                        )
-                    }
+                        dialogs.renaming?.let { doc ->
+                            RenameDialog(
+                                record = doc,
+                                onConfirm = { vm.documents.renameDocument(doc, it) },
+                                onDismiss = vm.documents::cancelRename,
+                            )
+                        }
 
-                    dialogs.confirmingDelete?.let { request ->
-                        DeleteConfirmDialog(
-                            request = request,
-                            onConfirm = vm::confirmDelete,
-                            onDismiss = vm::cancelDelete,
-                        )
-                    }
+                        dialogs.confirmingDelete?.let { request ->
+                            DeleteConfirmDialog(
+                                request = request,
+                                onConfirm = vm::confirmDelete,
+                                onDismiss = vm::cancelDelete,
+                            )
+                        }
 
-                    if (dialogs.showSettings) {
-                        SettingsScreen(
-                            settings = state.settings,
-                            onThemeChange = vm.settings::setThemeMode,
-                            onAccentChange = vm.settings::setAccent,
-                            onCardStyleChange = vm.settings::setCardStyle,
-                            onLanguageChange = vm.settings::setLanguage,
-                            onPickFolder = { folderLauncher.launch(null) },
-                            onClearFolder = vm.settings::clearDefaultFolder,
-                            onBack = vm.settings::closeSettings,
-                        )
+                        if (dialogs.showSettings) {
+                            SettingsScreen(
+                                settings = state.settings,
+                                onThemeChange = vm.settings::setThemeMode,
+                                onAccentChange = vm.settings::setAccent,
+                                onCardStyleChange = vm.settings::setCardStyle,
+                                onPageScrollChange = vm.settings::setPageScroll,
+                                onLanguageChange = vm.settings::setLanguage,
+                                onReadTextChange = vm.settings::setReadText,
+                                onPdfMethodChange = vm.settings::setPdfMethod,
+                                onPdfHideCardNumbersChange = vm.settings::setPdfHideCardNumbers,
+                                onPickFolder = {
+                                    vm.expectExternalReturn()
+                                    folderLauncher.launch(null)
+                                },
+                                onClearFolder = vm.settings::clearDefaultFolder,
+                                onAppLockChange = { on ->
+                                    if (on) authenticate { vm.settings.setAppLock(true) } else vm.settings.setAppLock(false)
+                                },
+                                onHideScreensChange = vm.settings::setHideScreens,
+                                onResetSettings = vm.settings::resetToDefaults,
+                                appVersion = appVersion,
+                                onBack = vm.settings::closeSettings,
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    /**
-     * I PDF decifrati per la condivisione non sopravvivono al rientro nell'app.
-     * Se l'utente ha già condiviso, la copia è partita; se ha annullato, sparisce.
-     */
+    /** Rientrare chiude l'attesa di una schermata di sistema: vedi LockPolicy. */
     override fun onResume() {
         super.onResume()
-        vm.clearShareCache()
+        vm.onAppResumed()
+    }
+
+    /** Ritorno in primo piano: il ViewModel decide se bloccare. Vedi LockPolicy. */
+    override fun onStart() {
+        super.onStart()
+        vm.onAppShown(SystemClock.elapsedRealtime())
+    }
+
+    /** Una rotazione non è un'uscita dall'app: non fa partire il conto del blocco. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.onAppHidden(SystemClock.elapsedRealtime())
+    }
+
+    /** Niente screenshot e anteprima vuota nelle app recenti, se l'impostazione lo chiede. */
+    private fun applyHideScreens(hide: Boolean) {
+        if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /**
+     * Chiede impronta, volto o PIN e poi esegue [then]. Se il telefono non ha
+     * un blocco schermo non si può verificare nessuno: lo si dice e non si fa nulla.
+     *
+     * @return false se la verifica non è possibile su questo telefono
+     */
+    private fun authenticate(then: () -> Unit): Boolean {
+        val strings = appLanguageContext()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val keyguard = getSystemService(KeyguardManager::class.java)
+            @Suppress("DEPRECATION")
+            val intent = keyguard?.takeIf { it.isDeviceSecure }?.createConfirmDeviceCredentialIntent(
+                strings.getString(R.string.lock_prompt_title),
+                strings.getString(R.string.lock_prompt_subtitle),
+            )
+            if (intent == null) {
+                Toast.makeText(this, strings.getString(R.string.msg_lock_unavailable), Toast.LENGTH_LONG).show()
+                return false
+            }
+            onAuthenticated = then
+            confirmCredential.launch(intent)
+            return true
+        }
+        if (BiometricManager.from(this).canAuthenticate(AUTHENTICATORS) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, strings.getString(R.string.msg_lock_unavailable), Toast.LENGTH_LONG).show()
+            return false
+        }
+        onAuthenticated = then
+        biometricPrompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(strings.getString(R.string.lock_prompt_title))
+                .setSubtitle(strings.getString(R.string.lock_prompt_subtitle))
+                .setAllowedAuthenticators(AUTHENTICATORS)
+                .build(),
+        )
+        return true
+    }
+
+    /**
+     * Sblocca l'app. Se nel frattempo il telefono ha perso il blocco schermo,
+     * nessuno può più verificare l'identità: invece di lasciare l'utente chiuso
+     * fuori dal suo archivio, il blocco dell'app si spegne e lo si dice.
+     */
+    private fun unlock() {
+        // Solo "nessun blocco schermo" spegne il blocco: un sensore che per un
+        // momento non risponde non deve bastare a togliere la protezione.
+        if (BiometricManager.from(this).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+            vm.settings.setAppLock(false)
+            vm.unlock()
+            Toast.makeText(this, appLanguageContext().getString(R.string.msg_lock_disabled), Toast.LENGTH_LONG).show()
+            return
+        }
+        authenticate { vm.unlock() }
     }
 
     /**
@@ -374,6 +635,34 @@ class MainActivity : ComponentActivity() {
      * `getString` dell'Activity segue la lingua del telefono.
      */
     private fun appLanguageContext() = withLanguage(vm.state.value.settings.language)
+
+    /**
+     * "Apri con…": il PDF in sola lettura in un'altra app, nel suo task, così
+     * non resta sotto la protezione di DocScan e il blocco non la copre.
+     */
+    private fun startOpenWith(uri: Uri) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val showNoApp = {
+            Toast.makeText(this, appLanguageContext().getString(R.string.msg_no_pdf_app), Toast.LENGTH_SHORT).show()
+        }
+        if (intent.resolveActivity(packageManager) == null) {
+            showNoApp()
+            return
+        }
+        try {
+            startActivity(Intent.createChooser(intent, appLanguageContext().getString(R.string.open_with)))
+            // Solo a selettore aperto: altrimenti l'uscita successiva avrebbe la tolleranza lunga.
+            vm.expectExternalReturn()
+        } catch (e: ActivityNotFoundException) {
+            showNoApp()
+        } catch (e: Exception) {
+            logProblem("open with failed", e)
+            Toast.makeText(this, appLanguageContext().getString(R.string.msg_open_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     /** Apre il selettore di sistema per mandare il PDF a un'altra app. */
     private fun startShare(uri: Uri) {
@@ -383,18 +672,37 @@ class MainActivity : ComponentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val title = appLanguageContext().getString(R.string.share_document)
+        vm.expectExternalReturn()
         runCatching { startActivity(Intent.createChooser(intent, title)) }
             .onFailure {
                 Toast.makeText(this, appLanguageContext().getString(R.string.msg_no_app), Toast.LENGTH_SHORT).show()
             }
     }
 
+    /** Scanner per "Modifica pagine": una pagina sola per rifarla, altrimenti come un documento. */
+    private fun startPageScan(request: PageScanRequest) {
+        val limit = if (request is PageScanRequest.Retake) 1 else PAGE_EDIT_SCAN_LIMIT
+        launchScanner(limit, pageScanLauncher) { pageScanFor = request }
+    }
+
     /** Avvia lo scanner di ML Kit con il limite di pagine della modalità attiva. */
-    private fun startScan() {
-        GmsDocumentScanning.getClient(scannerOptions(vm.scan.pageLimitForMode()))
+    private fun startScan() = launchScanner(vm.scan.pageLimitForMode(), scanLauncher)
+
+    /**
+     * Apre lo scanner di ML Kit con al più [limit] pagine; il risultato arriva a
+     * [launcher]. [beforeLaunch] gira subito prima, quando lo scanner è pronto.
+     */
+    private fun launchScanner(
+        limit: Int,
+        launcher: ActivityResultLauncher<IntentSenderRequest>,
+        beforeLaunch: () -> Unit = {},
+    ) {
+        GmsDocumentScanning.getClient(scannerOptions(limit))
             .getStartScanIntent(this)
             .addOnSuccessListener { intentSender ->
-                scanLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                beforeLaunch()
+                vm.expectExternalReturn()
+                launcher.launch(IntentSenderRequest.Builder(intentSender).build())
             }
             .addOnFailureListener {
                 Toast.makeText(

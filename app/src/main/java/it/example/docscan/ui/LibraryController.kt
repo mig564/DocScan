@@ -1,10 +1,16 @@
 package it.example.docscan.ui
 
+import android.os.Process
+import android.os.SystemClock
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.Folder
+import it.example.docscan.data.Timing
+import it.example.docscan.data.logProblem
 import it.example.docscan.data.runCatchingCancellable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -19,12 +25,52 @@ class LibraryController(private val ctx: ControllerContext) {
     private val strings get() = ctx.strings
     private val library get() = ctx.state.value.library
 
-    /** Ricarica cartelle e documenti. */
+    /** L'ultimo caricamento completo partito: chi deve venire dopo lo aspetta. */
+    private var refreshJob: Job? = null
+
+    /**
+     * Ricarica cartelle e documenti insieme, con una sola lettura dell'archivio.
+     *
+     * Tutto in sottofondo, aggiornamento dello stato compreso: lo stato si può
+     * aggiornare da qualunque thread, e all'avvio quello principale è occupato
+     * a costruire la prima schermata, che intanto aspetta proprio questi dati.
+     */
     fun refresh() {
+        refreshJob = ctx.scope.launch(Dispatchers.IO) {
+            val start = System.nanoTime()
+            val loaded = runCatchingCancellable { repo.library() }.getOrNull()
+            if (loaded == null) {
+                reloadRecords()
+                return@launch
+            }
+            ctx.updateLibrary {
+                copy(
+                    loaded = true,
+                    folders = loaded.folders,
+                    records = loaded.archive.records,
+                    unreadable = loaded.archive.unreadable,
+                )
+            }
+            if (Timing.enabled) {
+                val sinceProcess = SystemClock.uptimeMillis() - Process.getStartUptimeMillis()
+                Timing.log("libreria nello stato: ${Timing.ms(start)} ms, $sinceProcess ms dall'avvio del processo")
+            }
+        }
+    }
+
+    /**
+     * Chiude le modifiche pagine rimaste a metà e porta al formato di
+     * cifratura nuovo i metadati scritti dalle versioni precedenti. In
+     * sottofondo e dopo il caricamento della libreria, per non farla
+     * aspettare: se non riesce, i file restano come sono e ci si riprova al
+     * prossimo avvio.
+     */
+    fun upgradeArchive() {
+        val after = refreshJob
         ctx.scope.launch {
-            val folders = repo.folders()
-            reloadRecords()
-            ctx.updateLibrary { copy(folders = folders) }
+            after?.join()
+            runCatchingCancellable { repo.recoverPageEdits() }.onFailure { logProblem("page edit recovery failed", it) }
+            runCatchingCancellable { repo.upgradeMetadata() }.onFailure { logProblem("metadata upgrade failed", it) }
         }
     }
 
@@ -36,7 +82,7 @@ class LibraryController(private val ctx: ControllerContext) {
     suspend fun reloadRecords() {
         val archive = runCatchingCancellable { repo.loadArchive() }
             .getOrDefault(DocumentRepository.ArchiveContents(emptyList(), emptyList()))
-        ctx.updateLibrary { copy(records = archive.records, unreadable = archive.unreadable) }
+        ctx.updateLibrary { copy(loaded = true, records = archive.records, unreadable = archive.unreadable) }
     }
 
     // ------------------------------------------------------------ Navigazione

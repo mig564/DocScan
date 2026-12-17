@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.ExtractedField
 import it.example.docscan.data.Folder
+import it.example.docscan.ocr.FieldExtractor
+import it.example.docscan.ocr.Ocr
+import it.example.docscan.ocr.PageText
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Azioni su un documento già in archivio: apertura, menu, rinomina,
- * spostamento, condivisione, campi ed eliminazione.
+ * spostamento, condivisione, "Apri con…", lettura del testo ed eliminazione.
  *
  * Ogni modifica parte dal documento com'è su disco, letto sotto il lock del
  * repository, non dalla copia mostrata a schermo: due tocchi ravvicinati si
@@ -20,7 +23,11 @@ import kotlinx.coroutines.launch
 class DocumentController(
     private val ctx: ControllerContext,
     private val library: LibraryController,
+    private val ocr: Ocr,
 ) {
+
+    /** La rilettura in corso: una alla volta. */
+    private var readJob: Job? = null
 
     private val repo get() = ctx.repo
     private val strings get() = ctx.strings
@@ -72,84 +79,6 @@ class DocumentController(
         }
     }
 
-    // ------------------------------------------------------------------- Campi
-
-    /**
-     * Sostituisce il valore di un campo e ne porta la confidenza al massimo:
-     * è una correzione fatta a mano.
-     */
-    fun updateField(record: DocumentRecord, index: Int, newValue: String) {
-        val target = record.fields.getOrNull(index) ?: return
-        edit(record.id) { current ->
-            val i = indexOfField(current.fields, target, index)
-            if (i < 0) return@edit current
-            val fields = current.fields.toMutableList()
-            fields[i] = fields[i].copy(value = newValue, confidence = 1f)
-            current.copy(fields = fields)
-        }
-    }
-
-    /** Campo aggiunto a mano, con confidenza piena. */
-    fun addField(record: DocumentRecord, label: String, value: String) {
-        val l = label.trim()
-        val v = value.trim()
-        if (l.isBlank() || v.isBlank()) {
-            ctx.toast(strings.get(R.string.msg_name_empty))
-            return
-        }
-        edit(record.id, successMessage = { strings.get(R.string.msg_field_added, l) }) { current ->
-            current.copy(fields = current.fields + ExtractedField(l, v, 1f))
-        }
-    }
-
-    fun removeField(record: DocumentRecord, index: Int) {
-        val target = record.fields.getOrNull(index) ?: return
-        edit(record.id, successMessage = { strings.get(R.string.msg_field_removed, fieldLabel(strings.resources, target.label)) }) { current ->
-            val i = indexOfField(current.fields, target, index)
-            if (i < 0) current else current.copy(fields = current.fields.toMutableList().apply { removeAt(i) })
-        }
-    }
-
-    /**
-     * Marca come verificati i campi a bassa confidenza. Non ricontrolla nulla:
-     * l'utente si assume la responsabilità di ciò che ha letto.
-     */
-    fun confirmAllFields(record: DocumentRecord) {
-        edit(record.id, successMessage = { strings.get(R.string.msg_fields_confirmed) }) { current ->
-            current.copy(fields = current.fields.map { if (it.needsReview) it.copy(confidence = 1f) else it })
-        }
-    }
-
-    /**
-     * Posizione attuale del campo che a schermo era [target] all'indice [hint].
-     *
-     * Lo stesso indice se lì c'è ancora lo stesso campo, altrimenti il primo con
-     * la stessa etichetta e lo stesso valore; -1 se non c'è più. La confidenza
-     * non conta: "Conferma tutti" la cambia senza cambiare il campo.
-     */
-    private fun indexOfField(fields: List<ExtractedField>, target: ExtractedField, hint: Int): Int {
-        fun same(f: ExtractedField) = f.label == target.label && f.value == target.value
-        if (fields.getOrNull(hint)?.let(::same) == true) return hint
-        return fields.indexOfFirst(::same)
-    }
-
-    /**
-     * Applica [transform] al documento com'è su disco e aggiorna lo schermo.
-     * Se non cambia nulla (campo già tolto, documento eliminato) non succede
-     * niente e non compare nessun messaggio; se il documento non si legge o
-     * non si scrive, compare l'errore.
-     */
-    private fun edit(
-        id: String,
-        successMessage: (() -> String)? = null,
-        transform: (DocumentRecord) -> DocumentRecord,
-    ) {
-        ctx.launchSafely {
-            val updated = repo.editRecord(id, transform) ?: return@launchSafely
-            showUpdated(updated, successMessage?.invoke())
-        }
-    }
-
     /** Ricarica l'archivio e, se [updated] è il documento aperto, ne mostra la nuova versione. */
     private suspend fun showUpdated(updated: DocumentRecord, message: String?) {
         library.reloadRecords()
@@ -167,10 +96,22 @@ class DocumentController(
     /** Una pagina decifrata, o null se manca o è illeggibile. */
     suspend fun pageBitmap(record: DocumentRecord, index: Int = 0): Bitmap? = repo.pageBitmap(record, index)
 
-    /** Tutti i campi come testo, una riga "etichetta: valore" per campo, con le etichette tradotte. */
-    fun copyAllText(record: DocumentRecord): String {
-        val res = strings.resources
-        return record.fields.joinToString("\n") { "${fieldLabel(res, it.label)}: ${it.value}" }
+    /** Testo per pagina con le posizioni, o null se il documento non l'ha. */
+    suspend fun pageTexts(record: DocumentRecord): List<PageText?>? = repo.pageTexts(record)
+
+    /** Dimensione del PDF del documento, per le informazioni. */
+    suspend fun pdfSize(record: DocumentRecord): Long? = repo.pdfSize(record)
+
+    /**
+     * Prepara il PDF per aprirlo in un'altra app, in sola lettura: la Uri
+     * passa dallo stato e l'Activity apre il selettore. È la stessa copia in
+     * chiaro della condivisione; vedi DocScanViewModel.clearShareCache.
+     */
+    fun openWith(record: DocumentRecord) {
+        ctx.scope.launch {
+            val uri = repo.pdfForSharing(record) ?: return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
+            ctx.state.update { it.copy(pendingOpenUri = uri.toString()) }
+        }
     }
 
     /**
@@ -182,6 +123,54 @@ class DocumentController(
             val uri = repo.pdfForSharing(record) ?: return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
             ctx.state.update {
                 it.copy(pendingShareUri = uri.toString(), dialogs = it.dialogs.copy(actionsFor = null))
+            }
+        }
+    }
+
+    // --------------------------------------------------------- Lettura del testo
+
+    /**
+     * Legge il testo di un documento già salvato, dalle sue pagine decifrate
+     * in memoria, e rifà il PDF con il testo selezionabile.
+     *
+     * Si legge sempre, qualunque sia l'impostazione: chi lo chiede a mano
+     * vuole il testo. Vedi DocumentRepository.applyReading.
+     */
+    fun readText(record: DocumentRecord) {
+        if (readJob?.isActive == true) return
+        ctx.updateDialogs { copy(actionsFor = null) }
+        ctx.updateLibrary { copy(readingTextOf = record.id) }
+        readJob = ctx.launchSafely(failure = R.string.msg_read_text_failed) {
+            try {
+                val settings = ctx.state.value.settings
+                val pages = record.pageFiles.indices.map { index ->
+                    repo.pageBytes(record, index)?.let { readJpegText(ocr, it) }
+                }
+                if (pages.isNotEmpty() && pages.all { it == null }) {
+                    ctx.toast(strings.get(R.string.msg_read_text_failed))
+                    return@launchSafely
+                }
+                val lines = pages.flatMap { page -> page?.lines.orEmpty().map { it.text } }
+                val result = FieldExtractor.extract(lines)
+                val updated = repo.applyReading(
+                    id = record.id,
+                    pageText = pages,
+                    searchText = result.searchableText,
+                    kind = result.kind,
+                    pdfOptions = settings.pdfOptions,
+                ) ?: run {
+                    // Eliminato o con le pagine cambiate mentre si leggeva: niente da salvare.
+                    ctx.toast(strings.get(R.string.msg_text_read_changed))
+                    return@launchSafely
+                }
+                val missing = pages.count { it == null }
+                showUpdated(
+                    updated,
+                    if (missing > 0) strings.plural(R.plurals.msg_text_missing_pages, missing, missing)
+                    else strings.get(R.string.msg_text_read),
+                )
+            } finally {
+                ctx.updateLibrary { copy(readingTextOf = null) }
             }
         }
     }

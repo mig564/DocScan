@@ -72,11 +72,6 @@
     <string name="actions">Azioni</string>
     <string name="folder_screen_empty">Cartella vuota</string>
     <string name="folder_screen_empty_hint">Le scansioni salvate qui compariranno in questo elenco.</string>
-    <plurals name="fields_to_check">
-        <item quantity="one">%1$d campo da verificare</item>
-        <item quantity="many">%1$d campi da verificare</item>
-        <item quantity="other">%1$d campi da verificare</item>
-    </plurals>
 
     <!-- Modalità di scansione -->
     <string name="mode_question">Cosa scansioni?</string>
@@ -107,6 +102,7 @@
     <string name="back">Indietro</string>
     <string name="add_pages">Aggiungi pagine</string>
     <string name="remove_page">Elimina pagina</string>
+    <string name="review_read_text">Leggi il testo</string>
 
     <!-- Foglio di salvataggio -->
     <string name="save_sheet_title">Salva %1$s</string>
@@ -123,46 +119,71 @@
     <string name="on_phone">Sul telefono</string>
 
     <!-- Dettaglio -->
-    <string name="tab_pages">Pagine</string>
-    <string name="tab_sheet">Foglio</string>
-    <string name="tab_data">Dati</string>
-    <string name="tab_text">Testo</string>
     <string name="detail_subtitle">%1$s · PDF · %2$s</string>
     <string name="share_document">Condividi documento</string>
-    <string name="delete_document">Elimina documento</string>
+    <string name="open_with">Apri con…</string>
+    <string name="edit_pages">Modifica pagine</string>
+    <string name="edit_done">Fatto</string>
+    <string name="edit_selected">%1$d selezionate su %2$d</string>
+    <string name="edit_hint">Tocca per selezionare. Tieni premuto e trascina per cambiare l\'ordine.</string>
+    <string name="rotate">Ruota</string>
+    <string name="retake">Rifai</string>
+    <string name="move_pages">Sposta</string>
+    <string name="move_left">Sposta a sinistra</string>
+    <string name="move_right">Sposta a destra</string>
+    <string name="close_editor">Chiudi senza salvare</string>
+    <string name="discard_changes">Scartare le modifiche?</string>
+    <string name="discard_changes_body">Le pagine tornano come prima.</string>
+    <string name="discard">Scarta</string>
+    <string name="saving_pages">Salvataggio…</string>
+    <string name="msg_cannot_delete_all">Per eliminare tutto, elimina il documento</string>
+    <string name="msg_pages_not_saved">Modifiche non salvate</string>
+    <string name="msg_pages_saved">Pagine aggiornate</string>
+    <string name="menu_read_text">Leggi testo</string>
+    <string name="menu_read_text_hint">Ricerca e PDF selezionabile</string>
+    <string name="menu_text">Testo</string>
+    <string name="info">Info</string>
+    <string name="more_actions">Altre azioni</string>
+    <string name="search_in_document">Cerca nel testo</string>
+    <string name="search_field">Cerca nel documento</string>
+    <string name="close_search">Chiudi la ricerca</string>
+    <string name="previous_result">Risultato precedente</string>
+    <string name="next_result">Risultato successivo</string>
+    <string name="search_count">%1$d di %2$d</string>
+    <string name="search_none">Nessun risultato</string>
+    <string name="search_needs_reading">Rileggi il testo per cercare in questo documento</string>
+    <string name="text_not_read_short">Il testo di questo documento non è stato letto.</string>
+    <string name="page_header">PAGINA %1$d</string>
+    <string name="reread_hint">Rileggi il testo per dividerlo per pagina e cercarlo</string>
+    <string name="reread">Rileggi</string>
+    <string name="info_pages">Pagine</string>
+    <string name="info_pdf">PDF</string>
+    <string name="info_pdf_text">con testo selezionabile</string>
+    <string name="info_pdf_images">solo immagini</string>
+    <string name="info_text">Testo</string>
+    <string name="info_text_read">Letto</string>
+    <string name="info_text_not_read">Non letto</string>
+    <string name="info_text_empty">Vuoto</string>
+    <string name="info_folder">Cartella</string>
+    <string name="info_created">Creato</string>
+    <string name="info_modified">Modificato</string>
+    <string name="msg_no_pdf_app">Nessuna app per aprire PDF</string>
+    <string name="msg_open_failed">Non si riesce ad aprire il PDF</string>
     <string name="decrypting">Decifratura…</string>
     <string name="page_number">Pagina %1$d</string>
     <string name="front">Fronte</string>
     <string name="back_side">Retro</string>
-    <string name="sheet_caption">A4 · %1$s %2$s × %3$s mm · %4$s</string>
-    <string name="text_recognized">Testo riconosciuto su %1$s</string>
-    <plurals name="fields_summary">
-        <item quantity="one">%1$d campo estratto sul telefono. Tocca il valore per correggerlo.</item>
-        <item quantity="many">%1$d campi estratti sul telefono. Tocca un valore per correggerlo.</item>
-        <item quantity="other">%1$d campi estratti sul telefono. Tocca un valore per correggerlo.</item>
-    </plurals>
-    <plurals name="fields_summary_review">
-        <item quantity="one">%1$d campo estratto · %2$d da verificare. Tocca il valore per correggerlo.</item>
-        <item quantity="many">%1$d campi estratti · %2$d da verificare. Tocca un valore per correggerlo.</item>
-        <item quantity="other">%1$d campi estratti · %2$d da verificare. Tocca un valore per correggerlo.</item>
-    </plurals>
-    <string name="needs_review">Da verificare — %1$d%% di certezza</string>
-    <string name="no_fields">Nessun campo riconosciuto automaticamente. Il testo completo è nella scheda Testo, e da lì puoi aggiungere i campi che ti servono.</string>
     <string name="no_text">Nessun testo riconosciuto su questa scansione. Può dipendere da illuminazione, messa a fuoco o scrittura a mano.</string>
+    <string name="reading_text">Lettura del testo…</string>
+    <string name="msg_text_read">Testo letto</string>
+    <string name="msg_text_read_changed">Il documento è cambiato mentre si leggeva: testo non salvato</string>
+    <plurals name="msg_text_missing_pages">
+        <item quantity="one">Testo non letto su %d pagina</item>
+        <item quantity="other">Testo non letto su %d pagine</item>
+    </plurals>
+    <string name="msg_read_text_failed">Testo non letto · riprova</string>
     <string name="copy_all">Copia tutto</string>
-    <string name="copy_all_text">Copia tutto il testo</string>
-    <string name="select_hint">Tieni premuto per selezionare una parte del testo.</string>
-    <string name="confirm_count">Conferma (%1$d)</string>
-    <string name="all_verified">Tutto verificato</string>
-    <string name="add_field">Aggiungi campo</string>
-    <string name="new_field">Nuovo campo</string>
-    <string name="field_label">Etichetta</string>
-    <string name="field_value">Valore</string>
-    <string name="copy_field">Copia %1$s</string>
-    <string name="edit_field">Modifica %1$s</string>
-    <string name="remove_field">Rimuovi %1$s</string>
     <string name="cancel">Annulla</string>
-    <string name="confirm">Conferma</string>
     <string name="add">Aggiungi</string>
     <string name="save">Salva</string>
 
@@ -175,10 +196,48 @@
     <string name="document_pdf">%1$s · PDF</string>
 
     <!-- Impostazioni -->
-    <string name="appearance">ASPETTO</string>
+    <string name="group_appearance">Aspetto</string>
+    <string name="group_scanning">Scansione e lettura</string>
+    <string name="group_pdf">PDF ed esportazione</string>
+    <string name="group_privacy">Privacy e sicurezza</string>
+    <string name="group_about">Informazioni</string>
+    <string name="category_appearance_summary">Tema, colore, schede, scorrimento, lingua</string>
+    <string name="category_scanning_summary">Lettura del testo</string>
+    <string name="read_text_switch">Leggi il testo nelle nuove scansioni</string>
+    <string name="read_text_switch_hint">Serve alla ricerca e al PDF con testo selezionabile, e propone il nome del documento. Puoi cambiarlo scansione per scansione.</string>
+    <string name="category_pdf_summary">Metodo, numeri di carta, cartella di esportazione</string>
+    <string name="category_privacy_summary">Blocco dell\'app, screenshot</string>
+    <string name="category_about_summary">Versione, ripristino delle impostazioni</string>
+    <string name="theme">TEMA</string>
+    <string name="app_lock">Blocca l\'app</string>
+    <string name="app_lock_hint">Chiede impronta, volto o il blocco schermo del telefono all\'apertura e dopo un minuto fuori dall\'app.</string>
+    <string name="hide_screens">Nascondi le schermate</string>
+    <string name="hide_screens_hint">Niente screenshot dell\'app, e nelle app recenti l\'anteprima resta vuota.</string>
+    <string name="app_version">Versione %1$s</string>
+    <string name="about_components">Componenti open source (AndroidX, Jetpack Compose, Kotlin) con licenza Apache 2.0. Scanner e lettura del testo: Google ML Kit, che elabora le immagini sul telefono.</string>
+    <string name="reset_settings">Ripristina impostazioni predefinite</string>
+    <string name="reset_settings_hint">La cartella di esportazione e il blocco dell\'app restano come sono.</string>
+    <string name="msg_settings_reset">Impostazioni predefinite ripristinate</string>
+    <string name="confirm_reset_title">Ripristinare le impostazioni?</string>
+    <string name="confirm_reset_body">Aspetto, lingua, lettura del testo e PDF tornano come all\'installazione. La cartella di esportazione e il blocco dell\'app restano come sono.</string>
+    <string name="confirm_reset_action">Ripristina</string>
+    <string name="accent_rust">Ruggine</string>
+    <string name="accent_blue">Blu</string>
+    <string name="accent_plum">Prugna</string>
+    <string name="accent_green">Verde</string>
+    <string name="lock_title">DocScan è bloccata</string>
+    <string name="lock_body">I tuoi documenti sono protetti.</string>
+    <string name="lock_unlock">Sblocca</string>
+    <string name="lock_prompt_title">Sblocca DocScan</string>
+    <string name="lock_prompt_subtitle">Usa impronta, volto o il blocco schermo</string>
+    <string name="msg_lock_unavailable">Imposta un blocco schermo nel telefono per usare il blocco dell\'app</string>
+    <string name="msg_lock_disabled">Il telefono non ha più un blocco schermo: blocco dell\'app spento</string>
     <string name="accent_color">COLORE</string>
     <string name="card_style">SCHEDE</string>
     <string name="card_style_rounded">Arrotondate</string>
+    <string name="page_scroll">SCORRIMENTO PAGINE</string>
+    <string name="page_scroll_horizontal">Orizzontale</string>
+    <string name="page_scroll_vertical">Verticale</string>
     <string name="card_style_underlined">Sottolineate</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
@@ -186,6 +245,13 @@
     <string name="language">LINGUA</string>
     <string name="language_italian">Italiano</string>
     <string name="language_english">English</string>
+    <string name="settings_pdf">PDF</string>
+    <string name="pdf_method_searchable">Testo selezionabile</string>
+    <string name="pdf_method_classic">Classico</string>
+    <string name="pdf_method_searchable_hint">Foto in JPEG con sopra il testo letto: si cerca, si copia e si firma. File leggero, creato subito.</string>
+    <string name="pdf_method_classic_hint">Android ridisegna ogni pagina: niente testo, file più pesante e più lento da creare.</string>
+    <string name="pdf_card_numbers">Nascondi i numeri di carta</string>
+    <string name="pdf_card_numbers_hint">Nel testo copiabile del PDF restano solo le ultime 4 cifre. Nell\'immagine si vedono come sono stati fotografati.</string>
     <string name="export_folder">CARTELLA DI ESPORTAZIONE</string>
     <string name="ask_every_time">Chiedi ogni volta</string>
     <string name="pick_folder_hint">Tocca per sceglierne una fissa</string>
@@ -212,19 +278,6 @@
     <string name="folder_contracts">Contratti</string>
 
     <!-- Campi estratti -->
-    <string name="field_tax_code">Codice fiscale</string>
-    <string name="field_surname">Cognome</string>
-    <string name="field_given_names">Nome</string>
-    <string name="field_document_number">Numero documento</string>
-    <string name="field_birth_date">Data di nascita</string>
-    <string name="field_expiry">Scadenza</string>
-    <string name="field_nationality">Cittadinanza</string>
-    <string name="field_total">Totale</string>
-    <string name="field_taxable">Imponibile</string>
-    <string name="field_vat">IVA</string>
-    <string name="field_issue_date">Data emissione</string>
-    <string name="field_vat_number">Partita IVA</string>
-    <string name="field_iban">IBAN</string>
 
     <!-- Messaggi -->
     <string name="msg_name_empty">Il nome non può essere vuoto</string>
@@ -238,9 +291,6 @@
     <string name="msg_exported_in">Esportato in %1$s</string>
     <string name="msg_export_failed">Copia esterna non riuscita, documento salvato in archivio</string>
     <string name="msg_permission_lost">Permesso sulla cartella non più valido · salvato in archivio</string>
-    <string name="msg_field_added">Campo \"%1$s\" aggiunto</string>
-    <string name="msg_field_removed">Rimosso \"%1$s\"</string>
-    <string name="msg_fields_confirmed">Campi confermati</string>
     <string name="msg_document_deleted">Documento eliminato</string>
     <string name="msg_page_deleted">Pagina eliminata</string>
     <string name="msg_renamed_to">Rinominato in %1$s</string>

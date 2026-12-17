@@ -26,9 +26,8 @@ object FolderKey {
 /**
  * Chiavi dei campi estratti dall'OCR.
  *
- * `ExtractedField.label` contiene una di queste chiavi, oppure il testo
- * scritto dall'utente per un campo aggiunto a mano. Le chiavi sono salvate
- * nell'archivio: non vanno cambiate. La traduzione sta in [fieldLabelRes].
+ * `ExtractedField.label` contiene una di queste chiavi. I metadati esistenti
+ * possono contenerle: non vanno cambiate.
  */
 object FieldKey {
     const val TAX_CODE = "field_tax_code"

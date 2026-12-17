@@ -24,37 +24,21 @@ import kotlin.math.roundToInt
  */
 object A4Composer {
 
-    /** Un millimetro in punti PostScript, a 72 dpi. */
-    private const val MM_TO_PT = 72f / 25.4f
-
-    private const val A4_WIDTH_MM = 210f
-    private const val A4_HEIGHT_MM = 297f
-
     /** Distanza dal bordo alto del foglio alla prima carta. */
-    const val TOP_MARGIN_MM = 40f
+    const val TOP_MARGIN_MM = CardSheet.TOP_MARGIN_MM
 
     /** Distanza verticale fra le due facciate. */
-    const val GAP_MM = 12f
+    const val GAP_MM = CardSheet.GAP_MM
+
+    private const val MM_TO_PT = CardSheet.MM_TO_PT
+    private const val A4_WIDTH_MM = CardSheet.A4_WIDTH_MM
+    private const val A4_HEIGHT_MM = CardSheet.A4_HEIGHT_MM
 
     /** Larghezza di campionamento: circa 300 dpi alle dimensioni di una carta. */
     private const val RENDER_WIDTH = 1200
 
-    /** Rettangolo di una facciata sul foglio, in millimetri dall'angolo alto-sinistra. */
-    data class Slot(val xMm: Float, val yMm: Float, val widthMm: Float, val heightMm: Float)
-
-    /**
-     * Posizione delle due facciate sul foglio, in millimetri.
-     *
-     * Impilate verticalmente e centrate in orizzontale, la prima a
-     * [TOP_MARGIN_MM] dal bordo alto. Sotto resta spazio libero per timbri e
-     * firme: 137 mm con una ID-1, 69 mm con una ID-3.
-     */
-    fun slots(format: CardFormat): List<Slot> {
-        val x = (A4_WIDTH_MM - format.widthMm) / 2f
-        val front = Slot(x, TOP_MARGIN_MM, format.widthMm, format.heightMm)
-        val back = Slot(x, TOP_MARGIN_MM + format.heightMm + GAP_MM, format.widthMm, format.heightMm)
-        return listOf(front, back)
-    }
+    /** Posizione delle due facciate sul foglio, in millimetri: vedi [CardSheet.slots]. */
+    fun slots(format: CardFormat): List<CardSheet.Slot> = CardSheet.slots(format)
 
     /**
      * Le stesse posizioni di [slots], espresse come frazioni da 0 a 1 del foglio.
@@ -120,9 +104,11 @@ object A4Composer {
             }
 
             doc.finishPage(page)
-            ByteArrayOutputStream().use { out ->
-                doc.writeTo(out)
-                out.toByteArray()
+            Timing.measure("  scrittura PDF") {
+                ByteArrayOutputStream().use { out ->
+                    doc.writeTo(out)
+                    out.toByteArray()
+                }
             }
         } catch (_: Exception) {
             null

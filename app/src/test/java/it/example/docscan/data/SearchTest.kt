@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * Ricerca nell'archivio.
  *
- * La ricerca guarda in tre posti diversi — titolo, testo OCR e campi estratti —
+ * La ricerca guarda in tre posti diversi — titolo, testo OCR e campi dei metadati che li contengono —
  * e basta che uno smetta di funzionare perché un documento diventi
  * irraggiungibile senza che nulla segnali l'errore. È il motivo per cui il testo
  * OCR viene conservato: se la ricerca dentro le scansioni non serve più, va

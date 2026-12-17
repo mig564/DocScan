@@ -10,6 +10,7 @@ import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.ScanMode
+import it.example.docscan.data.Timing
 import it.example.docscan.data.runCatchingCancellable
 import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
@@ -117,7 +118,7 @@ class ScanController(
                 screen = Screen.REVIEW,
                 scan = s.scan.copy(
                     showModes = false,
-                    pending = (existing ?: PendingScan()).copy(
+                    pending = (existing ?: PendingScan(readText = s.settings.readText)).copy(
                         scanMode = s.scan.mode,
                         pageUris = pages,
                         selectedPage = if (existing == null) 0 else pages.lastIndex,
@@ -133,6 +134,33 @@ class ScanController(
         if (p == null || index !in p.pageUris.indices) this else copy(pending = p.copy(selectedPage = index))
     }
 
+    /**
+     * Accende o spegne la lettura del testo per la scansione in revisione.
+     *
+     * Accesa, legge il testo e propone nome e tipo di documento. Spenta, ferma
+     * una lettura in corso e toglie quello che era già stato letto, così il
+     * documento si salva senza testo come se la lettura non ci fosse mai stata.
+     */
+    fun setReadText(on: Boolean) {
+        val pending = scan.pending ?: return
+        if (on == pending.readText) return
+        if (on) {
+            ctx.updateScan { copy(pending = this.pending?.copy(readText = true, analyzed = false)) }
+        } else {
+            ctx.updateScan {
+                copy(
+                    pending = this.pending?.copy(
+                        readText = false,
+                        searchText = "",
+                        pageText = emptyList(),
+                        pageTextFor = emptyList(),
+                    ),
+                )
+            }
+        }
+        analyzePending()
+    }
+
     fun setFileName(name: String) = ctx.updateScan {
         copy(pending = pending?.copy(fileName = name, fileNameEdited = true))
     }
@@ -144,8 +172,8 @@ class ScanController(
     fun setFitMode(mode: FitMode) = ctx.updateScan { copy(pending = pending?.copy(fitMode = mode)) }
 
     /**
-     * Toglie una pagina e rilegge le rimanenti, così non restano campi letti da
-     * una pagina che non c'è più. L'ultima pagina scarta la scansione.
+     * Toglie una pagina e rilegge le rimanenti, così nome proposto, tipo e
+     * testo non vengono da una pagina che non c'è più. L'ultima pagina scarta la scansione.
      */
     fun removePage(index: Int) {
         val pending = scan.pending ?: return
@@ -188,23 +216,43 @@ class ScanController(
     }
 
     /**
-     * Legge le pagine in revisione ed estrae i campi.
+     * Legge le pagine in revisione, se la lettura del testo è accesa.
      *
-     * Annulla la lettura precedente. Il risultato aggiorna solo campi, testo e
+     * Annulla la lettura precedente. Il risultato aggiorna testo, posizioni e
      * tipo, e solo se le pagine sono ancora quelle lette; il nome lo propone
      * solo se l'utente non l'ha scritto e nessuna lettura l'ha già proposto.
      * Se non si legge nessuna pagina lo si dice: senza avviso sembrerebbe una
-     * pagina senza campi, e il documento finirebbe in archivio senza testo
+     * pagina senza testo, e il documento finirebbe in archivio senza testo
      * per la ricerca.
      */
     private fun analyzePending() {
         val pages = scan.pending?.pageUris ?: return
         ocrJob?.cancel()
+        val readText = scan.pending?.readText ?: return
+        if (!readText) {
+            // Niente da leggere: la revisione è subito pronta, con il nome predefinito.
+            ctx.updateScan {
+                copy(
+                    reading = false,
+                    pending = pending?.let { current ->
+                        current.copy(
+                            analyzed = true,
+                            fileName = current.fileName.ifBlank { strings.get(R.string.scan_default_name) },
+                        )
+                    },
+                )
+            }
+            return
+        }
         ctx.updateScan { copy(reading = true) }
         ocrJob = ctx.scope.launch {
             // Righe, non testo appiattito: l'estrattore si orienta con le etichette sulla stessa riga.
-            val read = withContext(Dispatchers.Default) { ocr.readAllLines(appContext, pages) }
-            val result = FieldExtractor.extract(read.lines)
+            val read = Timing.measure("--- lettura testo (OCR) di ${pages.size} pagine") {
+                withContext(Dispatchers.Default) { ocr.readAllLines(appContext, pages) }
+            }
+            // Serve a nome proposto, tipo di documento e testo per la ricerca,
+            // con i numeri di carta mascherati.
+            val result = Timing.measure("estrazione campi") { FieldExtractor.extract(read.lines) }
             ctx.updateScan {
                 val current = pending
                 when {
@@ -214,7 +262,8 @@ class ScanController(
                     else -> copy(
                         reading = false,
                         pending = current.copy(
-                            fields = result.fields,
+                            pageText = read.pages,
+                            pageTextFor = pages,
                             searchText = result.searchableText,
                             kind = result.kind,
                             analyzed = true,
@@ -254,6 +303,8 @@ class ScanController(
                     scanMode = pending.scanMode,
                     fitMode = pending.fitMode,
                     fileName = pending.fileName,
+                    pageText = pending.textForPdf,
+                    pdfOptions = ctx.state.value.settings.pdfOptions,
                 )
             } finally {
                 ctx.updateScan { copy(sharing = false) }
@@ -366,17 +417,20 @@ class ScanController(
     ) {
         val pending = scan.pending ?: return
         ctx.scope.launch {
+            val totalStart = System.nanoTime()
             ctx.updateScan { copy(exportStage = ExportStage.BUSY) }
             val record = try {
                 repo.save(
                     title = pending.fileName,
                     folderId = folderId,
                     pageUris = pending.pageUris,
-                    fields = pending.fields,
                     searchText = pending.searchText,
                     kind = pending.kind,
                     scanMode = pending.scanMode,
                     fitMode = pending.fitMode,
+                    pageText = pending.textForPdf,
+                    pdfOptions = ctx.state.value.settings.pdfOptions,
+                    textRead = pending.readText,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -388,10 +442,14 @@ class ScanController(
             }
             // Il documento è già in archivio: se il passo successivo fallisce,
             // lo si dice senza perdere il salvataggio.
-            val message = runCatchingCancellable { afterSave(record) }
-                .getOrElse { strings.get(R.string.msg_export_failed) }
+            Timing.log("salvataggio in archivio: ${Timing.ms(totalStart)} ms")
+            val message = Timing.measure("passo dopo il salvataggio (copia esterna, se c'è)") {
+                runCatchingCancellable { afterSave(record) }
+                    .getOrElse { strings.get(R.string.msg_export_failed) }
+            }
             deletePages(pending.pageUris)
-            library.reloadRecords()
+            Timing.measure("libreria ricaricata") { library.reloadRecords() }
+            Timing.log("TOTALE dal tocco al documento aperto: ${Timing.ms(totalStart)} ms")
             ctx.state.update {
                 it.copy(
                     screen = Screen.DETAIL,

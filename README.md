@@ -13,18 +13,47 @@ with on-device OCR, and keeps everything encrypted on the phone.
 - Multi-page document scanning to PDF.
 - Front and back of an ID card, health card, driving licence or bank card on a
   single A4 sheet, printed at true 1:1 scale.
-- On-device OCR that extracts Italian tax codes, MRZ lines, IBANs, VAT numbers,
-  totals and dates.
-- AES-256-GCM encrypted archive, organised into folders. The scanner's
+- On-device OCR. The text it reads is used for search, for selectable PDF
+  text and, inside the app only, to suggest a name and spot receipts: no
+  fields are shown or stored.
+- AES-256-GCM encrypted archive, organised into folders. As in Signal, a key
+  in the Android Keystore protects only the archive key, which is unlocked once
+  per launch; each file gets its own key derived from it, and its name is bound
+  to its content, so files cannot be swapped unnoticed. Files written by
+  earlier versions stay readable: their metadata moves to the new format on
+  the first launch, while their pages and PDFs, which never change, keep the
+  old format, where that check does not exist.
+  The scanner's
   unencrypted pages are deleted as soon as a scan is saved or discarded. Card
-  numbers are masked in the extracted text, fields and titles before they are
+  numbers are masked in the extracted text and titles before they are
   stored; the page images are kept as scanned, encrypted.
 - Full-text search across scans.
-- PDF export and sharing.
+- Text reading is a single switch, on by default, for new scans. The review
+  screen can change it for a single scan, and a saved document can be read
+  later from its menu, which also rebuilds its PDF with selectable text.
+- An open document shows its pages full screen: swipe between them
+  (horizontally or vertically, as set in the settings) and pinch or
+  double-tap to zoom. The ⋮ menu holds open with, share, rename, move, edit
+  pages, text, info and delete. The magnifier searches the text and highlights
+  each match on the page.
+- Pages can be edited after saving: add, retake, rotate, reorder or delete.
+  Nothing is written until Done; a journal lets the next launch finish or
+  undo an edit cut short.
+- "Open with" hands a read-only copy of the PDF to another app, for reading or
+  signing; the copy is deleted when the document is closed or the app locks.
+- Optional app lock with fingerprint, face or the phone's screen lock, asked
+  on opening and after a minute away. Screenshots and the preview in recent
+  apps are blocked unless the setting allows them.
+- PDF export and sharing. By default, like Adobe Scan, each page goes in as a
+  JPEG with the recognised text laid invisibly on top: the PDF can be searched,
+  its text selected and copied, and it can be signed. A setting switches back
+  to the classic PDF drawn by Android, without text. Another chooses whether
+  card numbers in that text keep only their last four digits.
 - Interface in Italian or English, or following the phone's language.
-- Light, dark or system theme, with four accent colours: rust, blue, plum, green.
-- Two card styles: rounded cards on a filled background, or underlined rows with
-  no container.
+- Light, dark or system theme, with four accent colours: rust (the default),
+  blue, plum, green.
+- Two card styles: underlined rows with no container (the default), or rounded
+  cards on a filled background.
 
 ## Requirements
 
@@ -36,7 +65,7 @@ with on-device OCR, and keeps everything encrypted on the phone.
 ```
 DocScan/
 ├── README.md
-├── docs/                               screenshots and icon drafts
+├── docs/                               screenshots
 ├── build.gradle.kts                    plugin versions
 ├── settings.gradle.kts
 ├── gradle.properties
@@ -51,13 +80,25 @@ DocScan/
         │   ├── java/it/example/docscan/
         │   │   ├── MainActivity.kt         startup, navigation, system intents
         │   │   ├── data/
-        │   │   │   ├── SecureStore.kt          AES-GCM on a Keystore key
+        │   │   │   ├── SecureStore.kt          archive key sealed by the Keystore
+        │   │   │   ├── ArchiveCipher.kt        file format, AES-256-GCM, pure
         │   │   │   ├── DocumentRepository.kt   archive, folders, export
         │   │   │   ├── ArchiveRules.kt          titles, search, folder rules
-        │   │   │   ├── Model.kt                documents, folders, fields
+        │   │   │   ├── Model.kt                documents and folders
+        │   │   │   ├── PageTextFile.kt         text positions per page, pure
+        │   │   │   ├── PageEntry.kt            a page while pages are edited
+        │   │   │   ├── EditJournal.kt          finishing an interrupted page edit, pure
+        │   │   │   ├── PageEditPlan.kt         files kept, created and replaced by a page edit, pure
+        │   │   │   ├── Problems.kt             handled errors written to Logcat
+        │   │   │   ├── SettingsParse.kt        stored settings values, pure
         │   │   │   ├── ScanMode.kt             modes and ISO 7810 card sizes
-        │   │   │   ├── A4Composer.kt           both sides on A4 at true scale
-        │   │   │   ├── PdfBuilder.kt           multi-page PDF
+        │   │   │   ├── CardSheet.kt            card positions on the A4 sheet, pure
+        │   │   │   ├── A4Composer.kt           classic PDF: both sides on A4 at true scale
+        │   │   │   ├── PdfBuilder.kt           classic PDF: multi-page
+        │   │   │   ├── SearchablePdfBuilder.kt PDF with selectable text: reads the photos
+        │   │   │   ├── PdfLayout.kt            page geometry and text placement, pure
+        │   │   │   ├── PdfWriter.kt            PDF file: JPEG pages, invisible text, pure
+        │   │   │   ├── JpegInfo.kt             JPEG header reader, pure
         │   │   │   ├── AppSettings.kt          theme, accent, card style, language
         │   │   │   ├── Images.kt               downsampled image decoding
         │   │   │   ├── ScanCache.kt            deletes the scanner's plaintext pages
@@ -66,16 +107,23 @@ DocScan/
         │   │   │   └── Results.kt              runCatching that keeps cancellation
         │   │   ├── ocr/
         │   │   │   ├── Ocr.kt                  ML Kit, on-device recognition
+        │   │   │   ├── PageText.kt             recognised lines with their position
         │   │   │   ├── ItalianDocumentParser.kt tax code and MRZ
-        │   │   │   └── FieldExtractor.kt       labelled fields, checks, PAN masking
+        │   │   │   ├── DocumentSearch.kt       search inside a document, highlight geometry, pure
+        │   │   │   └── FieldExtractor.kt       name and type hints, checks, PAN masking
         │   │   └── ui/
-        │   │       ├── DocScanViewModel.kt     back navigation, wiring of the controllers
+        │   │       ├── DocScanViewModel.kt     back navigation, app lock, wiring of the controllers
+        │   │       ├── LockPolicy.kt           when the app locks, pure
+        │   │       ├── LockScreen.kt           what shows while locked
         │   │       ├── UiState.kt              state: scan, library, dialogs
         │   │       ├── ControllerSupport.kt    what the controllers share
         │   │       ├── ScanController.kt       scan session, OCR, save and export
         │   │       ├── LibraryController.kt    library, folders, archive loading
         │   │       ├── DocumentController.kt   actions on a saved document
         │   │       ├── SettingsController.kt   settings
+        │   │       ├── PageEditController.kt   edit pages of a saved document
+        │   │       ├── PageEditState.kt        page edits in memory, pure
+        │   │       ├── PageReading.kt          reads the text of one saved page
         │   │       ├── LibraryViews.kt         shelves and sorting inside a folder, pure
         │   │       ├── DeleteRequest.kt        deletions awaiting confirmation
         │   │       ├── AppStrings.kt           strings in the app language, cached
@@ -93,7 +141,14 @@ DocScan/
         │   │       ├── folder/FolderScreen.kt     folder contents
         │   │       ├── review/ReviewScreen.kt     post-scan review
         │   │       ├── review/A4Preview.kt        A4 sheet preview
-        │   │       ├── detail/DetailScreen.kt     open document
+        │   │       ├── detail/DetailScreen.kt     open document: bar, search, sheets
+        │   │       ├── detail/PageViewer.kt       pages full screen, zoom, highlights
+        │   │       ├── detail/DocumentMenu.kt     the ⋮ menu
+        │   │       ├── detail/TextSheet.kt        text by page, copy
+        │   │       ├── detail/InfoSheet.kt        document info
+        │   │       ├── detail/SearchBar.kt        search field and result count
+        │   │       ├── detail/SearchHighlights.kt boxes to highlight per page, pure
+        │   │       ├── detail/PageEditorScreen.kt edit pages grid
         │   │       ├── scan/ScanModeSheet.kt      mode selection
         │   │       ├── settings/SettingsScreen.kt settings
         │   │       └── theme/
@@ -113,14 +168,26 @@ DocScan/
             ├── data/TitleNumberingTest.kt    duplicate title numbering
             ├── data/SearchTest.kt            full-text search
             ├── data/FolderNameTest.kt        folder name uniqueness
-            ├── data/DocumentRecordTest.kt    review badge, pages vs sheets
+            ├── data/DocumentRecordTest.kt    pages vs sheets, no fields stored
             ├── data/ImagesTest.kt            downsampling factor
             ├── data/TitleCleanTest.kt        titles usable as filenames
             ├── data/ScanCacheTest.kt         plaintext page cleanup
             ├── data/FolderRecoveryTest.kt    folders rebuilt from documents
             ├── data/KeysTest.kt              stored folder and field keys
+            ├── data/ArchiveCipherTest.kt     encrypted file format
+            ├── data/JpegInfoTest.kt          JPEG dimensions and orientation
+            ├── data/PdfWriterTest.kt         PDF structure, text encoding
+            ├── data/PdfLayoutTest.kt         page geometry, text over its line
+            ├── data/SettingsParseTest.kt     stored settings read back
+            ├── data/PageTextFileTest.kt      text positions file
+            ├── data/EditJournalTest.kt       interrupted page edits
+            ├── data/PageEditPlanTest.kt      files kept and replaced by a page edit
+            ├── ocr/DocumentSearchTest.kt     search inside a document
             ├── ocr/ParserTest.kt             tax code, MRZ, IBAN, PAN
-            └── ui/LibraryViewsTest.kt        shelves and sorting inside a folder
+            ├── ui/LibraryViewsTest.kt        shelves and sorting inside a folder
+            ├── ui/PageEditStateTest.kt       page edits before Done
+            ├── ui/detail/SearchHighlightsTest.kt highlight boxes per page
+            └── ui/LockPolicyTest.kt          when the app locks
 ```
 
 ## Build and run
@@ -190,13 +257,25 @@ What is covered today:
 | `TitleNumberingTest` | two identical rows in the same folder                                                           |
 | `SearchTest`         | documents that exist but cannot be found                                                        |
 | `FolderNameTest`     | two folders that look like the same folder                                                      |
-| `DocumentRecordTest` | wrong review badge; a two-sided card counted as two pages                                       |
+| `DocumentRecordTest` | a two-sided card counted as two pages; extracted fields written to storage                      |
 | `ImagesTest`         | out-of-memory on long documents; scans too blurry to read                                       |
 | `TitleCleanTest`     | titles that break export or sharing as filenames                                                |
 | `ScanCacheTest`      | plaintext pages left behind, or files deleted outside the cache                                 |
 | `FolderRecoveryTest` | documents left without a shelf when the folder list is unreadable                               |
 | `KeysTest`           | stored folder and field keys changing under existing archives                                   |
+| `ArchiveCipherTest`  | documents that no longer decrypt; altered or swapped files accepted as genuine                  |
+| `JpegInfoTest`       | pages stretched or blank in the PDF because a photo was misread                                 |
+| `PdfWriterTest`      | PDFs that readers must repair or reject; broken accents in the text                             |
+| `PdfLayoutTest`      | selectable text away from the line it was read from                                             |
+| `SettingsParseTest`  | text reading or page scrolling reset by an update                                               |
+| `PageTextFileTest`   | highlights in the wrong place; a damaged file taken as valid                                    |
+| `EditJournalTest`    | pages lost when an edit is interrupted                                                          |
+| `PageEditPlanTest`   | a page still in use deleted after an edit; text taken from the wrong page                      |
+| `DocumentSearchTest` | words not found because of accents, case or spaces; highlights on the wrong letters             |
+| `PageEditStateTest`  | every page deleted; cards reordered or rotated                                                  |
+| `SearchHighlightsTest` | the current match highlighted on the wrong box or page                                        |
 | `LibraryViewsTest`   | wrong shelves, filters or sort order in the library                                             |
+| `LockPolicyTest`     | an app that locks at every glance away, or never                                                |
 
 ## Notes
 

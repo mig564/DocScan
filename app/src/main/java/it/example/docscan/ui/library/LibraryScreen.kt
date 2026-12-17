@@ -248,8 +248,9 @@ fun LibraryScreen(
 
             // Il messaggio generale compare solo quando non c'è proprio nulla
             // da mostrare. Se una mensola c'è, è lei a dire che è vuota, e lo
-            // fa meglio: porta il nome della cartella.
-            if (shelves.isEmpty() && !library.editing) {
+            // fa meglio: porta il nome della cartella. Prima del caricamento
+            // non compare: l'archivio non è vuoto, non è ancora stato letto.
+            if (library.loaded && shelves.isEmpty() && !library.editing) {
                 item { EmptyState(library.query.isNotBlank()) }
             }
 
@@ -680,21 +681,28 @@ private fun DocCard(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () ->
     ) {
         Box {
             val shape = if (underlined) RectangleShape else CornerSmall
-            // Le due carte dietro suggeriscono lo spessore del documento.
-            Box(
-                Modifier
-                    .padding(start = 5.dp, top = 6.dp)
-                    .size(width = 104.dp, height = 132.dp)
-                    .clip(shape)
-                    .background(PaperStack2),
-            )
-            Box(
-                Modifier
-                    .padding(start = 3.dp, top = 3.dp)
-                    .size(width = 104.dp, height = 132.dp)
-                    .clip(shape)
-                    .background(PaperStack1),
-            )
+            // I fogli dietro dicono quante pagine ha il documento: nessuno con
+            // una pagina, uno con due, due da tre in su. Una carta fronte e
+            // retro sta su un solo foglio A4, quindi conta come una pagina.
+            val sheets = if (doc.isSheet) 1 else doc.pageFiles.size
+            if (sheets >= 3) {
+                Box(
+                    Modifier
+                        .padding(start = 5.dp, top = 6.dp)
+                        .size(width = 104.dp, height = 132.dp)
+                        .clip(shape)
+                        .background(PaperStack2),
+                )
+            }
+            if (sheets >= 2) {
+                Box(
+                    Modifier
+                        .padding(start = 3.dp, top = 3.dp)
+                        .size(width = 104.dp, height = 132.dp)
+                        .clip(shape)
+                        .background(PaperStack1),
+                )
+            }
             PaperThumb(
                 kind = doc.kind,
                 shape = shape,

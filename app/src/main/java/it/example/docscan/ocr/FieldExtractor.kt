@@ -3,9 +3,11 @@ package it.example.docscan.ocr
 import it.example.docscan.data.DocKind
 import it.example.docscan.data.ExtractedField
 import it.example.docscan.data.FieldKey
+import java.util.Locale
 
 /**
- * Estrae campi etichettati dal testo riconosciuto.
+ * Estrae campi etichettati dal testo riconosciuto. Servono a proporre nome e
+ * tipo di documento: non si mostrano e non si salvano.
  *
  * Tre regole:
  *
@@ -20,7 +22,7 @@ import it.example.docscan.data.FieldKey
  */
 object FieldExtractor {
 
-    /** Sotto questa soglia il campo non viene mostrato: è rumore, non un dato. */
+    /** Sotto questa soglia il campo si scarta: è rumore, non un dato. */
     private const val CONFIDENCE_FLOOR = 0.5f
 
     enum class DocType { IDENTITY, COMMERCIAL, GENERIC }
@@ -36,6 +38,14 @@ object FieldExtractor {
          */
         val searchableText: String = "",
     )
+
+    /**
+     * Il testo da salvare per la ricerca, senza estrarre nulla: una riga per
+     * riga letta, con i numeri di carta mascherati. È quello che si salva
+     * quando si è scelto di leggere solo il testo.
+     */
+    fun searchableText(lines: List<String>): String =
+        redactPaymentNumbers(lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n"))
 
     // ------------------------------------------------------------- Pattern
 
@@ -149,7 +159,7 @@ object FieldExtractor {
     fun extract(lines: List<String>): Result {
         val clean = lines.map { it.trim() }.filter { it.isNotBlank() }
         val joined = clean.joinToString("\n")
-        val safeText = redactPaymentNumbers(joined)
+        val safeText = searchableText(clean)
 
         val mrz = ItalianDocumentParser.findMrz(joined)
         identityFields(joined, mrz)?.let { fields ->
@@ -563,7 +573,7 @@ object FieldExtractor {
         val number = fields.firstOrNull { it.label == FieldKey.DOCUMENT_NUMBER }?.value
         val issuer = lines.take(3).firstOrNull { it.length in 4..40 && it.any { c -> c.isLetter() } }
         // Vuoto se non c'è nulla: il ripiego localizzato lo mette chi chiama.
-        return listOfNotNull(issuer, number).joinToString(" · ")
+        return listOfNotNull(issuer?.let(::nameCase), number).joinToString(" · ")
     }
 
     /**
@@ -577,6 +587,22 @@ object FieldExtractor {
      */
     private fun genericTitle(lines: List<String>): String =
         lines.firstOrNull { it.length in 4..48 && it.count { c -> c.isLetter() } >= 3 }
-            ?.replaceFirstChar { it.uppercase() }
+            ?.let(::nameCase)
             ?: ""
+
+    /**
+     * Maiuscole del nome proposto: la prima lettera è maiuscola, anche dopo
+     * numeri o simboli ("1° Sollecito", "«Verbale»"). Una riga tutta in
+     * maiuscolo, come le intestazioni, prosegue in minuscolo invece di restare
+     * gridata; una con maiuscole e minuscole miste resta com'è, perché le
+     * maiuscole lì sono volute (sigle, nomi).
+     */
+    private fun nameCase(text: String): String {
+        val letters = text.filter { it.isLetter() }
+        val shouting = letters.length >= 2 && letters.none { it.isLowerCase() }
+        val base = if (shouting) text.lowercase(Locale.ROOT) else text
+        val first = base.indexOfFirst { it.isLetter() }
+        if (first < 0) return base
+        return base.substring(0, first) + base[first].uppercase(Locale.ROOT) + base.substring(first + 1)
+    }
 }

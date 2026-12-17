@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,7 +94,7 @@ fun ScanModeSheet(
                     modifier = Modifier.weight(1f),
                 )
                 ModeTile(
-                    icon = Icons.Default.Flight,
+                    icon = Icons.Default.Book,
                     label = stringResource(ScanMode.PASSPORT.labelRes),
                     selected = selected == ScanMode.PASSPORT,
                     onClick = { onSelect(ScanMode.PASSPORT) },

@@ -41,8 +41,13 @@ object PdfBuilder {
             val doc = PdfDocument()
             try {
                 var pageNumber = 1
+                var decodeMs = 0L
+                var drawMs = 0L
                 for (uri in pageUris) {
+                    val decodeStart = System.nanoTime()
                     val bmp = Images.decodeSampled(context, uri, RENDER_WIDTH) ?: continue
+                    decodeMs += Timing.ms(decodeStart)
+                    val drawStart = System.nanoTime()
 
                     // La pagina segue l'orientamento dell'immagine: forzare una
                     // scansione orizzontale in un A4 verticale sprecherebbe
@@ -63,12 +68,16 @@ object PdfBuilder {
 
                     doc.finishPage(page)
                     bmp.recycle()
+                    drawMs += Timing.ms(drawStart)
                     pageNumber++
                 }
                 if (pageNumber == 1) return@withContext null
-                ByteArrayOutputStream().use { out ->
-                    doc.writeTo(out)
-                    out.toByteArray()
+                Timing.log("  decodifica JPEG: $decodeMs ms, disegno pagine: $drawMs ms")
+                Timing.measure("  scrittura PDF") {
+                    ByteArrayOutputStream().use { out ->
+                        doc.writeTo(out)
+                        out.toByteArray()
+                    }
                 }
             } catch (_: Exception) {
                 null
