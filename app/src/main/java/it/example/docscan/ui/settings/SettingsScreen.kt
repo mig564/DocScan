@@ -1,52 +1,34 @@
 package it.example.docscan.ui.settings
-
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -59,46 +41,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.example.docscan.R
-import it.example.docscan.data.AccentColor
 import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.AppSettings
-import it.example.docscan.data.CardStyle
 import it.example.docscan.data.PageScroll
 import it.example.docscan.data.ThemeMode
+import it.example.docscan.ui.AnimatedDialog
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.rememberOverlayPhase
 import it.example.docscan.ui.theme.Accent
-import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
-import it.example.docscan.ui.theme.CornerRound
-import it.example.docscan.ui.theme.CornerSmall
 import it.example.docscan.ui.theme.OnAccent
-import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnSurface
-import it.example.docscan.ui.theme.OnSurfaceMid
-import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
-import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.OutlineControl
 import it.example.docscan.ui.theme.OutlineSoft
-import it.example.docscan.ui.theme.PaperSheen
 import it.example.docscan.ui.theme.Surface
-import it.example.docscan.ui.theme.SurfaceContainer
-import it.example.docscan.ui.theme.SurfaceHigh
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
-import it.example.docscan.ui.theme.accentPreview
 
 /**
  * Copre tutto lo schermo e intercetta il tasto indietro, per animare l'uscita prima
@@ -108,8 +74,6 @@ import it.example.docscan.ui.theme.accentPreview
 fun SettingsScreen(
     settings: AppSettings,
     onThemeChange: (ThemeMode) -> Unit,
-    onAccentChange: (AccentColor) -> Unit,
-    onCardStyleChange: (CardStyle) -> Unit,
     onPageScrollChange: (PageScroll) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onPickFolder: () -> Unit,
@@ -120,12 +84,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val phase = rememberOverlayPhase(onClosed = onBack)
+    var open by rememberSaveable { mutableStateOf<OpenSetting?>(null) }
 
-    var category by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
-
-    val back: () -> Unit = { if (category != null) category = null else phase.close() }
-
-    BackHandler { back() }
+    BackHandler { phase.close() }
 
     AnimatedVisibility(
         visibleState = phase.state,
@@ -137,9 +98,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .background(Surface)
                 // La schermata sta fuori dal Box di MainActivity che applica il
-                // padding delle barre di sistema, quindi lo applica da sé. Così la
-                // barra in alto non finisce sotto l'orologio e il fondo non finisce
-                // sotto la barra di navigazione.
+                // padding delle barre di sistema, quindi lo applica da sé.
                 .windowInsetsPadding(WindowInsets.systemBars)
                 // Consuma i tocchi, perché sotto c'è ancora la libreria e un tocco
                 // su una zona vuota arriverebbe a lei.
@@ -150,261 +109,138 @@ fun SettingsScreen(
                 ),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .padding(start = 8.dp, end = 12.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 8.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BackButton(onClick = back)
+                BackButton(onClick = phase::close)
                 Text(
-                    text = stringResource(category?.title ?: R.string.settings),
+                    text = stringResource(R.string.settings),
                     fontSize = TextSubtitle,
                     fontWeight = FontWeight.Medium,
                     color = OnSurface,
                 )
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
-
-            AnimatedContent(
-                targetState = category,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                transitionSpec = {
-                    val forward = targetState != null
-                    (slideInHorizontally(tween(200)) { if (forward) it else -it / 3 } + fadeIn(tween(200)))
-                        .togetherWith(slideOutHorizontally(tween(160)) { if (forward) -it / 3 else it } + fadeOut(tween(160)))
-                },
-                label = "categoria",
-            ) { current ->
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 32.dp),
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                ValueRow(stringResource(R.string.theme), stringResource(settings.themeMode.label)) {
+                    open = OpenSetting.THEME
+                }
+                ValueRow(stringResource(R.string.language), stringResource(settings.language.label)) {
+                    open = OpenSetting.LANGUAGE
+                }
+                ValueRow(stringResource(R.string.page_scroll), stringResource(settings.pageScroll.label)) {
+                    open = OpenSetting.PAGE_SCROLL
+                }
+                ValueRow(
+                    title = stringResource(R.string.export_folder),
+                    value = settings.defaultFolderLabel ?: stringResource(R.string.ask_every_time),
                 ) {
-                    when (current) {
-                        null -> CategoryList(onOpen = { category = it })
-                        SettingsCategory.APPEARANCE -> {
-                            SectionLabel(stringResource(R.string.theme))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ThemeOption(
-                                    icon = Icons.Default.LightMode,
-                                    label = stringResource(R.string.theme_light),
-                                    selected = settings.themeMode == ThemeMode.LIGHT,
-                                    onClick = { onThemeChange(ThemeMode.LIGHT) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ThemeOption(
-                                    icon = Icons.Default.DarkMode,
-                                    label = stringResource(R.string.theme_dark),
-                                    selected = settings.themeMode == ThemeMode.DARK,
-                                    onClick = { onThemeChange(ThemeMode.DARK) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ThemeOption(
-                                    icon = Icons.Default.PhoneAndroid,
-                                    label = stringResource(R.string.theme_system),
-                                    selected = settings.themeMode == ThemeMode.SYSTEM,
-                                    onClick = { onThemeChange(ThemeMode.SYSTEM) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
-                            Spacer(Modifier.height(22.dp))
-
-                            SectionLabel(stringResource(R.string.accent_color))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                AccentColor.entries.forEach { option ->
-                                    AccentSwatch(
-                                        accent = option,
-                                        selected = settings.accent == option,
-                                        onClick = { onAccentChange(option) },
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.height(22.dp))
-
-                            SectionLabel(stringResource(R.string.card_style))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                CardStyleOption(
-                                    label = stringResource(R.string.card_style_underlined),
-                                    style = CardStyle.UNDERLINED,
-                                    selected = settings.cardStyle == CardStyle.UNDERLINED,
-                                    onClick = { onCardStyleChange(CardStyle.UNDERLINED) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                                CardStyleOption(
-                                    label = stringResource(R.string.card_style_rounded),
-                                    style = CardStyle.ROUNDED,
-                                    selected = settings.cardStyle == CardStyle.ROUNDED,
-                                    onClick = { onCardStyleChange(CardStyle.ROUNDED) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
-                            Spacer(Modifier.height(22.dp))
-
-                            SectionLabel(stringResource(R.string.page_scroll))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ChoicePill(stringResource(R.string.page_scroll_horizontal), settings.pageScroll == PageScroll.HORIZONTAL,
-                                    { onPageScrollChange(PageScroll.HORIZONTAL) }, Modifier.weight(1f))
-                                ChoicePill(stringResource(R.string.page_scroll_vertical), settings.pageScroll == PageScroll.VERTICAL,
-                                    { onPageScrollChange(PageScroll.VERTICAL) }, Modifier.weight(1f))
-                            }
-
-                            Spacer(Modifier.height(22.dp))
-
-                            SectionLabel(stringResource(R.string.language))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ChoicePill(stringResource(R.string.theme_system), settings.language == AppLanguage.SYSTEM,
-                                    { onLanguageChange(AppLanguage.SYSTEM) }, Modifier.weight(1f))
-                                ChoicePill(stringResource(R.string.language_italian), settings.language == AppLanguage.ITALIAN,
-                                    { onLanguageChange(AppLanguage.ITALIAN) }, Modifier.weight(1f))
-                                ChoicePill(stringResource(R.string.language_english), settings.language == AppLanguage.ENGLISH,
-                                    { onLanguageChange(AppLanguage.ENGLISH) }, Modifier.weight(1f))
-                            }
-                        }
-                        SettingsCategory.EXPORT -> {
-                            SectionLabel(stringResource(R.string.export_folder))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp)
-                                    .height(62.dp)
-                                    .clip(CornerMedium)
-                                    .background(SurfaceContainer)
-                                    .clickable(onClick = onPickFolder)
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Icon(Icons.Default.Folder, null, Modifier.size(22.dp), Accent)
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = settings.defaultFolderLabel ?: stringResource(R.string.ask_every_time),
-                                        fontSize = TextBody,
-                                        fontWeight = FontWeight.Medium,
-                                        color = OnSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = if (settings.defaultFolderUri == null)
-                                            stringResource(R.string.pick_folder_hint)
-                                        else stringResource(R.string.change_folder_hint),
-                                        fontSize = TextLabel,
-                                        color = OnSurfaceVariant,
-                                    )
-                                }
-                                if (settings.defaultFolderUri != null) {
-                                    // Il pulsante appare alto 32dp, ma l'area di tocco
-                                    // è il riquadro esterno di 48dp.
-                                    Box(
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .clip(CornerMedium)
-                                            .clickable(onClick = onClearFolder),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .height(32.dp)
-                                                .border(1.dp, OutlineControl, CornerMedium)
-                                                .padding(horizontal = 10.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(stringResource(R.string.reset), fontSize = TextLabel, color = OnSurfaceStrong)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        SettingsCategory.PRIVACY -> {
-                            SwitchRow(
-                                title = stringResource(R.string.app_lock),
-                                hint = stringResource(R.string.app_lock_hint),
-                                checked = settings.appLock,
-                                onCheckedChange = onAppLockChange,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            SwitchRow(
-                                title = stringResource(R.string.hide_screens),
-                                hint = stringResource(R.string.hide_screens_hint),
-                                checked = settings.hideScreens,
-                                onCheckedChange = onHideScreensChange,
-                            )
-                        }
-                        SettingsCategory.ABOUT -> {
-                            Text(
-                                stringResource(R.string.app_version, appVersion),
-                                fontSize = TextBody,
-                                color = OnSurface,
-                            )
-                            Hint(stringResource(R.string.about_components))
-                        }
-                    }
+                    // Senza una cartella c'è una sola cosa da fare: sceglierla.
+                    if (settings.defaultFolderUri == null) onPickFolder() else open = OpenSetting.EXPORT_FOLDER
+                }
+                Separator()
+                SwitchRow(
+                    title = stringResource(R.string.app_lock),
+                    hint = stringResource(R.string.app_lock_hint),
+                    checked = settings.appLock,
+                    onCheckedChange = onAppLockChange,
+                )
+                SwitchRow(
+                    title = stringResource(R.string.hide_screens),
+                    hint = stringResource(R.string.hide_screens_hint),
+                    checked = settings.hideScreens,
+                    onCheckedChange = onHideScreensChange,
+                )
+                Separator()
+                ValueRow(stringResource(R.string.about), stringResource(R.string.about_summary)) {
+                    open = OpenSetting.ABOUT
                 }
             }
         }
     }
-}
 
-private enum class SettingsCategory(
-    @StringRes val title: Int,
-    @StringRes val summary: Int,
-    val icon: ImageVector,
-) {
-    APPEARANCE(R.string.group_appearance, R.string.category_appearance_summary, Icons.Default.Palette),
-    EXPORT(R.string.group_export, R.string.export_folder, Icons.Default.Folder),
-    PRIVACY(R.string.group_privacy, R.string.category_privacy_summary, Icons.Default.Lock),
-    ABOUT(R.string.group_about, R.string.category_about_summary, Icons.Default.Info),
-}
-
-@Composable
-private fun CategoryList(onOpen: (SettingsCategory) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SettingsCategory.entries.forEach { c ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CornerMedium)
-                    .background(SurfaceContainer)
-                    .clickable { onOpen(c) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Icon(c.icon, null, Modifier.size(22.dp), Accent)
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(c.title), fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnSurface)
-                    Text(stringResource(c.summary), fontSize = TextLabel, color = OnSurfaceVariant)
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), OnSurfaceVariant)
-            }
+    val close = { open = null }
+    when (open) {
+        OpenSetting.THEME -> ChoiceDialog(
+            title = stringResource(R.string.theme),
+            options = ThemeMode.entries,
+            selected = settings.themeMode,
+            label = { stringResource(it.label) },
+            onSelect = onThemeChange,
+            onClose = close,
+        )
+        OpenSetting.LANGUAGE -> ChoiceDialog(
+            title = stringResource(R.string.language),
+            options = AppLanguage.entries,
+            selected = settings.language,
+            label = { stringResource(it.label) },
+            onSelect = onLanguageChange,
+            onClose = close,
+        )
+        OpenSetting.PAGE_SCROLL -> ChoiceDialog(
+            title = stringResource(R.string.page_scroll),
+            options = PageScroll.entries,
+            selected = settings.pageScroll,
+            label = { stringResource(it.label) },
+            onSelect = onPageScrollChange,
+            onClose = close,
+        )
+        OpenSetting.EXPORT_FOLDER -> AnimatedDialog(onDismiss = close) { handle ->
+            DialogTitle(stringResource(R.string.export_folder))
+            DialogAction(stringResource(R.string.choose_folder)) { handle.confirm { close(); onPickFolder() } }
+            DialogAction(stringResource(R.string.ask_every_time)) { handle.confirm { close(); onClearFolder() } }
         }
+        OpenSetting.ABOUT -> AnimatedDialog(onDismiss = close) {
+            DialogTitle(stringResource(R.string.app_name))
+            Text(stringResource(R.string.app_version, appVersion), fontSize = TextBody, color = OnSurface)
+            Text(
+                text = stringResource(R.string.about_components),
+                fontSize = TextLabel,
+                color = OnSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        null -> Unit
     }
 }
 
+/** La voce aperta in un riquadro sopra l'elenco. */
+private enum class OpenSetting { THEME, LANGUAGE, PAGE_SCROLL, EXPORT_FOLDER, ABOUT }
+
+private val ThemeMode.label: Int
+    @StringRes get() = when (this) {
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
+        ThemeMode.SYSTEM -> R.string.same_as_phone
+    }
+
+private val AppLanguage.label: Int
+    @StringRes get() = when (this) {
+        AppLanguage.SYSTEM -> R.string.same_as_phone
+        AppLanguage.ITALIAN -> R.string.language_italian
+        AppLanguage.ENGLISH -> R.string.language_english
+    }
+
+private val PageScroll.label: Int
+    @StringRes get() = when (this) {
+        PageScroll.HORIZONTAL -> R.string.page_scroll_horizontal
+        PageScroll.VERTICAL -> R.string.page_scroll_vertical
+    }
+
+/** Una voce con sotto il valore attuale. */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, fontSize = TextLabel, fontWeight = FontWeight.Medium, color = OnSurfaceMid)
+private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(title, fontSize = TextBody, color = OnSurface)
+        Text(
+            text = value,
+            fontSize = TextLabel,
+            color = OnSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
 }
 
 /** Si tocca tutta la riga, e TalkBack la legge come un interruttore. */
@@ -413,16 +249,14 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedCh
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CornerMedium)
-            .background(SurfaceContainer)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnSurface)
-            Text(hint, Modifier.padding(top = 3.dp), fontSize = TextLabel, color = OnSurfaceVariant)
+            Text(title, fontSize = TextBody, color = OnSurface)
+            Text(hint, Modifier.padding(top = 2.dp), fontSize = TextLabel, color = OnSurfaceVariant)
         }
         // L'interruttore non ha un suo onCheckedChange: il tocco lo gestisce la
         // riga, così TalkBack non lo legge come un secondo elemento.
@@ -442,169 +276,67 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedCh
 }
 
 @Composable
-private fun Hint(text: String) {
-    Text(text, Modifier.padding(top = 6.dp), fontSize = TextLabel, color = OnSurfaceVariant)
+private fun Separator() {
+    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(OutlineSoft))
 }
 
 @Composable
-private fun ThemeOption(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .height(76.dp)
-            .clip(CornerMedium)
-            .then(
-                if (selected) Modifier.background(AccentContainer)
-                else Modifier.border(1.dp, OutlineControl, CornerMedium),
-            )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = if (selected) OnAccentContainer else OnSurfaceStrong,
-            )
-        }
-        Spacer(Modifier.height(7.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected) {
-                Icon(
-                    Icons.Default.Check,
-                    null,
-                    Modifier.size(13.dp),
-                    OnAccentContainer,
-                )
-                Spacer(Modifier.width(3.dp))
-            }
-            Text(
-                text = label,
-                fontSize = TextLabel,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (selected) OnAccentContainer else OnSurfaceStrong,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChoicePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .clip(CornerMedium)
-            .then(
-                if (selected) Modifier.background(AccentContainer)
-                else Modifier.border(1.dp, OutlineControl, CornerMedium),
-            )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            fontSize = TextLabel,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) OnAccentContainer else OnSurfaceStrong,
-        )
-    }
-}
-
-/** Mostra la tinta del tema attivo. L'alone separa l'anello di selezione dagli accenti scuri. */
-@Composable
-private fun AccentSwatch(accent: AccentColor, selected: Boolean, onClick: () -> Unit) {
-    val tone = accentPreview(accent)
-    val name = stringResource(
-        when (accent) {
-            AccentColor.RUST -> R.string.accent_rust
-            AccentColor.BLUE -> R.string.accent_blue
-            AccentColor.PLUM -> R.string.accent_plum
-            AccentColor.GREEN -> R.string.accent_green
-        },
+private fun DialogTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = TextSubtitle,
+        fontWeight = FontWeight.Medium,
+        color = OnSurface,
+        modifier = Modifier.padding(bottom = 8.dp),
     )
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CornerRound)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(30.dp)
-                .clip(CornerMedium)
-                .then(if (selected) Modifier.border(2.dp, tone, CornerMedium) else Modifier)
-                .padding(if (selected) 4.dp else 0.dp)
-                .clip(CornerMedium)
-                .background(tone),
-        )
-    }
 }
 
 @Composable
-private fun CardStyleOption(
-    label: String,
-    style: CardStyle,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val rounded = style == CardStyle.ROUNDED
-    Column(
-        modifier = modifier
-            .height(92.dp)
-            .clip(CornerMedium)
-            .then(
-                if (selected) Modifier.background(AccentContainer)
-                else Modifier.border(1.dp, OutlineControl, CornerMedium),
-            )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun DialogAction(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CornerMedium).clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = if (rounded) {
-                Modifier.clip(CornerSmall).background(SurfaceHigh).padding(4.dp)
-            } else {
-                Modifier
-            },
-        ) {
-            Box(
-                Modifier
-                    .size(width = 24.dp, height = 30.dp)
-                    .clip(if (rounded) CornerSmall else RectangleShape)
-                    .background(PaperSheen),
-            )
-            if (!rounded) {
-                Box(
-                    Modifier
-                        .padding(top = 5.dp)
-                        .size(width = 24.dp, height = 1.dp)
-                        .background(if (selected) OnAccentContainer else Outline),
-                )
+        Text(label, fontSize = TextBody, color = OnSurface)
+    }
+}
+
+/** Scelta fra più valori: un tocco sceglie e chiude. */
+@Composable
+private fun <T> ChoiceDialog(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onClose: () -> Unit,
+) {
+    AnimatedDialog(onDismiss = onClose) { handle ->
+        DialogTitle(title)
+        Column(Modifier.selectableGroup()) {
+            options.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(CornerMedium)
+                        .selectable(selected = option == selected, role = Role.RadioButton) {
+                            handle.confirm {
+                                onClose()
+                                onSelect(option)
+                            }
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioButton(
+                        selected = option == selected,
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = Accent, unselectedColor = OutlineControl),
+                    )
+                    Text(label(option), fontSize = TextBody, color = OnSurface)
+                }
             }
         }
-        Spacer(Modifier.height(9.dp))
-        Text(
-            text = label,
-            fontSize = TextLabel,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) OnAccentContainer else OnSurfaceStrong,
-        )
     }
 }

@@ -29,14 +29,20 @@ fun pendingPageLabel(pageCount: Int, isSheet: Boolean): String =
 @Composable
 fun folderName(folder: Folder): String = folderNameRes(folder.nameKey)?.let { stringResource(it) } ?: folder.name
 
+/** La lingua scelta nell'app, che può essere diversa da quella del telefono. */
+@Composable
+fun appLocale(): Locale {
+    val locales = LocalConfiguration.current.locales
+    return if (locales.isEmpty) Locale.getDefault() else locales[0]
+}
+
 /**
  * Data nella lingua dell'app. [skeleton] dice quali parti mostrare ("dMMMyyyy");
  * ordine e separatori li decide la lingua.
  */
 @Composable
 fun formatDate(epochMs: Long, skeleton: String): String {
-    val configuration = LocalConfiguration.current
-    val locale = if (configuration.locales.isEmpty()) Locale.getDefault() else configuration.locales[0]
+    val locale = appLocale()
     val format = remember(locale, skeleton) {
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     }

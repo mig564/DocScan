@@ -76,8 +76,6 @@ data class LibraryUi(
     val selected: Set<String> = emptySet(),
     val unreadable: List<String> = emptyList(),
     val query: String = "",
-    val filter: String = FILTER_ALL,
-    val editing: Boolean = false,
     val openFolder: Folder? = null,
     val sortField: SortField = SortField.MODIFIED,
     /** Falso per avere in cima i più recenti. */
@@ -85,10 +83,6 @@ data class LibraryUi(
     val openDoc: DocumentRecord? = null,
 ) {
     val selectedRecords: List<DocumentRecord> get() = records.filter { it.id in selected }
-
-    companion object {
-        const val FILTER_ALL = "__all__"
-    }
 }
 
 data class Dialogs(
@@ -96,13 +90,14 @@ data class Dialogs(
     val renaming: DocumentRecord? = null,
     val moving: List<DocumentRecord> = emptyList(),
     val creatingFolder: Boolean = false,
+    val folderActions: Folder? = null,
     val renamingFolder: Folder? = null,
     val confirmingDelete: DeleteRequest? = null,
     val showSettings: Boolean = false,
 ) {
     val anyOpen: Boolean
         get() = actionsFor != null || renaming != null || moving.isNotEmpty() || creatingFolder ||
-            renamingFolder != null || confirmingDelete != null || showSettings
+            folderActions != null || renamingFolder != null || confirmingDelete != null || showSettings
 }
 
 data class UiState(

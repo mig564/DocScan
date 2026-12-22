@@ -21,19 +21,19 @@ val CornerRound = RoundedCornerShape(50)
 val CornerSheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
 /** Titolo di schermata. L'unico corpo grande dell'app. */
-val TextDisplay = 26.sp
+val TextDisplay = 25.sp
 
 /** Titolo di sezione o di foglio. */
-val TextTitle = 19.sp
+val TextTitle = 18.5.sp
 
 /** Sottotitolo, voci di elenco importanti. */
-val TextSubtitle = 17.sp
+val TextSubtitle = 16.5.sp
 
 /** Testo corrente: pulsanti, righe, contenuto. */
-val TextBody = 15.sp
+val TextBody = 14.5.sp
 
 /** Testo di servizio: etichette, voci secondarie. */
-val TextLabel = 13.sp
+val TextLabel = 12.5.sp
 
 /** Dati e contatori: date sotto le carte, numeri di pagina, avvisi. */
-val TextMeta = 11.sp
+val TextMeta = 11.5.sp

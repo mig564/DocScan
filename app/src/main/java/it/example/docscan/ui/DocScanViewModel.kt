@@ -55,7 +55,10 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     fun onAppResumed() = lockPolicy.onResume()
 
     fun onAppShown(now: Long) {
-        if (lockPolicy.onReturn(now, _state.value.settings.appLock)) _state.update { it.copy(locked = true) }
+        if (lockPolicy.onReturn(now, _state.value.settings.appLock)) {
+            _state.update { it.copy(locked = true) }
+            documents.clearThumbnails()
+        }
     }
 
     fun unlock() = _state.update { it.copy(locked = false) }
@@ -76,6 +79,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
             d.renamingFolder != null -> library.cancelFolderRename()
             d.creatingFolder -> library.cancelFolderCreate()
             d.moving.isNotEmpty() -> documents.cancelMove()
+            d.folderActions != null -> library.hideFolderActions()
             d.actionsFor != null -> documents.hideActions()
             d.showSettings -> settings.closeSettings()
             s.scan.exportStage == ExportStage.BUSY -> Unit

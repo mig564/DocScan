@@ -5,20 +5,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import it.example.docscan.data.AccentColor
-import it.example.docscan.data.CardStyle
 
-/**
- * Superfici neutre più un accento. I nomi pubblici in fondo al file seguono da soli
- * il tema e l'accento attivi.
- */
+// Superfici neutre più il blu dell'icona. I nomi pubblici in fondo al file seguono da
+// soli il tema attivo.
 val LocalDarkTheme = staticCompositionLocalOf { false }
-val LocalAccent = staticCompositionLocalOf { AccentColor.RUST }
-val LocalCardStyle = staticCompositionLocalOf { CardStyle.UNDERLINED }
 
 /**
- * [onBase] è il colore del testo sopra [base]: scuro nel tema scuro, dove gli
- * accenti sono schiariti.
+ * [onBase] è il colore del testo sopra [base]: scuro nel tema scuro, dove
+ * l'accento è schiarito.
  */
 internal class AccentTones(
     val base: Color,
@@ -30,72 +24,31 @@ internal class AccentTones(
     val onTint: Color,
 )
 
-private val RustLight = AccentTones(
-    base = Color(0xFFB4441F), strong = Color(0xFF8E3316), onBase = Color(0xFFFFFFFF),
-    container = Color(0xFFF7E2DA), onContainer = Color(0xFF4A1808),
-    tint = Color(0xFFFAF0EB), onTint = Color(0xFF6B2712),
-)
-private val RustDark = AccentTones(
-    base = Color(0xFFD0714C), strong = Color(0xFFE08C6B), onBase = Color(0xFF2B0F05),
-    container = Color(0xFF4A2113), onContainer = Color(0xFFF3D6C8),
-    tint = Color(0xFF2E1B12), onTint = Color(0xFFEBC3B0),
-)
-
 private val BlueLight = AccentTones(
     base = Color(0xFF2B4C8C), strong = Color(0xFF1E3A6E), onBase = Color(0xFFFFFFFF),
     container = Color(0xFFDEE5F3), onContainer = Color(0xFF12244A),
     tint = Color(0xFFEFF2F9), onTint = Color(0xFF24406F),
 )
 private val BlueDark = AccentTones(
-    base = Color(0xFF8FAAD9), strong = Color(0xFFA9BFE5), onBase = Color(0xFF0C1526),
+    base = Color(0xFF9DB6E3), strong = Color(0xFFB7CAED), onBase = Color(0xFF0C1526),
     container = Color(0xFF22334F), onContainer = Color(0xFFD6E1F3),
     tint = Color(0xFF1A2231), onTint = Color(0xFFC3D1E8),
 )
 
-private val PlumLight = AccentTones(
-    base = Color(0xFF5E4B8B), strong = Color(0xFF48386D), onBase = Color(0xFFFFFFFF),
-    container = Color(0xFFE6E1F1), onContainer = Color(0xFF291D48),
-    tint = Color(0xFFF2EFF8), onTint = Color(0xFF453470),
-)
-private val PlumDark = AccentTones(
-    base = Color(0xFF9B8AC4), strong = Color(0xFFB3A5D5), onBase = Color(0xFF1B1230),
-    container = Color(0xFF322A4A), onContainer = Color(0xFFDED6EE),
-    tint = Color(0xFF221D30), onTint = Color(0xFFCDC3E2),
-)
+internal fun tonesFor(dark: Boolean): AccentTones = if (dark) BlueDark else BlueLight
 
-private val GreenLight = AccentTones(
-    base = Color(0xFF2E6B45), strong = Color(0xFF1F5233), onBase = Color(0xFFFFFFFF),
-    container = Color(0xFFDCEBE1), onContainer = Color(0xFF103324),
-    tint = Color(0xFFEDF4EF), onTint = Color(0xFF26583A),
-)
-private val GreenDarkTones = AccentTones(
-    base = Color(0xFF6DB287), strong = Color(0xFF8AC79F), onBase = Color(0xFF06281A),
-    container = Color(0xFF234A34), onContainer = Color(0xFFCDE6D6),
-    tint = Color(0xFF182A1F), onTint = Color(0xFFBADCC6),
-)
-
-internal fun tonesFor(accent: AccentColor, dark: Boolean): AccentTones = when (accent) {
-    AccentColor.RUST -> if (dark) RustDark else RustLight
-    AccentColor.BLUE -> if (dark) BlueDark else BlueLight
-    AccentColor.PLUM -> if (dark) PlumDark else PlumLight
-    AccentColor.GREEN -> if (dark) GreenDarkTones else GreenLight
-}
-
-// Quasi bianco: il bianco pieno è riservato alle pagine scansionate.
-private val LSurface = Color(0xFFFAFAF9)
+private val LSurface = Color(0xFFFFFFFF)
 private val LSurfaceDim = Color(0xFFEDEDEB)
 private val LSurfaceContainer = Color(0xFFF1F1EF)
-private val LSurfaceHigh = Color(0xFFF4F4F2)
 
 private val LOnSurface = Color(0xFF20201E)
 private val LOnSurfaceStrong = Color(0xFF33332F)
 private val LOnSurfaceMid = Color(0xFF4C4C48)
 private val LOnSurfaceSoft = Color(0xFF3E3E3A)
 // Grigio dei testi secondari, con contrasto di almeno 4,5:1 anche sui
-// contenitori, perché lo si usa per spiegazioni a 13sp.
+// contenitori, perché lo si usa per spiegazioni piccole.
 private val LOnSurfaceVariant = Color(0xFF6B6B64)
 private val LOnSurfaceFaint = Color(0xFF8D8D87)
-private val LOnSurfaceGhost = Color(0xFFB4B4AE)
 
 private val LOutline = Color(0xFFD9D9D4)
 private val LOutlineSoft = Color(0xFFE5E5E1)
@@ -111,19 +64,13 @@ private val LWarnContainer = Color(0xFFF5EBD8)
 private val LToastBg = Color(0xFF2A2A28)
 private val LToastText = Color(0xFFF1F1EE)
 
-private val LPaperInk = Color(0xFF2A2A28)
-private val LPaperLine = Color(0xFFC6C6C1)
-private val LPaperLineSoft = Color(0xFFD9D9D4)
 private val LPaperEdge = Color(0xFFDCDCD6)
-private val LPaperStack1 = Color(0xFFEFEFEB)
-private val LPaperStack2 = Color(0xFFE5E5E0)
 private val LBottomBar = Color(0xFFF2F2F0)
 private val LScrim = Color(0x6B121212)
 
-private val DSurface = Color(0xFF1C1C1B)
+private val DSurface = Color(0xFF1C1D20)
 private val DSurfaceDim = Color(0xFF151514)
 private val DSurfaceContainer = Color(0xFF262625)
-private val DSurfaceHigh = Color(0xFF313130)
 
 private val DOnSurface = Color(0xFFE9E9E5)
 private val DOnSurfaceStrong = Color(0xFFD6D6D1)
@@ -131,7 +78,6 @@ private val DOnSurfaceMid = Color(0xFFC0C0BA)
 private val DOnSurfaceSoft = Color(0xFFC9C9C3)
 private val DOnSurfaceVariant = Color(0xFF9A9A93)
 private val DOnSurfaceFaint = Color(0xFF7C7C76)
-private val DOnSurfaceGhost = Color(0xFF5C5C57)
 
 private val DOutline = Color(0xFF464643)
 private val DOutlineSoft = Color(0xFF2F2F2D)
@@ -148,14 +94,7 @@ private val DWarnContainer = Color(0xFF42300B)
 private val DToastBg = Color(0xFFE9E9E5)
 private val DToastText = Color(0xFF1C1C1B)
 
-// La pagina scansionata resta chiara anche in tema scuro, perché è un foglio
-// di carta. Cambiano solo i fogli impilati dietro e il bordo.
-private val DPaperInk = Color(0xFF2A2A28)
-private val DPaperLine = Color(0xFFC6C6C1)
-private val DPaperLineSoft = Color(0xFFD9D9D4)
 private val DPaperEdge = Color(0xFF6C6C67)
-private val DPaperStack1 = Color(0xFF33332F)
-private val DPaperStack2 = Color(0xFF262623)
 private val DBottomBar = Color(0xFF232322)
 private val DScrim = Color(0x9E000000)
 
@@ -163,7 +102,7 @@ private fun pick(dark: Boolean, light: Color, night: Color) = if (dark) night el
 
 private val tones: AccentTones
     @Composable @ReadOnlyComposable
-    get() = tonesFor(LocalAccent.current, LocalDarkTheme.current)
+    get() = tonesFor(LocalDarkTheme.current)
 
 val Accent: Color @Composable @ReadOnlyComposable get() = tones.base
 val AccentStrong: Color @Composable @ReadOnlyComposable get() = tones.strong
@@ -173,15 +112,9 @@ val OnAccentContainer: Color @Composable @ReadOnlyComposable get() = tones.onCon
 val AccentTint: Color @Composable @ReadOnlyComposable get() = tones.tint
 val OnAccentTint: Color @Composable @ReadOnlyComposable get() = tones.onTint
 
-/** Tinta di un accento qualsiasi, per le impostazioni, che li mostrano tutti e quattro. */
-@Composable
-@ReadOnlyComposable
-fun accentPreview(accent: AccentColor): Color = tonesFor(accent, LocalDarkTheme.current).base
-
 val Surface: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LSurface, DSurface)
 val SurfaceDim: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LSurfaceDim, DSurfaceDim)
 val SurfaceContainer: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LSurfaceContainer, DSurfaceContainer)
-val SurfaceHigh: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LSurfaceHigh, DSurfaceHigh)
 
 val OnSurface: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurface, DOnSurface)
 val OnSurfaceStrong: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurfaceStrong, DOnSurfaceStrong)
@@ -189,7 +122,6 @@ val OnSurfaceMid: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTh
 val OnSurfaceSoft: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurfaceSoft, DOnSurfaceSoft)
 val OnSurfaceVariant: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurfaceVariant, DOnSurfaceVariant)
 val OnSurfaceFaint: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurfaceFaint, DOnSurfaceFaint)
-val OnSurfaceGhost: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOnSurfaceGhost, DOnSurfaceGhost)
 
 val Outline: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutline, DOutline)
 val OutlineSoft: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LOutlineSoft, DOutlineSoft)
@@ -214,28 +146,21 @@ val ToastText: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme
 /** Il toast ha il fondo invertito rispetto al tema, quindi serve l'accento dell'altro tema. */
 val ToastAccent: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) {
-        tonesFor(LocalAccent.current, dark = false).base
-    } else {
-        tonesFor(LocalAccent.current, dark = true).base
-    }
+    get() = tonesFor(!LocalDarkTheme.current).base
 
-val PaperInk: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperInk, DPaperInk)
-val PaperLine: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperLine, DPaperLine)
-val PaperLineSoft: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperLineSoft, DPaperLineSoft)
 val PaperEdge: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperEdge, DPaperEdge)
-val PaperStack1: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperStack1, DPaperStack1)
-val PaperStack2: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LPaperStack2, DPaperStack2)
 val BottomBar: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LBottomBar, DBottomBar)
-val Scrim: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LScrim, DScrim)
 
-/**
- * Il foglio delle miniature: due bianchi poco diversi, perché un rettangolo piatto
- * sembra un buco.
- */
-val PaperSheen: Brush
+/** Il grigio intorno alle miniature che non riempiono il riquadro. */
+val ThumbBackground: Color
     @Composable @ReadOnlyComposable
-    get() = Brush.linearGradient(listOf(Color.White, Color(0xFFF2F2EF)))
+    get() = pick(LocalDarkTheme.current, Color(0x1F8A949E), Color(0x1AC5CED8))
+val ThumbEdge = Color(0x668A949E)
+
+/** Testo sopra una pagina, che resta bianca anche nel tema scuro. */
+val OnPaper = LOnSurfaceVariant
+
+val Scrim: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LScrim, DScrim)
 
 /** Fa capire che la lista continua sotto la barra in fondo. */
 val BottomFade: Brush

@@ -20,11 +20,11 @@ object ArchiveRules {
 
     /** Cartelle create al primo avvio. Il nome mostrato viene dalla chiave tradotta. */
     fun defaultFolders(): List<Folder> = listOf(
-        Folder("documenti", "", 0, FolderKey.DOCUMENTS),
-        Folder("carte", "", 1, FolderKey.CARDS),
-        Folder("ricevute", "", 2, FolderKey.RECEIPTS),
-        Folder("fatture", "", 3, FolderKey.INVOICES),
-        Folder("contratti", "", 4, FolderKey.CONTRACTS),
+        Folder(FolderId.DOCUMENTS, "", 0, FolderKey.DOCUMENTS),
+        Folder(FolderId.CARDS, "", 1, FolderKey.CARDS),
+        Folder(FolderId.RECEIPTS, "", 2, FolderKey.RECEIPTS),
+        Folder(FolderId.INVOICES, "", 3, FolderKey.INVOICES),
+        Folder(FolderId.CONTRACTS, "", 4, FolderKey.CONTRACTS),
         Folder(DocumentRepository.FOLDER_UNSORTED, "", 5, FolderKey.UNSORTED),
     )
 
@@ -38,8 +38,8 @@ object ArchiveRules {
 
     /**
      * [folders] più una cartella, con un nome provvisorio, per ogni id usato da un
-     * documento ma assente dall'elenco. Senza, quei documenti non comparirebbero in
-     * nessuna mensola.
+     * documento ma assente dall'elenco. Senza, quei documenti non starebbero in
+     * nessuna cartella.
      */
     fun withMissingFolders(
         folders: List<Folder>,

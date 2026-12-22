@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,40 +54,40 @@ fun DocumentActionsSheet(
         onDismiss = onDismiss,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 26.dp),
     ) {
+        Text(
+            text = record.title,
+            fontSize = TextSubtitle,
+            fontWeight = FontWeight.Medium,
+            color = OnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = record.pageLabel(),
+            fontSize = TextLabel,
+            color = OnSurfaceVariant,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
 
-            Text(
-                text = record.title,
-                fontSize = TextSubtitle,
-                fontWeight = FontWeight.Medium,
-                color = OnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = record.pageLabel(),
-                fontSize = TextLabel,
-                color = OnSurfaceVariant,
-                modifier = Modifier.padding(bottom = 14.dp),
-            )
-
-            ActionRow(Icons.Default.CheckCircle, stringResource(R.string.select), Accent, onSelect)
-            Spacer(Modifier.height(6.dp))
-            ActionRow(Icons.Default.Edit, stringResource(R.string.rename), Accent, onRename)
-            Spacer(Modifier.height(6.dp))
-            ActionRow(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), Accent, onMove)
-            Spacer(Modifier.height(6.dp))
-            ActionRow(Icons.Default.Share, stringResource(R.string.share), Accent, onShare)
-            Spacer(Modifier.height(6.dp))
-            ActionRow(Icons.Default.Delete, stringResource(R.string.delete), DangerText, onDelete)
+        ActionRow(Icons.Default.CheckCircle, stringResource(R.string.select), Accent, onSelect)
+        Spacer(Modifier.height(6.dp))
+        ActionRow(Icons.Default.Edit, stringResource(R.string.rename), Accent, onRename)
+        Spacer(Modifier.height(6.dp))
+        ActionRow(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), Accent, onMove)
+        Spacer(Modifier.height(6.dp))
+        ActionRow(Icons.Default.Share, stringResource(R.string.share), Accent, onShare)
+        Spacer(Modifier.height(6.dp))
+        ActionRow(Icons.Default.Delete, stringResource(R.string.delete), DangerText, onDelete)
     }
 }
 
+/** Riga di un pannello di comandi. */
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+internal fun ActionRow(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(50.dp)
             .clip(CornerMedium)
             .background(SurfaceContainer)
             .clickable(onClick = onClick)

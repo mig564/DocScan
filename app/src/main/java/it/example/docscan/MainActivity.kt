@@ -27,8 +27,10 @@ import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -52,6 +54,7 @@ import it.example.docscan.data.withLanguage
 import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
+import it.example.docscan.ui.FolderActionsSheet
 import it.example.docscan.ui.LockScreen
 import it.example.docscan.ui.FolderPickerSheet
 import it.example.docscan.ui.ImportOverlay
@@ -71,7 +74,6 @@ import it.example.docscan.ui.library.LibraryScreen
 import it.example.docscan.ui.review.ReviewScreen
 import it.example.docscan.ui.scan.ScanModeSheet
 import it.example.docscan.ui.settings.SettingsScreen
-import it.example.docscan.ui.shelves
 import it.example.docscan.ui.theme.DocScanTheme
 import it.example.docscan.ui.trash.TrashScreen
 import kotlin.time.Duration.Companion.seconds
@@ -249,12 +251,7 @@ class MainActivity : FragmentActivity() {
             val state by vm.state.collectAsStateWithLifecycle()
 
             WithLanguage(state.settings.language) {
-                DocScanTheme(
-                    themeMode = state.settings.themeMode,
-                    accent = state.settings.accent,
-                    cardStyle = state.settings.cardStyle,
-                ) {
-
+                DocScanTheme(themeMode = state.settings.themeMode) {
                     LaunchedEffect(state.toast) {
                         if (state.toast != null) {
                             delay(4.seconds)
@@ -318,31 +315,34 @@ class MainActivity : FragmentActivity() {
                     if (state.locked) {
                         LockScreen(onUnlock = ::unlock)
                     } else Surface(modifier = Modifier.fillMaxSize()) {
+                        // Con la barra colorata lo spazio sotto l'orologio lo riempie
+                        // la schermata, che così arriva fino in cima.
+                        val bars = if (state.screen == Screen.DETAIL || state.screen == Screen.FOLDER) {
+                            WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                        } else {
+                            WindowInsets.systemBars
+                        }
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 // Solo le barre di sistema. La tastiera la gestisce
                                 // ogni schermata, perché non tutte devono spostare
                                 // tutto il contenuto verso l'alto.
-                                .windowInsetsPadding(WindowInsets.systemBars)
-                                .consumeWindowInsets(WindowInsets.systemBars),
+                                .windowInsetsPadding(bars)
+                                .consumeWindowInsets(bars),
                         ) {
                             when (state.screen) {
                                 Screen.LIBRARY -> LibraryScreen(
                                     library = state.library,
-                                    shelves = remember(state.library) { state.library.shelves() },
+                                    loadThumb = vm.documents::thumbnail,
                                     onQueryChange = vm.library::setQuery,
-                                    onFilterChange = vm.library::setFilter,
-                                    onToggleEditing = vm.library::toggleEditing,
                                     onOpenDocument = vm.documents::openDocument,
-                                    onDeleteFolder = vm.library::askDeleteFolder,
-                                    onMoveFolder = vm.library::moveFolder,
-                                    onRenameFolder = vm.library::startFolderRename,
-                                    onPurgeUnreadable = vm.library::askPurgeUnreadable,
-                                    onCreateFolder = vm.library::startFolderCreate,
-                                    onOpenSettings = vm.settings::openSettings,
-                                    onOpenFolder = vm.library::openFolder,
                                     onDocumentActions = vm.documents::showActions,
+                                    onOpenFolder = vm.library::openFolder,
+                                    onFolderActions = vm.library::showFolderActions,
+                                    onCreateFolder = vm.library::startFolderCreate,
+                                    onPurgeUnreadable = vm.library::askPurgeUnreadable,
+                                    onOpenSettings = vm.settings::openSettings,
                                     onToggleSelected = vm.library::toggleSelected,
                                     selectionActions = selectionActions,
                                     onOpenTrash = vm.library::openTrash,
@@ -351,6 +351,7 @@ class MainActivity : FragmentActivity() {
 
                                 Screen.TRASH -> TrashScreen(
                                     documents = state.library.trash,
+                                    loadThumb = vm.documents::thumbnail,
                                     onBack = vm::goBack,
                                     onRestore = vm.documents::restoreDocument,
                                     onDeleteForever = vm.documents::askDeleteForever,
@@ -364,9 +365,11 @@ class MainActivity : FragmentActivity() {
                                         FolderScreen(
                                             folder = folder,
                                             documents = remember(state.library) { state.library.folderDocuments() },
+                                            loadThumb = vm.documents::thumbnail,
                                             sortField = state.library.sortField,
                                             sortAscending = state.library.sortAscending,
                                             onBack = vm.library::closeFolder,
+                                            onFolderActions = { vm.library.showFolderActions(folder) },
                                             onSortFieldChange = vm.library::setSortField,
                                             onToggleDirection = vm.library::toggleSortDirection,
                                             onOpenDocument = vm.documents::openDocument,
@@ -521,6 +524,23 @@ class MainActivity : FragmentActivity() {
                             )
                         }
 
+                        dialogs.folderActions?.let { folder ->
+                            // L'ordine si vede solo nella schermata iniziale.
+                            val folders = state.library.folders
+                            val index = folders.indexOfFirst { it.id == folder.id }
+                            val inStrip = state.screen == Screen.LIBRARY && index >= 0
+                            FolderActionsSheet(
+                                folder = folder,
+                                onRename = { vm.library.startFolderRename(folder) },
+                                onMoveLeft = { vm.library.moveFolder(folder, -1) }.takeIf { inStrip && index > 0 },
+                                onMoveRight = { vm.library.moveFolder(folder, 1) }
+                                    .takeIf { inStrip && index < folders.lastIndex },
+                                onDelete = { vm.library.askDeleteFolder(folder) }
+                                    .takeIf { vm.library.canDeleteFolder(folder) },
+                                onDismiss = vm.library::hideFolderActions,
+                            )
+                        }
+
                         dialogs.actionsFor?.let { doc ->
                             DocumentActionsSheet(
                                 record = doc,
@@ -553,8 +573,6 @@ class MainActivity : FragmentActivity() {
                             SettingsScreen(
                                 settings = state.settings,
                                 onThemeChange = vm.settings::setThemeMode,
-                                onAccentChange = vm.settings::setAccent,
-                                onCardStyleChange = vm.settings::setCardStyle,
                                 onPageScrollChange = vm.settings::setPageScroll,
                                 onLanguageChange = vm.settings::setLanguage,
                                 onPickFolder = {

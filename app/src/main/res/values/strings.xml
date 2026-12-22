@@ -20,38 +20,27 @@
 
     <!-- Libreria -->
     <string name="library_title">Documenti</string>
-    <string name="library_subtitle">%1$s · %2$s</string>
-    <plurals name="scan_count">
-        <item quantity="one">%d scansione</item>
-        <item quantity="many">%d scansioni</item>
-        <item quantity="other">%d scansioni</item>
-    </plurals>
-    <plurals name="page_count">
-        <item quantity="one">%d pagina</item>
-        <item quantity="many">%d pagine</item>
-        <item quantity="other">%d pagine</item>
-    </plurals>
     <plurals name="document_count">
         <item quantity="one">%d documento</item>
         <item quantity="many">%d documenti</item>
         <item quantity="other">%d documenti</item>
     </plurals>
-    <string name="search_hint">Cerca scansione</string>
-    <string name="filter_all">Tutti</string>
-    <string name="shelf_recent">Scansioni recenti</string>
-    <string name="shelf_results">Risultati</string>
+    <string name="search_hint">Cerca nei documenti</string>
+    <string name="group_today">Oggi</string>
+    <string name="group_this_week">Questa settimana</string>
+    <string name="group_results">Risultati</string>
+    <string name="document_detail">%1$s, %2$s</string>
+    <string name="clear_search">Cancella la ricerca</string>
+    <string name="same_as_phone">Come il telefono</string>
+    <string name="about">Informazioni</string>
+    <string name="about_summary">Versione e licenze</string>
     <string name="empty_no_results">Nessun risultato</string>
     <string name="empty_no_results_hint">Prova con un altro termine.</string>
-    <string name="empty_category">Nessuna scansione in questa categoria</string>
+    <string name="empty_category">Nessun documento</string>
     <string name="empty_category_hint">Tocca Scansiona per aggiungere un documento.</string>
-    <string name="folder_empty">Cartella vuota</string>
     <string name="new_folder">Nuova cartella</string>
     <string name="scan">Scansiona</string>
-    <string name="manage_folders">Gestisci cartelle</string>
-    <string name="done">Fine</string>
     <string name="settings">Impostazioni</string>
-    <string name="move_up">Sposta su</string>
-    <string name="move_down">Sposta giù</string>
     <string name="rename_folder_action">Rinomina cartella</string>
     <string name="delete">Elimina</string>
     <string name="open_folder">Apri %1$s</string>
@@ -116,7 +105,6 @@
     <string name="saving">Salvataggio…</string>
 
     <!-- Dettaglio -->
-    <string name="detail_subtitle">%1$s · %2$s</string>
     <string name="share_document">Condividi documento</string>
     <string name="open_with">Apri con…</string>
     <string name="edit_pages">Modifica pagine</string>
@@ -192,13 +180,6 @@
     <string name="current_folder">Cartella attuale</string>
 
     <!-- Impostazioni -->
-    <string name="group_appearance">Aspetto</string>
-    <string name="group_export">Esportazione</string>
-    <string name="group_privacy">Privacy e sicurezza</string>
-    <string name="group_about">Informazioni</string>
-    <string name="category_appearance_summary">Tema, colore, schede, scorrimento, lingua</string>
-    <string name="category_privacy_summary">Blocco dell\'app, screenshot</string>
-    <string name="category_about_summary">Versione e licenze</string>
     <string name="theme">Tema</string>
     <string name="app_lock">Blocca l\'app</string>
     <string name="app_lock_hint">Chiede impronta, volto o PIN all\'apertura e dopo un minuto fuori dall\'app.</string>
@@ -206,34 +187,22 @@
     <string name="hide_screens_hint">Blocca gli screenshot e nasconde l\'anteprima nelle app recenti.</string>
     <string name="app_version">Versione %1$s</string>
     <string name="about_components">Usa AndroidX, Jetpack Compose e Kotlin (licenza Apache 2.0) e Google ML Kit per la scansione e la lettura del testo.</string>
-    <string name="accent_rust">Ruggine</string>
-    <string name="accent_blue">Blu</string>
-    <string name="accent_plum">Prugna</string>
-    <string name="accent_green">Verde</string>
     <string name="lock_title">DocScan è bloccata</string>
     <string name="lock_unlock">Sblocca</string>
     <string name="lock_prompt_title">Sblocca DocScan</string>
     <string name="lock_prompt_subtitle">Usa impronta, volto o il blocco schermo</string>
     <string name="msg_lock_unavailable">Imposta un blocco schermo nel telefono per usare il blocco dell\'app</string>
     <string name="msg_lock_disabled">Il telefono non ha più un blocco schermo: blocco dell\'app spento</string>
-    <string name="accent_color">Colore</string>
-    <string name="card_style">Schede</string>
-    <string name="card_style_rounded">Arrotondate</string>
     <string name="page_scroll">Scorrimento pagine</string>
     <string name="page_scroll_horizontal">Orizzontale</string>
     <string name="page_scroll_vertical">Verticale</string>
-    <string name="card_style_underlined">Sottolineate</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
-    <string name="theme_system">Sistema</string>
     <string name="language">Lingua</string>
     <string name="language_italian">Italiano</string>
     <string name="language_english">English</string>
     <string name="export_folder">Cartella di esportazione</string>
     <string name="ask_every_time">Chiedi ogni volta</string>
-    <string name="pick_folder_hint">Tocca per scegliere una cartella</string>
-    <string name="change_folder_hint">Tocca per cambiarla</string>
-    <string name="reset">Azzera</string>
     <string name="no_folder_chosen">Nessuna cartella scelta</string>
     <string name="internal_storage">Memoria interna</string>
 

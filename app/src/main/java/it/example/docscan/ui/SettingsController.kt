@@ -2,10 +2,8 @@ package it.example.docscan.ui
 
 import android.net.Uri
 import it.example.docscan.R
-import it.example.docscan.data.AccentColor
 import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.AppSettings
-import it.example.docscan.data.CardStyle
 import it.example.docscan.data.PageScroll
 import it.example.docscan.data.SettingsStore
 import it.example.docscan.data.ThemeMode
@@ -26,10 +24,6 @@ class SettingsController(
     fun setLanguage(language: AppLanguage) = updateSettings { copy(language = language) }
 
     fun setThemeMode(mode: ThemeMode) = updateSettings { copy(themeMode = mode) }
-
-    fun setAccent(accent: AccentColor) = updateSettings { copy(accent = accent) }
-
-    fun setCardStyle(style: CardStyle) = updateSettings { copy(cardStyle = style) }
 
     fun setPageScroll(scroll: PageScroll) = updateSettings { copy(pageScroll = scroll) }
 

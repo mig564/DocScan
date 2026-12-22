@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import it.example.docscan.R
+import it.example.docscan.ui.BarIcon
 import it.example.docscan.data.PageEntry
 import it.example.docscan.ui.ConfirmDialog
 import it.example.docscan.ui.PageEditUi
@@ -122,7 +123,7 @@ fun PageEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BarIcon(Icons.Default.Close, stringResource(R.string.close_editor), !ui.saving, onClose)
+                BarIcon(Icons.Default.Close, stringResource(R.string.close_editor), onClose, enabled = !ui.saving)
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.edit_pages), fontSize = TextSubtitle, fontWeight = FontWeight.Medium, color = OnSurface)
                     Text(

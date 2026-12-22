@@ -80,17 +80,13 @@ class LibraryController(private val ctx: ControllerContext) {
     /** La selezione si annulla, perché potrebbe contenere documenti che non si vedono più. */
     fun setQuery(query: String) = ctx.updateLibrary { copy(query = query, selected = emptySet()) }
 
-    fun setFilter(folderId: String) = ctx.updateLibrary { copy(filter = folderId, selected = emptySet()) }
-
-    fun toggleEditing() = ctx.updateLibrary { copy(editing = !editing, selected = emptySet()) }
-
     fun openTrash() = ctx.state.update {
         it.copy(screen = Screen.TRASH, library = it.library.copy(selected = emptySet()))
     }
 
     fun startSelection(record: DocumentRecord) = ctx.state.update {
         it.copy(
-            library = it.library.copy(selected = setOf(record.id), editing = false),
+            library = it.library.copy(selected = setOf(record.id)),
             dialogs = it.dialogs.copy(actionsFor = null),
         )
     }
@@ -114,11 +110,15 @@ class LibraryController(private val ctx: ControllerContext) {
 
     fun toggleSortDirection() = ctx.updateLibrary { copy(sortAscending = !sortAscending) }
 
+    fun showFolderActions(folder: Folder) = ctx.updateDialogs { copy(folderActions = folder) }
+
+    fun hideFolderActions() = ctx.updateDialogs { copy(folderActions = null) }
+
     fun startFolderCreate() = ctx.updateDialogs { copy(creatingFolder = true) }
 
     fun cancelFolderCreate() = ctx.updateDialogs { copy(creatingFolder = false) }
 
-    fun startFolderRename(folder: Folder) = ctx.updateDialogs { copy(renamingFolder = folder) }
+    fun startFolderRename(folder: Folder) = ctx.updateDialogs { copy(folderActions = null, renamingFolder = folder) }
 
     fun cancelFolderRename() = ctx.updateDialogs { copy(renamingFolder = null) }
 
@@ -166,7 +166,7 @@ class LibraryController(private val ctx: ControllerContext) {
     fun askDeleteFolder(folder: Folder) {
         if (!canDeleteFolder(folder)) return
         val count = library.records.count { it.folderId == folder.id }
-        ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Folder(folder, count)) }
+        ctx.updateDialogs { copy(folderActions = null, confirmingDelete = DeleteRequest.Folder(folder, count)) }
     }
 
     /**
@@ -188,7 +188,6 @@ class LibraryController(private val ctx: ControllerContext) {
                     screen = if (wasOpen && it.screen == Screen.FOLDER) Screen.LIBRARY else it.screen,
                     library = it.library.copy(
                         folders = folders,
-                        filter = if (it.library.filter == folder.id) LibraryUi.FILTER_ALL else it.library.filter,
                         openFolder = if (wasOpen) null else it.library.openFolder,
                     ),
                     toast = strings.get(R.string.msg_folder_deleted),

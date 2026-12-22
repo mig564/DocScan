@@ -1,7 +1,6 @@
 package it.example.docscan.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,8 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +34,6 @@ import it.example.docscan.ui.theme.BottomBar
 import it.example.docscan.ui.theme.CornerRound
 import it.example.docscan.ui.theme.DangerText
 import it.example.docscan.ui.theme.OnSurface
-import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.OutlineSoft
 import it.example.docscan.ui.theme.Surface
@@ -62,7 +58,7 @@ fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Mod
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarButton(Icons.Default.Close, stringResource(R.string.clear_selection), OnSurfaceStrong, actions.onClear)
+            BarIcon(Icons.Default.Close, stringResource(R.string.clear_selection), actions.onClear)
             Spacer(Modifier.width(6.dp))
             Text(
                 text = pluralStringResource(R.plurals.selected_count, count, count),
@@ -73,20 +69,10 @@ fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Mod
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            BarButton(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), Accent, actions.onMove)
-            BarButton(Icons.Default.Share, stringResource(R.string.share), Accent, actions.onShare)
-            BarButton(Icons.Default.Delete, stringResource(R.string.delete), DangerText, actions.onDelete)
+            BarIcon(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), actions.onMove, tint = Accent)
+            BarIcon(Icons.Default.Share, stringResource(R.string.share), actions.onShare, tint = Accent)
+            BarIcon(Icons.Default.Delete, stringResource(R.string.delete), actions.onDelete, tint = DangerText)
         }
-    }
-}
-
-@Composable
-private fun BarButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.size(48.dp).clip(CornerRound).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(23.dp), tint)
     }
 }
 

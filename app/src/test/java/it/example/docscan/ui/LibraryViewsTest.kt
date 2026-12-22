@@ -2,106 +2,109 @@ package it.example.docscan.ui
 
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
-import it.example.docscan.data.FolderKey
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Mensole della libreria e ordinamento dei documenti nella cartella aperta: decidono cosa vede
- * l'utente e in che ordine, e un errore qui non fa crashare nulla.
+ * Gruppi dell'elenco iniziale e ordine dei documenti nella cartella aperta: decidono
+ * cosa vede l'utente e in che ordine, e un errore qui non fa crashare nulla.
  */
 class LibraryViewsTest {
 
-    private val now = 100L * 24 * 60 * 60 * 1000
-    private val day = 24L * 60 * 60 * 1000
+    private val zone = TimeZone.getTimeZone("Europe/Rome")
+
+    private fun at(year: Int, month: Int, day: Int, hour: Int = 12, minute: Int = 0): Long =
+        Calendar.getInstance(zone, Locale.ITALY).apply {
+            clear()
+            set(year, month - 1, day, hour, minute)
+        }.timeInMillis
+
+    // Mercoledì.
+    private val now = at(2026, 12, 23, 10)
 
     private val invoices = Folder("fatture", "", 0, "folder_invoices")
     private val cards = Folder("carte", "", 1, "folder_cards")
 
-    private fun doc(id: String, title: String, folder: Folder, ageDays: Long) = DocumentRecord(
+    private fun doc(id: String, title: String, folder: Folder, createdAt: Long) = DocumentRecord(
         id = id,
         title = title,
         folderId = folder.id,
-        createdAtEpochMs = now - ageDays * day,
+        createdAtEpochMs = createdAt,
         pageFiles = listOf("$id.p0.enc"),
     )
 
-    private val old = doc("1", "bolletta luce", invoices, ageDays = 30)
-    private val recent = doc("2", "Fattura Acme", invoices, ageDays = 1)
-    private val card = doc("3", "carta identità", cards, ageDays = 2)
+    private val old = doc("1", "bolletta luce", invoices, at(2026, 11, 20))
+    private val recent = doc("2", "Fattura Acme", invoices, at(2026, 12, 23, 9))
+    private val card = doc("3", "carta identità", cards, at(2026, 12, 21, 0, 5))
 
     private val library = LibraryUi(folders = listOf(invoices, cards), records = listOf(old, recent, card))
 
+    private fun LibraryUi.groups(locale: Locale = Locale.ITALY) = documentGroups(now, locale, zone)
+
+    private fun List<DocumentGroup>.ids() = map { group -> group.kind to group.docs.map { it.id } }
+
     @Test
-    fun `senza filtro le recenti vengono prima delle cartelle`() {
-        val shelves = library.shelves(now)
-        assertEquals(listOf(FolderKey.RECENT, "fatture", "carte"), shelves.map { it.folder.id })
-        assertEquals(setOf("2", "3"), shelves.first().docs.map { it.id }.toSet())
+    fun `oggi, questa settimana e poi un gruppo per mese`() {
+        assertEquals(
+            listOf(
+                GroupKind.TODAY to listOf("2"),
+                GroupKind.THIS_WEEK to listOf("3"),
+                GroupKind.MONTH to listOf("1"),
+            ),
+            library.groups().ids(),
+        )
+        assertEquals(at(2026, 11, 1, 0), library.groups().last().monthStartMs)
     }
 
     @Test
-    fun `se tutti i documenti sono recenti la mensola delle recenti non c'è`() {
-        val young = library.copy(records = listOf(recent, card))
-        assertEquals(listOf("fatture", "carte"), young.shelves(now).map { it.folder.id })
+    fun `la settimana comincia nel giorno della lingua scelta`() {
+        // Domenica: in Italia è la settimana prima, negli Stati Uniti è questa.
+        val sunday = library.copy(records = listOf(doc("4", "a", cards, at(2026, 12, 20))))
+        assertEquals(GroupKind.MONTH, sunday.groups(Locale.ITALY).single().kind)
+        assertEquals(GroupKind.THIS_WEEK, sunday.groups(Locale.US).single().kind)
     }
 
     @Test
-    fun `se le recenti sono proprio i documenti di una cartella la mensola non c'è`() {
-        // Le recenti sono la sola carta, e la cartella "carte" contiene solo lei.
-        val oldInvoice = doc("4", "bolletta gas", invoices, ageDays = 40)
-        val onlyCardRecent = library.copy(records = listOf(old, oldInvoice, card))
-        assertEquals(listOf("fatture", "carte"), onlyCardRecent.shelves(now).map { it.folder.id })
+    fun `mesi uguali di anni diversi restano separati`() {
+        val records = listOf(
+            doc("4", "a", cards, at(2025, 11, 20)),
+            doc("5", "b", cards, at(2026, 11, 3)),
+            old,
+        )
+        assertEquals(
+            listOf(GroupKind.MONTH to listOf("1", "5"), GroupKind.MONTH to listOf("4")),
+            library.copy(records = records).groups().ids(),
+        )
     }
 
     @Test
-    fun `le cartelle vuote compaiono solo in modalita modifica`() {
-        val empty = Folder("contratti", "", 2, "folder_contracts")
-        val withEmpty = library.copy(folders = library.folders + empty)
-        assertTrue(withEmpty.shelves(now).none { it.folder.id == "contratti" })
-        assertTrue(withEmpty.copy(editing = true).shelves(now).any { it.folder.id == "contratti" })
+    fun `una data nel futuro conta come oggi`() {
+        val ahead = library.copy(records = listOf(doc("4", "a", cards, at(2027, 1, 5))))
+        assertEquals(GroupKind.TODAY, ahead.groups().single().kind)
     }
 
     @Test
-    fun `con un filtro resta solo quella cartella, anche se vuota`() {
-        val shelves = library.copy(filter = "carte").shelves(now)
-        assertEquals(listOf("carte"), shelves.map { it.folder.id })
-
-        val empty = Folder("contratti", "", 2, "folder_contracts")
-        val onEmpty = library.copy(folders = library.folders + empty, filter = "contratti").shelves(now)
-        assertEquals(listOf("contratti"), onEmpty.map { it.folder.id })
+    fun `la ricerca da un unico gruppo di risultati, o nessuno`() {
+        assertEquals(listOf(GroupKind.RESULTS to listOf("2")), library.copy(query = "fattura").groups().ids())
+        assertTrue(library.copy(query = "inesistente").groups().isEmpty())
     }
 
     @Test
-    fun `la ricerca da un'unica mensola di esiti, o nessuna`() {
-        val found = library.copy(query = "fattura").shelves(now)
-        assertEquals(listOf(FolderKey.SEARCH_RESULTS), found.map { it.folder.id })
-        assertEquals(listOf("2"), found.single().docs.map { it.id })
-
-        assertTrue(library.copy(query = "inesistente").shelves(now).isEmpty())
-    }
-
-    @Test
-    fun `la ricerca rispetta il filtro`() {
-        assertTrue(library.copy(query = "carta", filter = "fatture").shelves(now).isEmpty())
-    }
-
-    @Test
-    fun `aperta, la mensola degli esiti resta dentro il filtro`() {
-        val filtered = library.copy(query = "a", filter = "carte")
-        val shelf = filtered.shelves(now).single()
-        assertEquals(listOf("3"), shelf.docs.map { it.id })
-        // Aprendola si vedono gli stessi documenti, non gli esiti di tutte le cartelle.
-        assertEquals(listOf("3"), filtered.copy(openFolder = shelf.folder).folderDocuments(now).map { it.id })
+    fun `archivio vuoto, nessun gruppo`() {
+        assertTrue(library.copy(records = emptyList()).groups().isEmpty())
     }
 
     @Test
     fun `nella cartella l'ordine per nome ignora le maiuscole`() {
         val open = library.copy(openFolder = invoices, sortField = SortField.NAME, sortAscending = true)
-        assertEquals(listOf("bolletta luce", "Fattura Acme"), open.folderDocuments(now).map { it.title })
+        assertEquals(listOf("bolletta luce", "Fattura Acme"), open.folderDocuments().map { it.title })
         assertEquals(
             listOf("Fattura Acme", "bolletta luce"),
-            open.copy(sortAscending = false).folderDocuments(now).map { it.title },
+            open.copy(sortAscending = false).folderDocuments().map { it.title },
         )
     }
 
@@ -114,19 +117,12 @@ class LibraryViewsTest {
     @Test
     fun `per data, i piu recenti in cima`() {
         val open = library.copy(openFolder = invoices)
-        assertEquals(listOf("2", "1"), open.folderDocuments(now).map { it.id })
-    }
-
-    @Test
-    fun `la mensola virtuale delle recenti si apre come una cartella`() {
-        val recentFolder = library.shelves(now).first().folder
-        val docs = library.copy(openFolder = recentFolder).folderDocuments(now)
-        assertEquals(setOf("2", "3"), docs.map { it.id }.toSet())
+        assertEquals(listOf("2", "1"), open.folderDocuments().map { it.id })
     }
 
     @Test
     fun `ultima modifica ordina per data di modifica e, se manca, di creazione`() {
-        // Creata 30 giorni fa ma modificata oggi: con l'ordine crescente va in fondo.
+        // Creata un mese fa ma modificata adesso: con l'ordine crescente va in fondo.
         val touched = old.copy(modifiedAtEpochMs = now)
         val open = library.copy(
             records = listOf(touched, recent),
@@ -134,6 +130,6 @@ class LibraryViewsTest {
             sortField = SortField.MODIFIED,
             sortAscending = true,
         )
-        assertEquals(listOf("2", "1"), open.folderDocuments(now).map { it.id })
+        assertEquals(listOf("2", "1"), open.folderDocuments().map { it.id })
     }
 }

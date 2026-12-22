@@ -103,11 +103,7 @@ internal fun ExportSheet(
 
                 ExportStage.FOLDERS -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BackButton(
-                            onClick = onBackToDestinations,
-                            size = 38.dp,
-                            iconSize = 21.dp,
-                        )
+                        BackButton(onClick = onBackToDestinations)
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(stringResource(R.string.choose_folder), fontSize = TextTitle, color = OnSurface)

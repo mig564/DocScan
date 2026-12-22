@@ -8,15 +8,6 @@ import java.util.Locale
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
-/** Colore d'accento. Nessuno è vicino al rosso, che resta solo per l'eliminazione. */
-enum class AccentColor { RUST, BLUE, PLUM, GREEN }
-
-/**
- * Aspetto delle carte: con angoli tondi su fondo pieno, o senza contenitore e
- * separate da un filetto.
- */
-enum class CardStyle { ROUNDED, UNDERLINED }
-
 /** Lingua dell'interfaccia. Le parole che l'estrattore cerca nei documenti restano italiane. */
 enum class AppLanguage(val tag: String?) {
     SYSTEM(null),
@@ -46,8 +37,6 @@ enum class PageScroll { HORIZONTAL, VERTICAL }
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: AccentColor = AccentColor.RUST,
-    val cardStyle: CardStyle = CardStyle.UNDERLINED,
     val pageScroll: PageScroll = PageScroll.HORIZONTAL,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val defaultFolderUri: String? = null,
@@ -72,8 +61,6 @@ class SettingsStore(private val context: Context) {
 
     companion object {
         private const val KEY_THEME = "theme_mode"
-        private const val KEY_ACCENT = "accent_color"
-        private const val KEY_CARD_STYLE = "card_style"
         private const val KEY_PAGE_SCROLL = "page_scroll"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_FOLDER_URI = "default_folder_uri"
@@ -84,8 +71,6 @@ class SettingsStore(private val context: Context) {
 
     fun load(): AppSettings = AppSettings(
         themeMode = enumPref(KEY_THEME, ThemeMode.SYSTEM),
-        accent = enumPref(KEY_ACCENT, AccentColor.RUST),
-        cardStyle = enumPref(KEY_CARD_STYLE, CardStyle.UNDERLINED),
         pageScroll = enumPref(KEY_PAGE_SCROLL, PageScroll.HORIZONTAL),
         language = enumPref(KEY_LANGUAGE, AppLanguage.SYSTEM),
         defaultFolderUri = prefs.getString(KEY_FOLDER_URI, null),
@@ -103,8 +88,6 @@ class SettingsStore(private val context: Context) {
     fun save(settings: AppSettings) {
         prefs.edit {
             putString(KEY_THEME, settings.themeMode.name)
-            putString(KEY_ACCENT, settings.accent.name)
-            putString(KEY_CARD_STYLE, settings.cardStyle.name)
             putString(KEY_PAGE_SCROLL, settings.pageScroll.name)
             putString(KEY_LANGUAGE, settings.language.name)
             putString(KEY_FOLDER_URI, settings.defaultFolderUri)

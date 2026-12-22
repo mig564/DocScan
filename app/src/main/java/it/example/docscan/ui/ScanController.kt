@@ -141,7 +141,6 @@ class ScanController(
                 ),
                 library = it.library.copy(
                     selected = emptySet(),
-                    editing = false,
                     openDoc = null,
                     openFolder = null,
                 ),

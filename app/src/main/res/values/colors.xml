@@ -7,6 +7,6 @@
   Il fondo dell'icona è un disegno e sta in drawable/ic_launcher_background.xml.
 -->
 <resources>
-    <color name="surface">#FAFAF9</color>
-    <color name="surface_dark">#1C1C1B</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_dark">#1C1D20</color>
 </resources>

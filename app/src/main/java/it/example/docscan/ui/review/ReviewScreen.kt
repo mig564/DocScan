@@ -75,7 +75,7 @@ import it.example.docscan.data.Folder as DocFolder
 import it.example.docscan.data.Images
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.ExportStage
-import it.example.docscan.ui.PaperThumb
+import it.example.docscan.ui.MissingPage
 import it.example.docscan.ui.PendingScan
 import it.example.docscan.ui.pendingPageLabel
 import it.example.docscan.ui.theme.CornerMedium
@@ -393,7 +393,7 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                PaperThumb(pending.kind, Modifier.fillMaxSize())
+                MissingPage(Modifier.fillMaxSize())
             }
         }
 

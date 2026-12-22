@@ -1,5 +1,5 @@
 package it.example.docscan.ui.library
-
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -10,12 +10,9 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,21 +28,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -55,99 +46,82 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import it.example.docscan.ui.SelectionActions
-import it.example.docscan.ui.SelectionBar
-import it.example.docscan.ui.SelectionMark
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.DocumentRepository
-import it.example.docscan.data.Folder as DocFolder
-import it.example.docscan.data.FolderKey
+import it.example.docscan.data.Folder
 import it.example.docscan.ui.BackButton
-import it.example.docscan.ui.LibraryFilter
+import it.example.docscan.ui.BarIcon
+import it.example.docscan.ui.DocumentGroup
+import it.example.docscan.ui.DocumentRow
+import it.example.docscan.ui.GroupKind
 import it.example.docscan.ui.LibraryUi
-import it.example.docscan.ui.PaperThumb
-import it.example.docscan.ui.Shelf
+import it.example.docscan.ui.SelectionActions
+import it.example.docscan.ui.SelectionBar
+import it.example.docscan.ui.appLocale
+import it.example.docscan.ui.documentGroups
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
+import it.example.docscan.ui.theme.Accent
+import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.BottomBar
 import it.example.docscan.ui.theme.BottomFade
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.CornerRound
-import it.example.docscan.ui.theme.CornerSmall
-import it.example.docscan.ui.theme.DangerContainer
-import it.example.docscan.ui.theme.DangerText
-import it.example.docscan.ui.theme.Accent
-import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.OnAccent
-import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceFaint
-import it.example.docscan.ui.theme.OnSurfaceGhost
+import it.example.docscan.ui.theme.OnSurfaceMid
 import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.Outline
-import it.example.docscan.ui.theme.OutlineDashed
 import it.example.docscan.ui.theme.OutlineSoft
-import it.example.docscan.data.CardStyle
-import it.example.docscan.ui.theme.LocalCardStyle
-import it.example.docscan.ui.theme.PaperStack1
-import it.example.docscan.ui.theme.PaperStack2
 import it.example.docscan.ui.theme.Surface
-import it.example.docscan.ui.theme.SurfaceContainer
-import it.example.docscan.ui.theme.SurfaceHigh
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextDisplay
 import it.example.docscan.ui.theme.TextLabel
-import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.WarnContainer
 import it.example.docscan.ui.theme.WarnText
 
 @Composable
 fun LibraryScreen(
     library: LibraryUi,
-    shelves: List<Shelf>,
+    loadThumb: suspend (DocumentRecord) -> Bitmap?,
     onQueryChange: (String) -> Unit,
-    onFilterChange: (String) -> Unit,
-    onToggleEditing: () -> Unit,
     onOpenDocument: (DocumentRecord) -> Unit,
-    onDeleteFolder: (DocFolder) -> Unit,
-    onMoveFolder: (DocFolder, Int) -> Unit,
-    onRenameFolder: (DocFolder) -> Unit,
-    onPurgeUnreadable: () -> Unit,
-    onCreateFolder: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenFolder: (DocFolder) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
+    onOpenFolder: (Folder) -> Unit,
+    onFolderActions: (Folder) -> Unit,
+    onCreateFolder: () -> Unit,
+    onPurgeUnreadable: () -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleSelected: (DocumentRecord) -> Unit,
     selectionActions: SelectionActions,
     onOpenTrash: () -> Unit,
     onScan: () -> Unit,
 ) {
     val selecting = library.selected.isNotEmpty()
-    val totalPages = library.records.sumOf { it.pageCount }
     // Vero quando la tastiera occupa spazio, e l'inset è l'unico dato affidabile.
     // Si legge dentro un derivedStateOf perché durante l'animazione cambia a
     // ogni fotogramma: letto direttamente, ricomporrebbe tutta la schermata
@@ -182,114 +156,89 @@ fun LibraryScreen(
         keyboard?.hide()
     }
 
+    // Riletta a ogni rientro: l'app può restare aperta per giorni, e "Oggi" cambia.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LifecycleResumeEffect(Unit) {
+        now = System.currentTimeMillis()
+        onPauseOrDispose { }
+    }
+    val locale = appLocale()
+    val groups = remember(library.records, library.query, now, locale) { library.documentGroups(now, locale) }
+    val foldersById = remember(library.folders) { library.folders.associateBy { it.id } }
+
     Box(Modifier.fillMaxSize().background(Surface)) {
         Column(Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = !searching,
-            enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(140)) + fadeOut(tween(90)),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                visible = !searching,
+                enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(140)) + fadeOut(tween(90)),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.library_title), fontSize = TextDisplay, color = OnSurface)
-                    Text(
-                        text = stringResource(
-                            R.string.library_subtitle,
-                            pluralStringResource(R.plurals.scan_count, library.records.size, library.records.size),
-                            pluralStringResource(R.plurals.page_count, totalPages, totalPages),
-                        ),
-                        fontSize = TextLabel,
-                        color = OnSurfaceFaint,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                EditToggle(editing = library.editing, onClick = onToggleEditing)
-                Spacer(Modifier.width(6.dp))
-                // Ancorato al bordo, così la pillola "Fine" si allarga verso
-                // sinistra e l'ingranaggio resta fermo.
-                SettingsButton(enabled = !library.editing, onClick = onOpenSettings)
-            }
-        }
-
-        if (library.unreadable.isNotEmpty()) {
-            UnreadableBanner(library.unreadable.size, onPurgeUnreadable)
-        }
-
-        SearchField(library.query, searching, onQueryChange, ::exitSearch)
-
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(
-                bottom = if (selecting || (!imeVisible && library.query.isBlank())) 108.dp else 24.dp,
-            ),
-        ) {
-
-            item {
-                val chips = listOf(LibraryUi.FILTER_ALL to stringResource(R.string.filter_all)) +
-                    library.folders.map { it.id to folderName(it) }
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        if (LocalCardStyle.current == CardStyle.ROUNDED) 8.dp else 16.dp,
-                    ),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    chips.forEach { (id, label) ->
-                        LibraryFilter(
-                            label = label,
-                            selected = library.filter == id,
-                            onClick = { onFilterChange(id) },
+                    Text(
+                        text = stringResource(R.string.library_title),
+                        fontSize = TextDisplay,
+                        color = OnSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    BarIcon(Icons.Default.Settings, stringResource(R.string.settings), onOpenSettings)
+                }
+            }
+
+            if (library.unreadable.isNotEmpty()) {
+                UnreadableBanner(library.unreadable.size, onPurgeUnreadable)
+            }
+
+            SearchField(library.query, searching, onQueryChange, ::exitSearch)
+
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = if (searching && !selecting) 24.dp else 108.dp),
+            ) {
+                if (library.loaded && library.query.isBlank()) {
+                    item(key = "folders") {
+                        FolderStrip(
+                            folders = library.folders,
+                            records = library.records,
+                            loadThumb = loadThumb,
+                            onOpen = onOpenFolder,
+                            onActions = onFolderActions,
+                            onCreate = onCreateFolder,
                         )
                     }
                 }
-            }
 
-            // Il messaggio generale compare solo quando non c'è nulla da
-            // mostrare. Se c'è una mensola vuota, lo dice lei, con il nome della
-            // cartella. Prima del caricamento non compare, perché l'archivio
-            // non è ancora stato letto.
-            if (library.loaded && shelves.isEmpty() && !library.editing) {
-                item { EmptyState(library.query.isNotBlank()) }
-            }
+                // Prima del caricamento il messaggio non compare, perché l'archivio
+                // non è ancora stato letto.
+                if (library.loaded && groups.isEmpty()) {
+                    item(key = "empty") { EmptyState(library.query.isNotBlank()) }
+                }
 
-            shelves.forEach { (folder, docs) ->
-                item(key = folder.id) {
-                    ShelfRow(
-                        folder = folder,
-                        docs = docs,
-                        editing = library.editing &&
-                            folder.id != FolderKey.RECENT &&
-                            folder.id != FolderKey.SEARCH_RESULTS,
-                        selected = library.selected,
-                        onOpenDocument = if (selecting) onToggleSelected else onOpenDocument,
-                        onDocumentActions = if (selecting) onToggleSelected else onDocumentActions,
-                        onOpenFolder = { onOpenFolder(folder) },
-                        onRename = { onRenameFolder(folder) },
-                        onDelete = if (folder.id != DocumentRepository.FOLDER_UNSORTED) {
-                            { onDeleteFolder(folder) }
-                        } else null,
-                        onMoveUp = { onMoveFolder(folder, -1) },
-                        onMoveDown = { onMoveFolder(folder, 1) },
-                    )
+                groups.forEach { group ->
+                    item(key = group.key, contentType = "group") { GroupLabel(group) }
+                    items(group.docs, key = { it.id }, contentType = { "document" }) { doc ->
+                        DocumentRow(
+                            doc = doc,
+                            detail = stringResource(
+                                R.string.document_detail,
+                                foldersById[doc.folderId]?.let { folderName(it) }.orEmpty(),
+                                doc.pageLabel(),
+                            ),
+                            showFolder = true,
+                            selected = if (selecting) doc.id in library.selected else null,
+                            loadThumb = loadThumb,
+                            onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
+                            onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
+                        )
+                    }
+                }
+
+                if (library.trash.isNotEmpty() && !searching && !selecting) {
+                    item(key = "trash") { TrashRow(library.trash.size, onOpenTrash) }
                 }
             }
-
-            if (library.editing) {
-                item { NewFolderButton(onCreateFolder) }
-            }
-
-            if (library.trash.isNotEmpty() && !searching && !library.editing && !selecting) {
-                item { TrashRow(library.trash.size, onOpenTrash) }
-            }
-        }
-
         }
 
         // La barra scende appena si tocca la ricerca, con gli stessi tempi
@@ -316,50 +265,19 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun EditToggle(editing: Boolean, onClick: () -> Unit) {
-    if (editing) {
-        Box(
-            modifier = Modifier
-                .height(38.dp)
-                .clip(CornerRound)
-                .background(Accent)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.done), fontSize = TextLabel, fontWeight = FontWeight.Medium, color = OnAccent)
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CornerRound)
-                .background(AccentContainer)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.Edit, stringResource(R.string.manage_folders), Modifier.size(20.dp), OnAccentContainer)
-        }
-    }
-}
-
-@Composable
-private fun SettingsButton(enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CornerRound)
-            .border(1.dp, Outline, CornerRound)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Settings,
-            contentDescription = stringResource(R.string.settings),
-            modifier = Modifier.size(20.dp),
-            tint = if (enabled) OnSurfaceStrong else OnSurfaceGhost,
-        )
-    }
+private fun GroupLabel(group: DocumentGroup) {
+    Text(
+        text = when (group.kind) {
+            GroupKind.TODAY -> stringResource(R.string.group_today)
+            GroupKind.THIS_WEEK -> stringResource(R.string.group_this_week)
+            GroupKind.RESULTS -> stringResource(R.string.group_results)
+            GroupKind.MONTH -> formatDate(group.monthStartMs, "MMMMyyyy").replaceFirstChar { it.titlecase() }
+        },
+        fontSize = TextLabel,
+        fontWeight = FontWeight.Medium,
+        color = OnSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+    )
 }
 
 /**
@@ -416,7 +334,6 @@ private fun SearchField(
     onExit: () -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val hairline = Outline
 
     Row(
         modifier = Modifier
@@ -431,45 +348,25 @@ private fun SearchField(
             exit = shrinkHorizontally(tween(140)) + fadeOut(tween(90)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BackButton(
-                    onClick = onExit,
-                    size = 40.dp,
-                    iconSize = 22.dp,
-                )
+                BackButton(onClick = onExit)
                 Spacer(Modifier.width(4.dp))
             }
         }
 
-        val boxed = LocalCardStyle.current == CardStyle.ROUNDED
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(46.dp)
-                .then(
-                    if (boxed) {
-                        Modifier
-                            .clip(CornerRound)
-                            .background(SurfaceContainer)
-                            .padding(horizontal = 16.dp)
-                    } else {
-                        Modifier.drawBehind {
-                            val y = size.height - 1.dp.toPx()
-                            drawLine(
-                                color = hairline,
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = 1.dp.toPx(),
-                            )
-                        }
-                    },
-                ),
+                .height(44.dp)
+                .clip(CornerRound)
+                .background(AccentContainer)
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Default.Search, null, Modifier.size(20.dp), OnSurfaceVariant)
+            Icon(Icons.Default.Search, null, Modifier.size(20.dp), OnSurfaceMid)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
-                    Text(stringResource(R.string.search_hint), fontSize = TextBody, color = OnSurfaceVariant)
+                    Text(stringResource(R.string.search_hint), fontSize = TextBody, color = OnSurfaceMid)
                 }
                 BasicTextField(
                     value = query,
@@ -485,12 +382,12 @@ private fun SearchField(
             if (query.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(32.dp)
                         .clip(CornerMedium)
                         .clickable { onQueryChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Close, null, Modifier.size(16.dp), OnSurfaceVariant)
+                    Icon(Icons.Default.Close, stringResource(R.string.clear_search), Modifier.size(16.dp), OnSurfaceMid)
                 }
             }
         }
@@ -521,233 +418,10 @@ private fun EmptyState(searching: Boolean) {
 }
 
 @Composable
-private fun ShelfRow(
-    folder: DocFolder,
-    docs: List<DocumentRecord>,
-    editing: Boolean,
-    selected: Set<String>,
-    onOpenDocument: (DocumentRecord) -> Unit,
-    onDocumentActions: (DocumentRecord) -> Unit,
-    onOpenFolder: () -> Unit,
-    onRename: () -> Unit,
-    /** Null per le cartelle che non si possono eliminare, che quindi non mostrano il pulsante. */
-    onDelete: (() -> Unit)?,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-) {
-    Column(Modifier.padding(bottom = 6.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = folderName(folder),
-                fontSize = TextBody,
-                fontWeight = FontWeight.Medium,
-                color = OnSurface,
-                modifier = Modifier.clickable(enabled = !editing, onClick = onOpenFolder),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = docs.size.toString(),
-                fontSize = TextLabel,
-                color = OnSurfaceFaint,
-            )
-            Spacer(Modifier.weight(1f))
-            if (editing) {
-                SquareButton(Icons.Default.Edit, stringResource(R.string.rename_folder_action), onRename)
-                Spacer(Modifier.width(6.dp))
-                SquareButton(Icons.Default.KeyboardArrowUp, stringResource(R.string.move_up), onMoveUp)
-                Spacer(Modifier.width(6.dp))
-                SquareButton(Icons.Default.KeyboardArrowDown, stringResource(R.string.move_down), onMoveDown)
-                if (onDelete != null) {
-                    Spacer(Modifier.width(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .clip(CornerMedium)
-                            .background(DangerContainer)
-                            .clickable(onClick = onDelete)
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(Icons.Default.Delete, null, Modifier.size(17.dp), DangerText)
-                        Text(stringResource(R.string.delete), fontSize = TextLabel, fontWeight = FontWeight.Medium, color = DangerText)
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CornerMedium)
-                        .clickable(onClick = onOpenFolder),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        stringResource(R.string.open_folder, folderName(folder)),
-                        Modifier.size(20.dp),
-                        OnSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        if (docs.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 14.dp)
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .clip(CornerMedium)
-                    .border(1.dp, Outline, CornerMedium),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(R.string.folder_empty),
-                    fontSize = TextLabel,
-                    color = OnSurfaceFaint,
-                )
-            }
-        } else {
-            LazyRow(
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(docs.size) { i ->
-                    DocCard(
-                        doc = docs[i],
-                        selected = if (selected.isEmpty()) null else docs[i].id in selected,
-                        onClick = { onOpenDocument(docs[i]) },
-                        onLongClick = { onDocumentActions(docs[i]) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SquareButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CornerMedium)
-            .background(SurfaceHigh)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(18.dp), OnSurfaceStrong)
-    }
-}
-
-/** [selected] è null fuori dalla selezione. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DocCard(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val underlined = LocalCardStyle.current == CardStyle.UNDERLINED
-
-    // Con lo stile arrotondato le pagine stanno in un contenitore; con il
-    // sottolineato c'è solo un filetto sotto.
-    Column(
-        Modifier
-            .width(if (underlined) 104.dp else 118.dp)
-            .then(if (underlined) Modifier else Modifier.clip(CornerMedium).background(SurfaceHigh))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .semantics { if (selected != null) this.selected = selected }
-            .then(if (underlined) Modifier else Modifier.padding(7.dp)),
-    ) {
-        Box {
-            val shape = if (underlined) RectangleShape else CornerSmall
-            // I fogli dietro indicano quante pagine ha il documento: nessuno con
-            // una pagina, uno con due, due da tre in su. Una carta fronte e
-            // retro sta su un solo foglio A4 e conta come una pagina.
-            val sheets = if (doc.isSheet) 1 else doc.pageFiles.size
-            if (sheets >= 3) {
-                Box(
-                    Modifier
-                        .padding(start = 5.dp, top = 6.dp)
-                        .size(width = 104.dp, height = 132.dp)
-                        .clip(shape)
-                        .background(PaperStack2),
-                )
-            }
-            if (sheets >= 2) {
-                Box(
-                    Modifier
-                        .padding(start = 3.dp, top = 3.dp)
-                        .size(width = 104.dp, height = 132.dp)
-                        .clip(shape)
-                        .background(PaperStack1),
-                )
-            }
-            PaperThumb(
-                kind = doc.kind,
-                shape = shape,
-                modifier = Modifier.size(width = 104.dp, height = 138.dp),
-            )
-            if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd).padding(4.dp))
-        }
-        Text(
-            text = doc.title,
-            fontSize = TextLabel,
-            fontWeight = FontWeight.Medium,
-            color = OnSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 7.dp),
-        )
-        Text(
-            text = "${doc.pageLabel()} · ${formatDate(doc.createdAtEpochMs, "dMMM")}",
-            fontSize = TextMeta,
-            color = OnSurfaceFaint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (underlined) {
-            Box(
-                Modifier
-                    .padding(top = 8.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Outline),
-            )
-        }
-    }
-}
-
-@Composable
-private fun NewFolderButton(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 18.dp, vertical = 6.dp)
-            .fillMaxWidth()
-            .height(56.dp)
-            .clip(CornerMedium)
-            .border(1.dp, OutlineDashed, CornerMedium)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Default.CreateNewFolder, null, Modifier.size(22.dp), Accent)
-        Text(stringResource(R.string.new_folder), fontSize = TextBody, fontWeight = FontWeight.Medium, color = Accent)
-    }
-}
-
-@Composable
 private fun TrashRow(count: Int, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .padding(horizontal = 18.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth()
             .height(48.dp)
             .clip(CornerMedium)
@@ -762,8 +436,8 @@ private fun TrashRow(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ScanBar(onScan: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
+private fun ScanBar(onScan: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(20.dp).background(BottomFade))
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
         Box(

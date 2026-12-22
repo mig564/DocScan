@@ -26,6 +26,7 @@ class DocumentController(
 ) {
 
     private var readJob: Job? = null
+    private val thumbnails = Thumbnails(ctx.repo)
 
     private val repo get() = ctx.repo
     private val strings get() = ctx.strings
@@ -88,6 +89,11 @@ class DocumentController(
             )
         }
     }
+
+    suspend fun thumbnail(record: DocumentRecord): Bitmap? = thumbnails.load(record)
+
+    /** Ad app bloccata in memoria non restano pagine in chiaro. */
+    fun clearThumbnails() = thumbnails.clear()
 
     suspend fun pageBitmap(record: DocumentRecord, index: Int): Bitmap? = repo.pageBitmap(record, index)
 

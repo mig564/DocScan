@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,9 +48,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.FitMode
@@ -56,16 +60,18 @@ import it.example.docscan.data.PageScroll
 import it.example.docscan.ui.review.A4Sheet
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerRound
-import it.example.docscan.ui.theme.OnSurfaceVariant
+import it.example.docscan.ui.theme.OnPaper
 import it.example.docscan.ui.theme.PaperEdge
-import it.example.docscan.ui.theme.SurfaceDim
+import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
+import kotlin.math.roundToInt
 
 /** Larghezza divisa per altezza di un A4. */
 internal const val A4_RATIO = 210f / 297f
 private const val MAX_ZOOM = 4f
+private val PageMargin = 12.dp
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
 /**
@@ -75,6 +81,7 @@ private const val DOUBLE_TAP_ZOOM = 2.5f
  *
  * @param targetKey cambia a ogni salto, così si torna su [targetPage] anche se è la
  *   stessa di prima
+ * @param headerColor colore della barra in alto, che continua dietro l'inizio della pagina
  */
 @Composable
 fun PageViewer(
@@ -84,6 +91,7 @@ fun PageViewer(
     highlights: Map<Int, PageHighlights>,
     targetPage: Int?,
     targetKey: Any?,
+    headerColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val count = if (record.isSheet) 1 else record.pageCount
@@ -95,7 +103,8 @@ fun PageViewer(
         zoomedPage = if (on) index else zoomedPage.takeIf { it != index }
     }
 
-    Box(modifier.fillMaxSize().background(SurfaceDim)) {
+    Box(modifier.fillMaxSize().background(Surface).clipToBounds()) {
+        Box(Modifier.fillMaxWidth().height(64.dp).background(headerColor))
         val current: Int
         if (scroll == PageScroll.HORIZONTAL || record.isSheet) {
             val pager = rememberPagerState { count }
@@ -107,15 +116,11 @@ fun PageViewer(
             }
             HorizontalPager(
                 state = pager,
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                pageSpacing = 12.dp,
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !zoomed,
                 modifier = Modifier.fillMaxSize(),
             ) { index ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
-                }
+                PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
             }
             current = pager.currentPage
         } else {
@@ -128,13 +133,16 @@ fun PageViewer(
             }
             LazyColumn(
                 state = list,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(vertical = PageMargin),
+                verticalArrangement = Arrangement.spacedBy(PageMargin),
                 userScrollEnabled = !zoomed,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(count, key = { "page-$it" }) { index ->
-                    PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
+                    // La pagina ingrandita passa sopra le vicine.
+                    Box(Modifier.zIndex(if (zoomedPage == index) 1f else 0f)) {
+                        PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
+                    }
                 }
             }
             val first by remember { derivedStateOf { list.firstVisibleItemIndex } }
@@ -216,7 +224,7 @@ private fun PageContent(
                 )
                 if (highlights != null && highlights.quads.isNotEmpty()) HighlightLayer(highlights)
             } else {
-                Text(stringResource(R.string.decrypting), fontSize = TextLabel, color = OnSurfaceVariant)
+                Text(stringResource(R.string.decrypting), fontSize = TextLabel, color = OnPaper)
             }
         }
     }
@@ -260,24 +268,27 @@ private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Co
     // Se la pagina esce dalla vista ancora ingrandita, smette di bloccare lo scorrimento.
     DisposableEffect(Unit) { onDispose { if (scale > 1f) onZoomChange(false) } }
 
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val boxRatio = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
-            constraints.maxWidth.toFloat() / constraints.maxHeight
-        } else {
-            ratio
-        }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val place = PagePlacement.fit(
+            viewWidth = constraints.maxWidth.toFloat(),
+            viewHeight = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else null,
+            ratio = ratio,
+            margin = with(density) { PageMargin.toPx() },
+        )
+        fun Float.dp() = with(density) { this@dp.toDp() }
+
         Box(
             Modifier
-                .aspectRatio(ratio, matchHeightConstraintsFirst = ratio < boxRatio)
-                .clipToBounds()
-                .pointerInput(Unit) {
+                .size(place.viewWidth.dp(), place.viewHeight.dp())
+                .pointerInput(place) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         do {
                             val event = awaitPointerEvent()
                             if (event.changes.size > 1 || scale > 1f) {
                                 val newScale = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
-                                offset = if (newScale == 1f) Offset.Zero else clampOffset(offset + event.calculatePan(), newScale, size)
+                                offset = if (newScale == 1f) Offset.Zero else place.clamp(offset + event.calculatePan(), newScale)
                                 if (newScale != scale) {
                                     scale = newScale
                                     onZoomChange(scale > 1f)
@@ -287,7 +298,7 @@ private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Co
                         } while (event.changes.any { it.pressed })
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(place) {
                     detectTapGestures(
                         onDoubleTap = { tap ->
                             if (scale > 1f) {
@@ -295,28 +306,26 @@ private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Co
                                 offset = Offset.Zero
                             } else {
                                 scale = DOUBLE_TAP_ZOOM
-                                val center = Offset(size.width / 2f, size.height / 2f)
-                                offset = clampOffset((center - tap) * (DOUBLE_TAP_ZOOM - 1f), DOUBLE_TAP_ZOOM, size)
+                                offset = place.clamp((place.center - tap) * (DOUBLE_TAP_ZOOM - 1f), DOUBLE_TAP_ZOOM)
                             }
                             onZoomChange(scale > 1f)
                         },
                     )
-                }
-                .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    translationX = offset.x,
-                    translationY = offset.y,
-                ),
+                },
         ) {
-            content()
+            Box(
+                Modifier
+                    .offset { IntOffset(place.left.roundToInt(), place.top.roundToInt()) }
+                    .size(place.width.dp(), place.height.dp())
+                    .graphicsLayer(
+                        scaleX = scale,
+                        scaleY = scale,
+                        translationX = offset.x,
+                        translationY = offset.y,
+                    ),
+            ) {
+                content()
+            }
         }
     }
-}
-
-/** Limita lo spostamento della pagina ingrandita, così oltre il bordo non si vede mai il vuoto. */
-private fun clampOffset(offset: Offset, scale: Float, size: IntSize): Offset {
-    val maxX = size.width * (scale - 1f) / 2f
-    val maxY = size.height * (scale - 1f) / 2f
-    return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
 }

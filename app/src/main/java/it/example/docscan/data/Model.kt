@@ -3,7 +3,7 @@ package it.example.docscan.data
 import java.text.Normalizer
 import kotlinx.serialization.Serializable
 
-/** Decide quale segnaposto disegnare in anteprima. */
+/** Tipo di documento riconosciuto dal testo. */
 enum class DocKind { FORM, RECEIPT }
 
 @Serializable

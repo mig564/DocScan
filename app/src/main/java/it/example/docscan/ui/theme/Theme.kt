@@ -8,7 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import android.app.Activity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
@@ -16,12 +16,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.remember
-import it.example.docscan.data.AccentColor
-import it.example.docscan.data.CardStyle
 import it.example.docscan.data.ThemeMode
 
-private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
-    val t = tonesFor(accent, dark)
+private fun schemeFor(dark: Boolean): ColorScheme {
+    val t = tonesFor(dark)
     return if (dark) {
         darkColorScheme(
             primary = t.base,
@@ -79,8 +77,6 @@ private val DocScanTypography = Typography(
 @Composable
 fun DocScanTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    accent: AccentColor = AccentColor.RUST,
-    cardStyle: CardStyle = CardStyle.UNDERLINED,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -90,25 +86,23 @@ fun DocScanTheme(
     }
 
     // Senza questo, in tema scuro le icone di sistema restano scure e non si
-    // vedono.
+    // vedono. Solo quando cambia il tema: le schermate con la barra colorata
+    // scelgono da sé il colore delle icone, e LaunchedEffect partirebbe dopo di loro.
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
+        DisposableEffect(view, dark) {
             val window = (view.context as Activity).window
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !dark
                 isAppearanceLightNavigationBars = !dark
             }
+            onDispose { }
         }
     }
 
-    val scheme = remember(accent, dark) { schemeFor(accent, dark) }
+    val scheme = remember(dark) { schemeFor(dark) }
 
-    CompositionLocalProvider(
-        LocalDarkTheme provides dark,
-        LocalAccent provides accent,
-        LocalCardStyle provides cardStyle,
-    ) {
+    CompositionLocalProvider(LocalDarkTheme provides dark) {
         MaterialTheme(
             colorScheme = scheme,
             typography = DocScanTypography,

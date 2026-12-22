@@ -1,5 +1,4 @@
 package it.example.docscan.ui.detail
-
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.example.docscan.R
@@ -38,21 +37,19 @@ import it.example.docscan.data.PageScroll
 import it.example.docscan.ocr.DocumentSearch
 import it.example.docscan.ocr.PageText
 import it.example.docscan.ocr.SearchResult
-import it.example.docscan.ui.BackButton
-import it.example.docscan.ui.formatDate
-import it.example.docscan.ui.pageLabel
+import it.example.docscan.ui.BarIcon
+import it.example.docscan.ui.FolderBar
 import it.example.docscan.ui.theme.CornerMedium
-import it.example.docscan.ui.theme.OnSurface
+import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.OnSurfaceStrong
-import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.OutlineSoft
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.SurfaceContainer
 import it.example.docscan.ui.theme.TextLabel
-import it.example.docscan.ui.theme.TextSubtitle
 import it.example.docscan.ui.theme.ToastAccent
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
+import it.example.docscan.ui.theme.folderColor
 
 @Composable
 fun DetailScreen(
@@ -128,31 +125,40 @@ fun DetailScreen(
                     onPrevious = { if (hits.isNotEmpty()) hitIndex = (hitIndex - 1 + hits.size) % hits.size },
                     onNext = { if (hits.isNotEmpty()) hitIndex = (hitIndex + 1) % hits.size },
                     onClose = closeSearch,
+                    modifier = Modifier.statusBarsPadding(),
                 )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
             } else {
-                DetailTopBar(
-                    record = record,
-                    menuOpen = menuOpen,
-                    onBack = onBack,
-                    onSearch = { searching = true },
-                    onMenu = { menuOpen = it },
-                ) {
-                    DocumentMenu(
-                        expanded = menuOpen,
-                        onDismiss = { menuOpen = false },
-                        textAvailable = record.textRead,
-                        onOpenWith = onOpenWith,
-                        onShare = onShare,
-                        onRename = onRename,
-                        onMove = onMove,
-                        onEditPages = onEditPages,
-                        onText = showText,
-                        onInfo = { infoOpen = true },
-                        onDelete = onDelete,
+                FolderBar(record.folderId, record.title, onBack) {
+                    BarIcon(
+                        icon = Icons.Default.Search,
+                        description = stringResource(R.string.search_in_document),
+                        onClick = { searching = true },
+                        tint = OnFolder,
                     )
+                    Box {
+                        BarIcon(
+                            icon = Icons.Default.MoreVert,
+                            description = stringResource(R.string.more_actions),
+                            onClick = { menuOpen = !menuOpen },
+                            tint = OnFolder,
+                        )
+                        DocumentMenu(
+                            expanded = menuOpen,
+                            onDismiss = { menuOpen = false },
+                            textAvailable = record.textRead,
+                            onOpenWith = onOpenWith,
+                            onShare = onShare,
+                            onRename = onRename,
+                            onMove = onMove,
+                            onEditPages = onEditPages,
+                            onText = showText,
+                            onInfo = { infoOpen = true },
+                            onDelete = onDelete,
+                        )
+                    }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
 
             PageViewer(
                 record = record,
@@ -161,6 +167,7 @@ fun DetailScreen(
                 highlights = highlights,
                 targetPage = currentHit?.page,
                 targetKey = if (searching) hitIndex to query else null,
+                headerColor = if (searching) Surface else folderColor(record.folderId),
                 modifier = Modifier.weight(1f),
             )
 
@@ -203,48 +210,6 @@ fun DetailScreen(
     }
     if (infoOpen) {
         InfoSheet(record, folderName, loadPdfSize, onDismiss = { infoOpen = false })
-    }
-}
-
-@Composable
-private fun DetailTopBar(
-    record: DocumentRecord,
-    menuOpen: Boolean,
-    onBack: () -> Unit,
-    onSearch: () -> Unit,
-    onMenu: (Boolean) -> Unit,
-    menu: @Composable () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .padding(start = 8.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        BackButton(onClick = onBack)
-        Column(Modifier.weight(1f).padding(start = 6.dp)) {
-            Text(
-                text = record.title,
-                fontSize = TextSubtitle,
-                fontWeight = FontWeight.Medium,
-                color = OnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(R.string.detail_subtitle, record.pageLabel(), formatDate(record.createdAtEpochMs, "dMMMyyyy")),
-                fontSize = TextLabel,
-                color = OnSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        BarIcon(Icons.Default.Search, stringResource(R.string.search_in_document), true, onSearch)
-        Box {
-            BarIcon(Icons.Default.MoreVert, stringResource(R.string.more_actions), true) { onMenu(!menuOpen) }
-            menu()
-        }
     }
 }
 
