@@ -9,7 +9,8 @@
 .externalNativeBuild
 .cxx
 
-# chiavi di firma: non devono mai finire nel repository
+# Chiavi di firma: non vanno mai nel repository
 *.jks
 *.keystore
 keystore.properties
+.kotlin

@@ -30,11 +30,9 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Le informazioni del documento, da leggere. Quello che i metadati non
- * registrano si omette: il tipo di PDF nella riga del PDF e la riga
- * dell'ultima modifica.
+ * Le informazioni del documento, in sola lettura.
  *
- * @param loadPdfSize dimensione del PDF; si chiede solo ad apertura del pannello
+ * @param loadPdfSize dimensione del PDF, chiesta solo all'apertura del pannello
  */
 @Composable
 fun InfoSheet(
@@ -48,12 +46,8 @@ fun InfoSheet(
     LaunchedEffect(record) { pdfSize = loadPdfSize() }
 
     val size = pdfSize?.let { Formatter.formatShortFileSize(context, it) }
-    val type = when (record.pdfHasText) {
-        true -> stringResource(R.string.info_pdf_text)
-        false -> stringResource(R.string.info_pdf_images)
-        null -> null
-    }
-    val pdf = listOfNotNull(size, type).joinToString(" · ").ifEmpty { "—" }
+    val type = stringResource(if (record.pdfHasText) R.string.info_pdf_text else R.string.info_pdf_images)
+    val pdf = listOfNotNull(size, type).joinToString(" · ")
 
     BottomSheet(onDismiss = onDismiss) {
         Text(
@@ -70,7 +64,7 @@ fun InfoSheet(
             stringResource(
                 when {
                     !record.textRead -> R.string.info_text_not_read
-                    // Letto ma senza nulla trovato, come una foto o una pagina bianca.
+                    // Letto, ma senza testo, come una foto o una pagina bianca.
                     record.searchText.isBlank() -> R.string.info_text_empty
                     else -> R.string.info_text_read
                 },
@@ -78,14 +72,13 @@ fun InfoSheet(
         )
         InfoRow(stringResource(R.string.info_folder), folderName)
         InfoRow(stringResource(R.string.info_created), formatDate(record.createdAtEpochMs, DATE_TIME))
-        record.modifiedAtEpochMs?.let {
-            InfoRow(stringResource(R.string.info_modified), formatDate(it, DATE_TIME))
-        }
+        InfoRow(stringResource(R.string.info_modified), formatDate(record.modifiedAtEpochMs, DATE_TIME))
     }
 }
 
 private const val DATE_TIME = "dMMMyyyyHHmm"
 
+/** Una riga del pannello: a sinistra il nome del dato, a destra il valore. */
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(

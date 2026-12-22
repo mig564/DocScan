@@ -19,14 +19,20 @@ class SettingsController(
 ) {
 
     /**
-     * Carica le impostazioni salvate. Sincrona: il tema serve prima del primo
-     * frame, altrimenti l'app lampeggerebbe in chiaro prima di passare allo scuro.
+     * Carica le impostazioni salvate in modo sincrono, perché il tema serve
+     * prima del primo frame. Altrimenti l'app comparirebbe chiara per un
+     * istante prima di passare al tema scuro.
      */
     fun load() = ctx.state.update { it.copy(settings = store.load()) }
 
+    /** Apre la schermata delle impostazioni. */
     fun openSettings() = ctx.updateDialogs { copy(showSettings = true) }
 
+    /** Chiude la schermata delle impostazioni. */
     fun closeSettings() = ctx.updateDialogs { copy(showSettings = false) }
+
+    // Ogni funzione set… cambia una sola impostazione e la salva subito.
+    // L'interfaccia si aggiorna perché legge le impostazioni dallo stato.
 
     fun setLanguage(language: AppLanguage) = updateSettings { copy(language = language) }
 
@@ -43,9 +49,9 @@ class SettingsController(
     fun setPdfMethod(method: PdfMethod) = updateSettings { copy(pdfMethod = method) }
 
     /**
-     * Accende o spegne il blocco. Per accenderlo l'Activity deve aver già
-     * verificato che l'utente sa sbloccare il telefono: un blocco che non si
-     * riesce a togliere chiuderebbe fuori dal proprio archivio.
+     * Accende o spegne il blocco. Prima di accenderlo l'Activity verifica che
+     * l'utente sappia sbloccare il telefono, perché un blocco impossibile da
+     * superare lo chiuderebbe fuori dal suo archivio.
      */
     fun setAppLock(on: Boolean) = updateSettings { copy(appLock = on) }
 
@@ -63,13 +69,14 @@ class SettingsController(
      */
     fun clearDefaultFolder() = updateSettings { copy(defaultFolderUri = null, defaultFolderLabel = null) }
 
-    /** Cartella fissa per le esportazioni, o null: allora si apre il selettore. */
+    /** Cartella fissa per le esportazioni, o null se ogni volta si apre il selettore. */
     fun defaultFolderUri(): String? = ctx.state.value.settings.defaultFolderUri
 
     /**
-     * Torna ai valori predefiniti. Restano la cartella di esportazione, che
-     * porta con sé un permesso concesso dall'utente, e il blocco dell'app, che
-     * non deve spegnersi per un tocco: lo dice anche la riga sotto il pulsante.
+     * Torna ai valori predefiniti, tranne due. La cartella di esportazione
+     * resta perché è legata a un permesso dato dall'utente. Il blocco
+     * dell'app resta perché non deve spegnersi con un tocco, come dice anche
+     * la riga sotto il pulsante.
      */
     fun resetToDefaults() {
         updateSettings {
@@ -78,6 +85,10 @@ class SettingsController(
         ctx.toast(ctx.strings.get(R.string.msg_settings_reset))
     }
 
+    /**
+     * Applica [transform] alle impostazioni attuali, le salva e aggiorna lo
+     * stato.
+     */
     private fun updateSettings(transform: AppSettings.() -> AppSettings) {
         val next = ctx.state.value.settings.transform()
         store.save(next)

@@ -52,9 +52,9 @@ import it.example.docscan.ui.theme.TextLabel
 /**
  * Anteprima stilizzata del documento.
  *
- * Non è l'immagine reale: si mostra finché la miniatura cifrata non è pronta.
- * Disegnarla a blocchi invece di un rettangolo grigio rende la libreria
- * leggibile a colpo d'occhio senza decifrare nulla.
+ * Si mostra al posto dell'immagine reale finché la miniatura cifrata non è
+ * pronta. Disegnata a blocchi, a differenza di un rettangolo grigio, fa
+ * capire a colpo d'occhio che tipo di documento è senza decifrare nulla.
  */
 @Composable
 fun PaperThumb(kind: DocKind, modifier: Modifier = Modifier, shape: Shape = CornerSmall) {
@@ -127,10 +127,9 @@ private fun Bar(fraction: Float, height: Dp, color: Color, align: Alignment.Hori
 /**
  * Freccia indietro circolare, uguale in tutte le barre.
  *
- * Le misure sono parametri perché due punti la vogliono più piccola — la barra
- * della selezione e il foglio di salvataggio — ma restano gli stessi 44.dp
- * ovunque non venga detto il contrario: sotto quella soglia il bersaglio da
- * toccare diventa scomodo.
+ * Le misure sono parametri perché la barra della selezione e il pannello di
+ * salvataggio la vogliono più piccola. Altrove resta di 44.dp, perché sotto
+ * quella misura diventa scomoda da toccare.
  */
 @Composable
 fun BackButton(
@@ -158,15 +157,14 @@ fun BackButton(
 /**
  * Filtro della libreria, nei due aspetti scelti nelle impostazioni.
  *
- * Con le carte arrotondate è la pastiglia di sempre: piena d'accento quando è
- * attiva, contornata quando non lo è. Con le sottolineate è un'etichetta nuda
- * con il filetto sotto.
+ * Con le carte arrotondate è una pastiglia, piena del colore d'accento quando
+ * è attiva e solo contornata quando non lo è. Con le carte sottolineate è
+ * un'etichetta semplice con un filetto sotto.
  *
- * I due aspetti stanno nello stesso componente e non in due perché la scelta
- * non è del chiamante: la libreria chiede un filtro, l'impostazione decide come
- * si veda. L'altezza è 34dp in entrambi i casi anche quando il riquadro non si
- * vede, perché il bersaglio da toccare non deve rimpicciolirsi solo perché è
- * sparito lo sfondo.
+ * I due aspetti stanno in un solo componente perché a sceglierli è
+ * l'impostazione, non il chiamante: la libreria chiede un filtro e basta.
+ * L'altezza è 34dp in entrambi i casi, anche senza sfondo visibile, così
+ * l'area da toccare resta la stessa.
  */
 @Composable
 fun LibraryFilter(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -193,9 +191,8 @@ fun LibraryFilter(label: String, selected: Boolean, onClick: () -> Unit, modifie
     }
 
     Column(
-        // La larghezza è quella del testo su una riga sola: serve perché il
-        // filetto sotto possa essere largo quanto la parola invece che quanto
-        // lo spazio disponibile, che è tutta la riga.
+        // La larghezza è quella del testo su una riga, così il filetto sotto è
+        // largo quanto la parola e non quanto tutto lo spazio disponibile.
         modifier = modifier
             .height(34.dp)
             .width(IntrinsicSize.Max)

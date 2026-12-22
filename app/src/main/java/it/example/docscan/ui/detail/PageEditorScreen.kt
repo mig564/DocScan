@@ -94,8 +94,8 @@ private const val COLUMNS = 3
 /**
  * "Modifica pagine": griglia di miniature da selezionare, ruotare, rifare,
  * spostare ed eliminare, con la casella "Aggiungi" in fondo. Tenendo premuta
- * una miniatura la si trascina in un altro posto. Niente si scrive finché non
- * si preme "Fatto".
+ * una miniatura la si trascina in un altro posto. Non si scrive niente finché
+ * non si preme "Fatto".
  *
  * Per le carte la griglia mostra fronte e retro, e si può solo rifarli.
  */
@@ -256,8 +256,8 @@ private fun PageGrid(
         val cells = edit.entries.size + if (edit.isCard) 0 else 1
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in 0 until (cells + COLUMNS - 1) / COLUMNS) {
-                // La riga e la casella trascinate stanno sopra le altre, o la
-                // miniatura passerebbe sotto le caselle che attraversa.
+                // La riga e la casella trascinate stanno sopra le altre, altrimenti
+                // la miniatura passerebbe sotto le caselle che attraversa.
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     modifier = Modifier.zIndex(if (dragging >= 0 && dragging / COLUMNS == row) 1f else 0f),
@@ -328,6 +328,12 @@ private fun PageGrid(
     }
 }
 
+/**
+ * Miniatura di una pagina nella griglia; toccandola si seleziona.
+ *
+ * @param label testo che identifica la pagina
+ * @param loadThumb legge l'immagine ridotta, null se non si riesce
+ */
 @Composable
 private fun Thumbnail(
     entry: PageEntry,
@@ -338,7 +344,7 @@ private fun Thumbnail(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // La chiave è la pagina, non la rotazione: ruotare non rilegge il file.
+    // La chiave è la pagina e non la rotazione, così ruotare non rilegge il file.
     val key = entry.source
     var bitmap by remember(key) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(key) { bitmap = loadThumb(entry) }

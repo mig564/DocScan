@@ -31,10 +31,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,26 +52,26 @@ import kotlinx.coroutines.launch
 /**
  * Pannello a scomparsa dal basso, unico per tutta l'app.
  *
- * Il pannello consuma i tocchi: in Compose un elemento non cliccabile li lascia
- * passare allo scrim sottostante, che lo chiuderebbe. Si chiude solo toccando
- * fuori o trascinando la maniglia verso il basso; l'area di presa è alta 30 dp,
- * perché 4 dp non si prendono col pollice.
+ * Il pannello consuma i tocchi, perché in Compose un elemento non cliccabile
+ * li lascia passare allo scrim sotto, che lo chiuderebbe. Si chiude solo
+ * toccando fuori o trascinando la maniglia verso il basso. L'area di presa è
+ * alta 30 dp, perché una maniglia di 4 dp col pollice non si prende.
  */
 @Composable
 fun BottomSheet(
     onDismiss: () -> Unit,
     /**
-     * Falso durante un'operazione che non si può interrompere: chiudere il
-     * pannello mentre un salvataggio è in corso lascerebbe l'utente senza
-     * sapere se è andato a buon fine.
+     * Falso durante un'operazione che non si può interrompere. Chiudendo il
+     * pannello a salvataggio in corso, l'utente non saprebbe se è andato a
+     * buon fine.
      */
     dismissible: Boolean = true,
     /**
      * Cosa fa il tasto indietro di sistema, se non chiudere.
      *
-     * Serve ai pannelli a più stadi, dove il back deve tornare allo stadio
-     * precedente invece di chiudere tutto. Lasciato a null, il back fa la
-     * chiusura animata come il tocco fuori.
+     * Serve ai pannelli a più passi, dove il tasto indietro torna al passo
+     * prima invece di chiudere tutto. Se è null, il tasto indietro chiude il
+     * pannello con l'animazione, come un tocco fuori.
      */
     onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -85,37 +83,39 @@ fun BottomSheet(
     val scrimSource = remember { MutableInteractionSource() }
     val sheetSource = remember { MutableInteractionSource() }
 
-    // Apertura e chiusura animate: la logica sta in rememberOverlayPhase,
-    // perché la usa anche la schermata impostazioni ed è troppo delicata per
-    // averne due copie.
+    // La logica di apertura e chiusura animate sta in rememberOverlayPhase,
+    // che usa anche la schermata impostazioni: è delicata e conviene averne
+    // una copia sola.
     val phase = rememberOverlayPhase(onClosed = onDismiss)
 
+    /**
+     * Avvia la chiusura animata, se in questo momento il pannello si può
+     * chiudere.
+     */
     fun requestDismiss() {
         if (dismissible) phase.close()
     }
 
-    // Il back lo intercetta il pannello, non l'Activity. Passando dal ViewModel
-    // il pannello uscirebbe dalla composizione all'istante e l'animazione non
-    // farebbe in tempo a partire: è lo stesso taglio netto del tocco fuori,
-    // solo per un'altra strada. Questo BackHandler si registra dopo quello
-    // dell'Activity e quindi ha la precedenza finché il pannello è aperto.
+    // Il tasto indietro lo intercetta il pannello. Se passasse dal ViewModel,
+    // il pannello uscirebbe subito dalla composizione e l'animazione non
+    // partirebbe. Questo BackHandler si registra dopo quello dell'Activity,
+    // quindi ha la precedenza finché il pannello è aperto.
     BackHandler(enabled = dismissible) {
         if (onBack != null) onBack() else requestDismiss()
     }
 
-    // Un solo AnimatedVisibility per tutti e due, non uno a testa: due
-    // AnimatedVisibility sullo stesso MutableTransitionState scriverebbero
-    // entrambi il suo stato corrente e si darebbero fastidio. Il contenitore
-    // non anima nulla di suo — serve solo a tenere il pannello nella
-    // composizione finché l'uscita non è finita — e i due figli si animano
-    // ciascuno per conto proprio con animateEnterExit.
+    // Scrim e pannello stanno in un solo AnimatedVisibility. Due
+    // AnimatedVisibility sullo stesso MutableTransitionState ne scriverebbero
+    // entrambi lo stato corrente, ostacolandosi. Il contenitore non anima
+    // niente: tiene il pannello nella composizione finché l'uscita non è
+    // finita, e i due figli si animano ciascuno con animateEnterExit.
     AnimatedVisibility(
         visibleState = phase.state,
         enter = EnterTransition.None,
         exit = ExitTransition.None,
     ) {
         Box(Modifier.fillMaxSize()) {
-            // Solo qui il tocco chiude: è "fuori dal pannello".
+            // Questa è l'area fuori dal pannello, l'unica in cui un tocco lo chiude.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -135,11 +135,10 @@ fun BottomSheet(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    // Entra rallentando, esce accelerando: un pannello che
-                    // scende deve sembrare che cada, non che venga
-                    // riaccompagnato giù. Il pannello scorre e basta, senza
-                    // dissolvenza: un foglio pieno che sbiadisce mentre si
-                    // muove sembra un errore di disegno.
+                    // Entra rallentando ed esce accelerando, così scendendo
+                    // sembra cadere. Scorre senza dissolvenza, perché un
+                    // foglio pieno che sbiadisce mentre si muove sembra un
+                    // errore di disegno.
                     .animateEnterExit(
                         enter = slideInVertically(tween(EnterMillis, easing = FastOutSlowInEasing)) { it },
                         exit = slideOutVertically(tween(ExitMillis, easing = FastOutLinearInEasing)) { it },
@@ -148,8 +147,8 @@ fun BottomSheet(
                     .fillMaxWidth()
                     .clip(CornerSheet)
                     .background(Surface)
-                    // Consuma i tocchi: senza questo un tap su una zona vuota del
-                    // pannello arriva allo scrim e lo chiude.
+                    // Consuma i tocchi. Senza, un tocco su una zona vuota del
+                    // pannello arriverebbe allo scrim e lo chiuderebbe.
                     .clickable(
                         interactionSource = sheetSource,
                         indication = null,
@@ -165,8 +164,8 @@ fun BottomSheet(
                             enabled = dismissible,
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { delta ->
-                                // Solo verso il basso: trascinare in su non deve
-                                // scollare il pannello dal fondo.
+                                // Solo verso il basso, così trascinando in su il
+                                // pannello resta attaccato al fondo.
                                 scope.launch {
                                     dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f))
                                 }
@@ -175,10 +174,10 @@ fun BottomSheet(
                                 if (dragOffset.value > dismissThresholdPx) {
                                     requestDismiss()
                                 } else {
-                                    // Torna su con una molla invece che di
-                                    // scatto: un trascinamento non arrivato a
-                                    // destinazione deve sembrare che rimbalzi
-                                    // indietro, non che venga annullato.
+                                    // Torna su con una molla, così un
+                                    // trascinamento che non arriva alla soglia
+                                    // rimbalza indietro invece di fermarsi di
+                                    // colpo.
                                     dragOffset.animateTo(
                                         targetValue = 0f,
                                         animationSpec = spring(
@@ -208,10 +207,14 @@ fun BottomSheet(
 /** Salita del pannello. */
 private const val EnterMillis = 280
 
-/** Discesa. Più rapida della salita: chiudere non deve far aspettare. */
+/** Discesa, più rapida della salita perché chiudere non deve far aspettare. */
 private const val ExitMillis = 200
 
-/** Sposta in verticale senza rimisurare il layout. */
+/**
+ * Sposta in verticale senza rimisurare il layout.
+ *
+ * @param offset spostamento in pixel, letto quando si posiziona l'elemento
+ */
 private fun Modifier.offsetY(offset: () -> Int): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) {

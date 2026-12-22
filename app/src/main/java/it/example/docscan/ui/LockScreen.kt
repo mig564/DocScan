@@ -38,9 +38,9 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Quello che si vede ad app bloccata: niente documenti, solo l'invito a
- * sbloccare. Appena compare chiede subito impronta o PIN; se l'utente annulla,
- * resta il pulsante.
+ * Schermata dell'app bloccata: nessun documento, solo l'invito a sbloccare.
+ * Appena compare chiede impronta o PIN; se l'utente annulla, resta il
+ * pulsante per riprovare.
  */
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {

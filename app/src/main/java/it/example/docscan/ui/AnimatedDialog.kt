@@ -40,15 +40,15 @@ import it.example.docscan.ui.theme.Surface
 
 /** Comandi di chiusura passati al contenuto di un [AnimatedDialog]. */
 class DialogHandle internal constructor(private val closeWith: ((() -> Unit)?) -> Unit) {
-    /** Chiude annullando: al termine dell'uscita parte `onDismiss`. */
+    /** Chiude annullando. A uscita finita chiama `onDismiss`. */
     fun dismiss() = closeWith(null)
 
     /**
      * Chiude eseguendo [action] a uscita finita.
      *
-     * L'azione arriva dopo e non prima perché è quasi sempre quella che fa
-     * sparire il riquadro dalla composizione: eseguirla subito toglierebbe di
-     * mezzo il riquadro nel mezzo dell'animazione.
+     * L'azione aspetta la fine dell'uscita perché quasi sempre è lei a togliere
+     * il riquadro dalla composizione. Eseguita subito, lo toglierebbe a metà
+     * dell'animazione.
      */
     fun confirm(action: () -> Unit) = closeWith(action)
 }
@@ -56,25 +56,23 @@ class DialogHandle internal constructor(private val closeWith: ((() -> Unit)?) -
 /**
  * Riquadro di dialogo centrato, con velo dietro e apertura animata.
  *
- * Velo, centraggio, insets, consumo dei tocchi e animazione sono qui, in un
- * solo posto, per tutti i dialoghi dell'app (nome di documento o cartella,
- * nuovo campo, conferma eliminazione).
+ * Velo, centratura, insets, consumo dei tocchi e animazione stanno qui, una
+ * volta per tutti i dialoghi dell'app (nome di documento o cartella,
+ * conferma di eliminazione).
  *
- * Il movimento è diverso da quello dei pannelli: un riquadro centrato non ha un
- * bordo da cui arrivare, quindi non scorre ma compare sul posto, sfumando e
- * crescendo da 0.92 alla misura piena. Chiudere è più rapido di aprire, come
- * ovunque nell'app.
+ * Un riquadro centrato non ha un bordo da cui arrivare, quindi a differenza
+ * dei pannelli compare sul posto, sfumando e crescendo da 0.92 alla misura
+ * piena. Come ovunque nell'app, chiudere è più rapido che aprire.
  *
- * Alla chiusura toglie anche il fuoco e la tastiera. Sono riquadri con dentro
- * un campo di testo: lasciando la tastiera alzata mentre il riquadro sfuma, si
- * vedrebbero due movimenti scollegati invece di uno.
+ * Alla chiusura toglie anche il fuoco e la tastiera. Se la tastiera restasse
+ * alzata mentre il riquadro sfuma, si vedrebbero due movimenti scollegati.
  */
 @Composable
 fun AnimatedDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.(handle: DialogHandle) -> Unit,
 ) {
-    // Cosa fare a uscita finita: null vuol dire "annulla".
+    // Che cosa fare a uscita finita; null vuol dire "annulla".
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val phase = rememberOverlayPhase(onClosed = { pending?.invoke() ?: onDismiss() })
@@ -88,8 +86,8 @@ fun AnimatedDialog(
         phase.close()
     }
 
-    // Il back lo intercetta il riquadro: passando dal ViewModel uscirebbe dalla
-    // composizione prima che l'animazione possa vedersi.
+    // Il tasto indietro lo intercetta il riquadro. Se passasse dal ViewModel,
+    // il riquadro uscirebbe dalla composizione prima che l'animazione si veda.
     BackHandler { handle.dismiss() }
 
     AnimatedVisibility(
@@ -126,16 +124,16 @@ fun AnimatedDialog(
                     .fillMaxWidth()
                     .clip(CornerLarge)
                     .background(Surface)
-                    // Consuma i tocchi: altrimenti un tap sulla scheda arriva
-                    // allo scrim sottostante e chiude il dialogo. Toccare il
-                    // riquadro fuori dal campo toglie il cursore lampeggiante e
-                    // la tastiera, senza chiudere.
+                    // Consuma i tocchi, altrimenti un tocco sulla scheda
+                    // arriverebbe allo scrim e chiuderebbe il dialogo. Toccando
+                    // il riquadro fuori dal campo spariscono cursore e
+                    // tastiera, e il dialogo resta aperto.
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                     ) { focus.clearFocus() }
-                    // Su schermi bassi con la tastiera aperta il riquadro non ci
-                    // starebbe: meglio scorrevole che tagliato.
+                    // Su schermi bassi con la tastiera aperta il riquadro non
+                    // ci sta, quindi scorre invece di essere tagliato.
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
                 content = { content(handle) },

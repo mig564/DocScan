@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Tema minimo: i colori reali li gestisce DocScanTheme in Compose.
-  Questo serve solo a togliere la action bar e a dare uno sfondo coerente
-  nell'istante fra l'avvio e il primo frame disegnato da Compose.
+  Tema minimo: i colori veri li gestisce DocScanTheme in Compose. Questo
+  toglie la action bar e dà lo sfondo giusto nell'istante fra l'avvio e il
+  primo frame disegnato da Compose.
 -->
 <resources>
     <style name="Theme.DocScan" parent="android:Theme.Material.Light.NoActionBar">

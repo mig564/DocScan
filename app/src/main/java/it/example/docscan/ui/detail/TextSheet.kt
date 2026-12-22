@@ -47,8 +47,8 @@ import it.example.docscan.ui.theme.TextSubtitle
  * Il testo letto, in un pannello dal basso: diviso per pagina, selezionabile
  * tenendo premuto, con "Copia tutto".
  *
- * Se manca il file con le posizioni (assente o illeggibile) c'è solo il testo
- * in blocco: si mostra così, con l'invito a rileggerlo.
+ * Se il file con le posizioni manca o non si legge, resta solo il testo in
+ * blocco, che si mostra così con l'invito a rileggere il documento.
  *
  * @param pages testo per pagina, o null se c'è solo il testo in blocco
  * @param loaded falso finché [pages] si sta ancora caricando

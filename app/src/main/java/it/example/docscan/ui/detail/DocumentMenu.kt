@@ -57,6 +57,7 @@ fun DocumentMenu(
         shape = CornerMedium,
         containerColor = Surface,
     ) {
+        /** Azione di una voce: prima chiude il menu, poi esegue [action]. */
         fun pick(action: () -> Unit): () -> Unit = {
             onDismiss()
             action()
@@ -79,6 +80,7 @@ fun DocumentMenu(
     }
 }
 
+/** Una voce del menu, con icona, testo e una riga di spiegazione facoltativa. */
 @Composable
 private fun Item(
     icon: ImageVector,

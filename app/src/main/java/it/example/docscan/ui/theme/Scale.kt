@@ -7,9 +7,9 @@ import androidx.compose.ui.unit.sp
 /**
  * Le due scale del progetto: cinque raggi degli angoli e sei corpi del testo.
  *
- * Ogni raggio e ogni corpo del testo dell'interfaccia viene da qui: riquadri arrotondati in modo
- * appena diverso l'uno dall'altro sembrano messi insieme a caso. Se sembra
- * servire un valore nuovo, quasi sempre il posto giusto è uno di questi.
+ * Ogni raggio e ogni corpo del testo dell'interfaccia viene da qui, perché
+ * riquadri arrotondati in modo appena diverso sembrano messi insieme a caso.
+ * Quando sembra servire un valore nuovo, quasi sempre va bene uno di questi.
  */
 
 // ---------------------------------------------------------------- Raggi
@@ -23,19 +23,18 @@ val CornerMedium = RoundedCornerShape(12.dp)
 /**
  * Superfici che coprono la schermata: i riquadri di dialogo.
  *
- * Va usato solo dove l'altezza non è fissa. Un riquadro alto arrotondato con
- * [CornerRound] non diventa una pastiglia ma un ovale, e le curve si mangiano
- * il contenuto agli angoli — il titolo in cima sparisce.
+ * Va usato dove l'altezza non è fissa. Un riquadro alto arrotondato con
+ * [CornerRound] diventa un ovale, e le curve tagliano il contenuto agli
+ * angoli, a partire dal titolo in cima.
  */
 val CornerLarge = RoundedCornerShape(20.dp)
 
 /**
  * Tondo pieno, per i pulsanti circolari e le pastiglie.
  *
- * È una percentuale, non una misura: vale metà del lato più corto. Su un
- * quadrato di 44dp dà un cerchio, su una fascia alta 38dp una pastiglia. Su
- * qualcosa di alto e senza misura fissa dà un ovale, che non è mai quello che
- * si vuole: lì ci va [CornerLarge].
+ * È una percentuale pari a metà del lato più corto. Su un quadrato di 44dp
+ * dà un cerchio, su una fascia alta 38dp una pastiglia. Su un elemento alto e
+ * senza misura fissa darebbe un ovale: lì va usato [CornerLarge].
  */
 val CornerRound = RoundedCornerShape(50)
 

@@ -106,6 +106,12 @@ class LibraryViewsTest {
     }
 
     @Test
+    fun `la selezione segue l'ordine dell'archivio e ignora chi non c'è più`() {
+        val selection = library.copy(selected = setOf("3", "sparito", "1"))
+        assertEquals(listOf("1", "3"), selection.selectedRecords.map { it.id })
+    }
+
+    @Test
     fun `per data, i piu recenti in cima`() {
         val open = library.copy(openFolder = invoices)
         assertEquals(listOf("2", "1"), open.folderDocuments(now).map { it.id })

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -39,12 +40,13 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Menu che compare tenendo premuto su un documento. Bottom sheet e non menu
- * ancorato: sul telefono il pollice sta in basso.
+ * Menu che compare tenendo premuto su un documento. È un pannello dal basso
+ * perché sul telefono il pollice sta in basso.
  */
 @Composable
 fun DocumentActionsSheet(
     record: DocumentRecord,
+    onSelect: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
     onShare: () -> Unit,
@@ -71,6 +73,8 @@ fun DocumentActionsSheet(
                 modifier = Modifier.padding(bottom = 14.dp),
             )
 
+            ActionRow(Icons.Default.CheckCircle, stringResource(R.string.select), Accent, onSelect)
+            Spacer(Modifier.height(6.dp))
             ActionRow(Icons.Default.Edit, stringResource(R.string.rename), Accent, onRename)
             Spacer(Modifier.height(6.dp))
             ActionRow(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), Accent, onMove)

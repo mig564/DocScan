@@ -53,9 +53,9 @@ import it.example.docscan.ui.theme.TextSubtitle
 /**
  * Pannello che si apre da "Scansiona".
  *
- * Tre modalità: carta d'identità, tessera sanitaria, patente e bancomat hanno
- * la stessa forma ID-1 e darebbero quattro pulsanti identici. Il tipo lo deduce
- * l'OCR.
+ * Le modalità sono tre perché carta d'identità, tessera sanitaria, patente e
+ * bancomat hanno tutte la forma ID-1 e sarebbero quattro pulsanti identici.
+ * Di quale carta si tratti lo capisce l'OCR.
  */
 @Composable
 fun ScanModeSheet(
@@ -75,9 +75,9 @@ fun ScanModeSheet(
             Text(stringResource(R.string.mode_question), fontSize = TextSubtitle, color = OnSurface)
             Spacer(Modifier.height(14.dp))
 
-            // L'etichetta la porta l'enum, non la piastrella: il nome di una
-            // modalità è una proprietà della modalità, e ripeterlo qui
-            // significherebbe tenerne due copie allineate a mano.
+            // L'etichetta viene dall'enum, perché il nome è una proprietà della
+            // modalità. Ripeterlo qui vorrebbe dire tenere due copie allineate
+            // a mano.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ModeTile(
                     icon = Icons.Default.Description,
@@ -102,8 +102,8 @@ fun ScanModeSheet(
                 )
             }
 
-            // Riquadro ad altezza fissa: le tre descrizioni occupano una o due
-            // righe, e così il pannello non cambia altezza passando da una
+            // Il riquadro ha altezza fissa perché le descrizioni occupano una o
+            // due righe, e così il pannello non cambia altezza passando da una
             // modalità all'altra.
             Box(
                 modifier = Modifier
@@ -143,8 +143,8 @@ fun ScanModeSheet(
                 )
             }
 
-            // Senza passo resta una riga vuota: il pannello ha la stessa altezza
-            // in tutte le modalità.
+            // Senza passo resta una riga vuota, così il pannello ha la stessa
+            // altezza in tutte le modalità.
             Text(
                 text = stepLabel.orEmpty(),
                 fontSize = TextMeta,

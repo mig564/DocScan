@@ -9,7 +9,7 @@ import org.junit.Test
  * È la regola che l'utente vede più spesso senza saperlo: salva due volte una
  * bolletta e si aspetta "Bolletta" e "Bolletta (2)". Se si rompe non crasha
  * niente, ci si ritrova solo due righe identiche nell'elenco e nessun modo di
- * sapere quale aprire — un bug silenzioso, quindi proprio quelli che i test
+ * sapere quale aprire. È un bug silenzioso, quindi proprio quelli che i test
  * servono a prendere.
  */
 class TitleNumberingTest {

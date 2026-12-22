@@ -4,8 +4,7 @@
   Surface e SurfaceDark di Color.kt, altrimenti all'avvio si vede un lampo del
   colore sbagliato. Se cambia la palette lì, va cambiata anche qui.
 
-  Il fondo dell'icona non è più un colore ma un disegno, e sta in
-  drawable/ic_launcher_background.xml.
+  Il fondo dell'icona è un disegno e sta in drawable/ic_launcher_background.xml.
 -->
 <resources>
     <color name="surface">#FAFAF9</color>

@@ -2,6 +2,7 @@ package it.example.docscan
 
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,19 +23,24 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -48,6 +54,8 @@ import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
 import it.example.docscan.ui.LockScreen
 import it.example.docscan.ui.FolderPickerSheet
+import it.example.docscan.ui.ImportOverlay
+import it.example.docscan.ui.SelectionActions
 import it.example.docscan.ui.NameDialog
 import it.example.docscan.ui.PageScanRequest
 import it.example.docscan.ui.RenameDialog
@@ -55,6 +63,7 @@ import it.example.docscan.ui.Screen
 import it.example.docscan.ui.WithLanguage
 import it.example.docscan.ui.detail.DetailScreen
 import it.example.docscan.ui.detail.PageEditorScreen
+import it.example.docscan.ui.detail.Toast as BottomMessage
 import it.example.docscan.ui.folder.FolderScreen
 import it.example.docscan.ui.folderDocuments
 import it.example.docscan.ui.folderName
@@ -64,6 +73,7 @@ import it.example.docscan.ui.scan.ScanModeSheet
 import it.example.docscan.ui.settings.SettingsScreen
 import it.example.docscan.ui.shelves
 import it.example.docscan.ui.theme.DocScanTheme
+import it.example.docscan.ui.trash.TrashScreen
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -71,17 +81,20 @@ import kotlinx.coroutines.delay
 private const val PAGE_EDIT_SCAN_LIMIT = 10
 
 /**
- * FragmentActivity e non ComponentActivity: la richiesta di impronta o PIN di
+ * Estende FragmentActivity perché la richiesta di impronta o PIN di
  * androidx.biometric ne ha bisogno. Per Compose non cambia nulla.
  */
 class MainActivity : FragmentActivity() {
 
-    private companion object {
-        /** Attesa massima dei dati prima di disegnare la prima schermata. */
-        const val FIRST_FRAME_MAX_WAIT_MS = 800L
+    companion object {
+        /** File ricevuti da un'altra app, messi da [ImportActivity]. */
+        const val EXTRA_IMPORT = "it.example.docscan.IMPORT"
 
-        /** Impronta o volto, oppure il blocco schermo del telefono: funziona su tutte le versioni supportate. */
-        const val AUTHENTICATORS =
+        /** Attesa massima dei dati prima di disegnare la prima schermata. */
+        private const val FIRST_FRAME_MAX_WAIT_MS = 800L
+
+        /** Impronta, volto o blocco schermo del telefono, combinazione che funziona su tutte le versioni supportate. */
+        private const val AUTHENTICATORS =
             BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
     }
 
@@ -92,9 +105,9 @@ class MainActivity : FragmentActivity() {
     private var onAuthenticated: (() -> Unit)? = null
 
     /**
-     * Android 9 e precedenti: la conferma del blocco schermo del sistema. Lì
-     * la finestra dell'impronta di androidx.biometric può usare finestre che
-     * vogliono un tema AppCompat, e questa app non lo usa.
+     * Conferma del blocco schermo di sistema, per Android 9 e precedenti. Su
+     * quelle versioni la finestra dell'impronta di androidx.biometric può
+     * richiedere un tema AppCompat, che questa app non usa.
      */
     private val confirmCredential = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) onAuthenticated?.invoke()
@@ -110,8 +123,8 @@ class MainActivity : FragmentActivity() {
 
     /**
      * Lo scanner di ML Kit ha una sua interfaccia a schermo intero, non
-     * personalizzabile. Il limite di pagine dipende dalla modalità: le carte ne
-     * acquisiscono una per sessione, così fronte e retro finiscono negli slot
+     * personalizzabile. Il limite di pagine dipende dalla modalità: per le
+     * carte è una per sessione, così fronte e retro finiscono nei riquadri
      * giusti.
      */
     private fun scannerOptions(pageLimit: Int) = GmsDocumentScannerOptions.Builder()
@@ -126,8 +139,9 @@ class MainActivity : FragmentActivity() {
     ) { activityResult ->
         val scan = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
         if (scan == null) {
-            // Annullato. Se c'era già una revisione in corso l'utente stava
-            // aggiungendo pagine: restiamo lì, altrimenti perderebbe il lavoro fatto.
+            // Scansione annullata. Se c'era già una revisione in corso, l'utente
+            // stava aggiungendo pagine: si resta in revisione per non perdere il
+            // lavoro fatto.
             if (vm.state.value.scan.pending == null) vm.backToLibrary()
             return@registerForActivityResult
         }
@@ -163,9 +177,9 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Selettore di cartella SAF. takePersistableUriPermission è obbligatorio:
-     * senza, il permesso scade alla chiusura dell'app. Se il sistema non lo
-     * concede, la cartella non diventa predefinita: al prossimo avvio ogni
+     * Selettore di cartella SAF. Serve takePersistableUriPermission, altrimenti
+     * il permesso scade alla chiusura dell'app. Se il sistema non lo concede,
+     * la cartella non diventa predefinita, perché al prossimo avvio ogni
      * esportazione fallirebbe.
      */
     private val folderLauncher = registerForActivityResult(
@@ -196,13 +210,14 @@ class MainActivity : FragmentActivity() {
      * al massimo [FIRST_FRAME_MAX_WAIT_MS]. Senza, il primo disegno mostra una
      * libreria vuota e i documenti compaiono un attimo dopo.
      *
-     * È lo schema che Android indica per la schermata di avvio: finché
-     * onPreDraw restituisce false il disegno si rimanda al fotogramma
-     * successivo. Il tetto evita che un archivio lento lasci lo schermo fermo.
+     * È lo schema che Android consiglia per la schermata di avvio: finché
+     * onPreDraw restituisce false, il disegno si rimanda al fotogramma
+     * successivo. Il limite di tempo evita che un archivio lento lasci lo
+     * schermo fermo.
      */
     private fun holdFirstFrameUntilLoaded() {
-        // Il ViewModel nasce qui e non alla prima composizione: il caricamento
-        // parte un po' prima, mentre si costruisce l'interfaccia.
+        // Il ViewModel si crea qui, prima della prima composizione, così il
+        // caricamento parte mentre si costruisce l'interfaccia.
         val state = vm.state
         val content = findViewById<View>(android.R.id.content)
         val startedAt = SystemClock.uptimeMillis()
@@ -223,7 +238,12 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         holdFirstFrameUntilLoaded()
-        // Prima del primo disegno: l'anteprima nelle app recenti si prende presto.
+        // Dopo una rotazione, o riaprendo l'app dalle recenti, l'intent è lo
+        // stesso di prima e i file sono già stati importati.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) receiveImport(intent)
+        // Va impostato prima del primo disegno, perché il sistema cattura presto
+        // l'anteprima per le app recenti.
         applyHideScreens(vm.state.value.settings.hideScreens)
         biometricPrompt = BiometricPrompt(
             this,
@@ -249,7 +269,7 @@ class MainActivity : FragmentActivity() {
                     cardStyle = state.settings.cardStyle,
                 ) {
 
-                    // I toast del design sono transitori: si spengono da soli.
+                    // I messaggi in fondo allo schermo spariscono da soli.
                     LaunchedEffect(state.toast) {
                         if (state.toast != null) {
                             delay(4.seconds)
@@ -257,13 +277,18 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    // L'Activity consuma la Uri e lancia l'intent: il ViewModel non
-                    // ha bisogno di conoscere il Context dell'Activity.
-                    LaunchedEffect(state.pendingShareUri) {
-                        state.pendingShareUri?.let {
-                            startShare(it.toUri())
+                    // L'Activity consuma la Uri e lancia l'intent, così il ViewModel
+                    // non deve conoscere il Context dell'Activity.
+                    LaunchedEffect(state.pendingShareUris) {
+                        if (state.pendingShareUris.isNotEmpty()) {
+                            startShare(state.pendingShareUris.map { it.toUri() })
                             vm.consumeShare()
                         }
+                    }
+
+                    // Con l'app bloccata i file ricevuti aspettano lo sblocco.
+                    LaunchedEffect(state.pendingImport, state.locked) {
+                        if (state.pendingImport.isNotEmpty() && !state.locked) vm.scan.startImport()
                     }
 
                     LaunchedEffect(state.pageEdit?.scanRequest) {
@@ -277,13 +302,13 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    // Quando si cancellano le copie in chiaro: vedi DocScanViewModel.clearShareCache.
+                    // Le copie in chiaro le cancella DocScanViewModel.clearShareCache.
                     LaunchedEffect(state.screen, state.library.openDoc?.id, state.locked) {
                         vm.clearShareCache()
                     }
 
-                    // Stesso schema della condivisione: lo ScanController prepara il
-                    // nome definitivo, l'Activity apre il selettore.
+                    // Come per la condivisione: lo ScanController prepara il nome
+                    // definitivo e l'Activity apre il selettore.
                     LaunchedEffect(state.scan.pendingExportName) {
                         state.scan.pendingExportName?.let {
                             vm.expectExternalReturn()
@@ -297,19 +322,25 @@ class MainActivity : FragmentActivity() {
                     BackHandler(enabled = state.canGoBack && !state.locked) { vm.goBack() }
 
                     // La Surface riempie tutta la finestra, quindi il colore del
-                    // tema arriva anche dietro la barra di stato: niente banda
-                    // bianca in alto. L'inset lo prende solo il contenuto.
-                    // Ad app bloccata non si compone nulla dell'archivio: né
+                    // tema arriva anche dietro la barra di stato e in alto non
+                    // resta una banda bianca. L'inset si applica solo al contenuto.
+                    // Ad app bloccata non si compone nulla dell'archivio, né
                     // documenti né miniature, nemmeno dietro la schermata di sblocco.
+                    val selectionActions = SelectionActions(
+                        onClear = vm.library::clearSelection,
+                        onMove = { vm.documents.startMove(state.library.selectedRecords) },
+                        onShare = { vm.documents.shareDocuments(state.library.selectedRecords) },
+                        onDelete = { vm.documents.askDelete(state.library.selectedRecords) },
+                    )
                     if (state.locked) {
                         LockScreen(onUnlock = ::unlock)
                     } else Surface(modifier = Modifier.fillMaxSize()) {
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                // Solo le barre di sistema: la tastiera la gestisce
-                                // ogni schermata per conto suo, perché non tutte
-                                // devono spostare tutto il contenuto verso l'alto.
+                                // Solo le barre di sistema. La tastiera la gestisce
+                                // ogni schermata, perché non tutte devono spostare
+                                // tutto il contenuto verso l'alto.
                                 .windowInsetsPadding(WindowInsets.systemBars)
                                 .consumeWindowInsets(WindowInsets.systemBars),
                         ) {
@@ -329,7 +360,17 @@ class MainActivity : FragmentActivity() {
                                     onOpenSettings = vm.settings::openSettings,
                                     onOpenFolder = vm.library::openFolder,
                                     onDocumentActions = vm.documents::showActions,
+                                    onToggleSelected = vm.library::toggleSelected,
+                                    selectionActions = selectionActions,
+                                    onOpenTrash = vm.library::openTrash,
                                     onScan = vm.scan::openScanModes,
+                                )
+
+                                Screen.TRASH -> TrashScreen(
+                                    documents = state.library.trash,
+                                    onBack = vm::goBack,
+                                    onRestore = vm.documents::restoreDocument,
+                                    onDeleteForever = vm.documents::askDeleteForever,
                                 )
 
                                 Screen.FOLDER -> {
@@ -347,6 +388,9 @@ class MainActivity : FragmentActivity() {
                                             onToggleDirection = vm.library::toggleSortDirection,
                                             onOpenDocument = vm.documents::openDocument,
                                             onDocumentActions = vm.documents::showActions,
+                                            selected = state.library.selected,
+                                            onToggleSelected = vm.library::toggleSelected,
+                                            selectionActions = selectionActions,
                                         )
                                     }
                                 }
@@ -425,20 +469,27 @@ class MainActivity : FragmentActivity() {
                                             onBack = vm::goBack,
                                             onReadText = { vm.documents.readText(doc) },
                                             onOpenWith = { vm.documents.openWith(doc) },
-                                            onShare = { vm.documents.shareDocument(doc) },
+                                            onShare = { vm.documents.shareDocuments(listOf(doc)) },
                                             onRename = { vm.documents.startRename(doc) },
-                                            onMove = { vm.documents.startMove(doc) },
+                                            onMove = { vm.documents.startMove(listOf(doc)) },
                                             onEditPages = { vm.pages.start(doc) },
-                                            onDelete = { vm.documents.askDeleteDocument(doc) },
+                                            onDelete = { vm.documents.askDelete(listOf(doc)) },
                                         )
                                     }
                                 }
                             }
+
+                            // Dettaglio e modifica pagine mostrano il messaggio da sé,
+                            // sopra le loro barre. Altrove sta sopra il pulsante in fondo.
+                            val ownsToast = state.screen == Screen.DETAIL || state.screen == Screen.PAGE_EDIT
+                            state.toast?.takeIf { !ownsToast }?.let {
+                                BottomMessage(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
+                            }
                         }
                     }
 
-                    // Ad app bloccata nemmeno finestre, menu e impostazioni: si
-                    // disegnerebbero sopra la schermata di sblocco.
+                    // Ad app bloccata non si compongono nemmeno finestre, menu e
+                    // impostazioni, che si disegnerebbero sopra la schermata di sblocco.
                     if (!state.locked) {
                         val dialogs = state.dialogs
 
@@ -463,13 +514,16 @@ class MainActivity : FragmentActivity() {
                             )
                         }
 
-                        dialogs.movingDoc?.let { doc ->
+                        if (dialogs.moving.isNotEmpty()) {
+                            val docs = dialogs.moving
                             FolderPickerSheet(
                                 title = stringResource(R.string.move_to),
-                                subtitle = doc.title,
+                                subtitle = docs.singleOrNull()?.title
+                                    ?: pluralStringResource(R.plurals.document_count, docs.size, docs.size),
                                 folders = state.library.folders,
-                                currentFolderId = doc.folderId,
-                                onPick = { vm.documents.moveDocument(doc, it) },
+                                // Segnata solo se è la stessa per tutti.
+                                currentFolderId = docs.map { it.folderId }.distinct().singleOrNull(),
+                                onPick = { vm.documents.moveDocuments(docs, it) },
                                 onDismiss = vm.documents::cancelMove,
                             )
                         }
@@ -488,10 +542,11 @@ class MainActivity : FragmentActivity() {
                         dialogs.actionsFor?.let { doc ->
                             DocumentActionsSheet(
                                 record = doc,
+                                onSelect = { vm.library.startSelection(doc) },
                                 onRename = { vm.documents.startRename(doc) },
-                                onMove = { vm.documents.startMove(doc) },
-                                onShare = { vm.documents.shareDocument(doc) },
-                                onDelete = { vm.documents.askDeleteDocument(doc) },
+                                onMove = { vm.documents.startMove(listOf(doc)) },
+                                onShare = { vm.documents.shareDocuments(listOf(doc)) },
+                                onDelete = { vm.documents.askDelete(listOf(doc)) },
                                 onDismiss = vm.documents::hideActions,
                             )
                         }
@@ -536,25 +591,42 @@ class MainActivity : FragmentActivity() {
                                 onBack = vm.settings::closeSettings,
                             )
                         }
+
+                        if (state.scan.importing) ImportOverlay(onCancel = vm.scan::cancelImport)
                     }
                 }
             }
         }
     }
 
-    /** Rientrare chiude l'attesa di una schermata di sistema: vedi LockPolicy. */
+    /** File condivisi da un'altra app mentre DocScan era già aperto. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveImport(intent)
+    }
+
+    /** Passa al ViewModel i file messi nell'intent da [ImportActivity], se ce ne sono. */
+    private fun receiveImport(intent: Intent) {
+        val uris = runCatching {
+            IntentCompat.getParcelableArrayListExtra(intent, EXTRA_IMPORT, Uri::class.java)
+        }.getOrNull().orEmpty()
+        if (uris.isNotEmpty()) vm.scan.requestImport(uris)
+    }
+
+    /** Il rientro chiude l'attesa di una schermata di sistema (vedi LockPolicy). */
     override fun onResume() {
         super.onResume()
         vm.onAppResumed()
     }
 
-    /** Ritorno in primo piano: il ViewModel decide se bloccare. Vedi LockPolicy. */
+    /** Ritorno in primo piano. Se bloccare lo decide il ViewModel (vedi LockPolicy). */
     override fun onStart() {
         super.onStart()
         vm.onAppShown(SystemClock.elapsedRealtime())
     }
 
-    /** Una rotazione non è un'uscita dall'app: non fa partire il conto del blocco. */
+    /** Una rotazione non conta come uscita dall'app e non fa partire il conto del blocco. */
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) vm.onAppHidden(SystemClock.elapsedRealtime())
@@ -567,8 +639,9 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Chiede impronta, volto o PIN e poi esegue [then]. Se il telefono non ha
-     * un blocco schermo non si può verificare nessuno: lo si dice e non si fa nulla.
+     * Chiede impronta, volto o PIN e poi esegue [then]. Se il telefono non ha un
+     * blocco schermo non c'è modo di verificare l'identità: compare un
+     * messaggio e non succede altro.
      *
      * @return false se la verifica non è possibile su questo telefono
      */
@@ -605,13 +678,13 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Sblocca l'app. Se nel frattempo il telefono ha perso il blocco schermo,
-     * nessuno può più verificare l'identità: invece di lasciare l'utente chiuso
-     * fuori dal suo archivio, il blocco dell'app si spegne e lo si dice.
+     * Sblocca l'app. Se nel frattempo il telefono non ha più un blocco schermo,
+     * l'identità non si può verificare: per non lasciare l'utente chiuso fuori
+     * dal suo archivio, il blocco dell'app si spegne e compare un messaggio.
      */
     private fun unlock() {
-        // Solo "nessun blocco schermo" spegne il blocco: un sensore che per un
-        // momento non risponde non deve bastare a togliere la protezione.
+        // Il blocco si spegne solo se manca il blocco schermo. Un sensore che per
+        // un momento non risponde non basta a togliere la protezione.
         if (BiometricManager.from(this).canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
             vm.settings.setAppLock(false)
             vm.unlock()
@@ -628,8 +701,8 @@ class MainActivity : FragmentActivity() {
     private fun appLanguageContext() = withLanguage(vm.state.value.settings.language)
 
     /**
-     * "Apri con…": il PDF in sola lettura in un'altra app, nel suo task, così
-     * non resta sotto la protezione di DocScan e il blocco non la copre.
+     * "Apri con…": apre il PDF in sola lettura in un'altra app, nel task di
+     * quell'app, così il blocco di DocScan non la copre.
      */
     private fun startOpenWith(uri: Uri) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -645,7 +718,7 @@ class MainActivity : FragmentActivity() {
         }
         try {
             startActivity(Intent.createChooser(intent, appLanguageContext().getString(R.string.open_with)))
-            // Solo a selettore aperto: altrimenti l'uscita successiva avrebbe la tolleranza lunga.
+            // Si segnala solo a selettore aperto, altrimenti l'uscita successiva avrebbe il margine lungo.
             vm.expectExternalReturn()
         } catch (e: ActivityNotFoundException) {
             showNoApp()
@@ -655,22 +728,32 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** Apre il selettore di sistema per mandare il PDF a un'altra app. */
-    private fun startShare(uri: Uri) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
+    /**
+     * Apre il selettore di sistema per mandare uno o più PDF a un'altra app.
+     * DocScan non compare fra le scelte, perché i documenti li ha già.
+     */
+    private fun startShare(uris: List<Uri>) {
+        val single = uris.singleOrNull()
+        val intent = Intent(if (single != null) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
             type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            if (single != null) putExtra(Intent.EXTRA_STREAM, single)
+            else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        val ownReceiver = arrayOf(ComponentName(this, ImportActivity::class.java))
         val title = appLanguageContext().getString(R.string.share_document)
         vm.expectExternalReturn()
-        runCatching { startActivity(Intent.createChooser(intent, title)) }
+        runCatching {
+            startActivity(
+                Intent.createChooser(intent, title).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ownReceiver),
+            )
+        }
             .onFailure {
                 Toast.makeText(this, appLanguageContext().getString(R.string.msg_no_app), Toast.LENGTH_SHORT).show()
             }
     }
 
-    /** Scanner per "Modifica pagine": una pagina sola per rifarla, altrimenti come un documento. */
+    /** Scanner per "Modifica pagine": una pagina sola per rifarne una, altrimenti come per un documento. */
     private fun startPageScan(request: PageScanRequest) {
         val limit = if (request is PageScanRequest.Retake) 1 else PAGE_EDIT_SCAN_LIMIT
         launchScanner(limit, pageScanLauncher) { pageScanFor = request }
@@ -680,8 +763,9 @@ class MainActivity : FragmentActivity() {
     private fun startScan() = launchScanner(vm.scan.pageLimitForMode(), scanLauncher)
 
     /**
-     * Apre lo scanner di ML Kit con al più [limit] pagine; il risultato arriva a
-     * [launcher]. [beforeLaunch] gira subito prima, quando lo scanner è pronto.
+     * Apre lo scanner di ML Kit con al massimo [limit] pagine, e il risultato
+     * arriva a [launcher]. [beforeLaunch] gira quando lo scanner è pronto,
+     * subito prima dell'apertura.
      */
     private fun launchScanner(
         limit: Int,

@@ -8,7 +8,7 @@ import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.withLanguage
 
 /**
- * Testi nella lingua scelta nell'app, per chi non sta in una composizione.
+ * Testi nella lingua scelta nell'app, per il codice che sta fuori da Compose.
  *
  * Il Context localizzato si costruisce una volta per lingua e si riusa finché
  * la lingua non cambia.
@@ -30,11 +30,21 @@ class AppStrings(private val base: Context, private val language: () -> AppLangu
 
     val resources: Resources get() = context.resources
 
-    /** Stringa localizzata, con o senza segnaposto. */
+    /**
+     * Stringa localizzata, con o senza segnaposto.
+     *
+     * @param args valori da mettere al posto dei segnaposto
+     */
     fun get(@StringRes id: Int, vararg args: Any): String =
         if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
 
-    /** Plurale localizzato per [count]. */
+    /**
+     * Plurale localizzato per [count].
+     *
+     * @param count quantità che sceglie fra singolare e plurale; non riempie i
+     *   segnaposto
+     * @param args valori da mettere al posto dei segnaposto
+     */
     fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String =
         resources.getQuantityString(id, count, *args)
 }

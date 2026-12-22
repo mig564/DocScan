@@ -14,8 +14,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Etichette per le schermate. Le stesse etichette, per chi non sta in una
-// composizione, sono in ResourceLabels.kt.
+// Etichette per le schermate Compose. Le stesse etichette per il codice fuori
+// da Compose sono in ResourceLabels.kt.
 
 /** "3 pagine", oppure "1 foglio A4 · fronte e retro" per una tessera. */
 @Composable
@@ -34,9 +34,9 @@ fun folderName(folder: Folder): String = folderNameRes(folder.nameKey)?.let { st
 /**
  * Data nella lingua dell'app.
  *
- * [skeleton] dice quali parti mostrare ("dMMM", "dMMMyyyy", "ddMMyyjjmm"), non
- * in che ordine: ordine e separatori li sceglie la lingua. "j" le lascia anche
- * la scelta fra 24 ore e AM/PM.
+ * [skeleton] dice quali parti mostrare ("dMMM", "dMMMyyyy", "ddMMyyjjmm").
+ * Ordine e separatori li decide la lingua, e con "j" anche la scelta fra 24
+ * ore e AM/PM.
  */
 @Composable
 fun formatDate(epochMs: Long, skeleton: String): String {

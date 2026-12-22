@@ -43,8 +43,8 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Dialogo per un nome. Generico perché serve identico per i documenti e per le
- * cartelle: due copie divergerebbero alla prima modifica.
+ * Dialogo per un nome, uguale per documenti e cartelle. È uno solo perché due
+ * copie si separerebbero alla prima modifica.
  */
 @Composable
 fun NameDialog(
@@ -57,14 +57,16 @@ fun NameDialog(
     onDismiss: () -> Unit,
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
-    // L'errore compare solo dopo un tentativo: segnalarlo mentre si digita
-    // significa mostrare "nome vuoto" prima che l'utente abbia scritto nulla.
+    // L'errore compare solo dopo un tentativo di conferma. Mostrandolo durante
+    // la digitazione, "nome vuoto" comparirebbe prima che l'utente scriva.
     var error by remember(initial) { mutableStateOf<String?>(null) }
 
     AnimatedDialog(onDismiss = onDismiss) { dialog ->
-        // Confermare e premere invio fanno la stessa cosa: se il nome non va
-        // bene si mostra l'errore, altrimenti si chiude e la rinomina parte a
-        // uscita finita.
+        /**
+         * Azione del pulsante di conferma e del tasto invio. Se il nome non va
+         * bene mostra l'errore, altrimenti chiude il dialogo e la rinomina parte
+         * a uscita finita.
+         */
         fun submit() {
             val problem = validate(draft)
             if (problem != null) error = problem else dialog.confirm { onConfirm(draft) }
@@ -94,8 +96,8 @@ fun NameDialog(
             )
         }
 
-        // Spazio riservato: il dialogo non deve cambiare altezza quando
-        // l'errore compare.
+        // Spazio riservato all'errore, così il dialogo non cambia altezza quando
+        // compare.
         Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.CenterStart) {
             error?.let { Text(it, fontSize = TextLabel, color = DangerText) }
         }
@@ -132,9 +134,16 @@ fun NameDialog(
     }
 }
 
+/**
+ * Dialogo per rinominare un documento, con il titolo attuale già scritto. Rifiuta
+ * solo un nome vuoto: un nome già usato lo numera il repository.
+ *
+ * @param onConfirm riceve il testo digitato
+ */
 @Composable
 fun RenameDialog(record: DocumentRecord, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    // Il testo si legge qui: `validate` è una lambda normale, non composable.
+    // Il testo si legge qui perché `validate` è una lambda normale e non può
+    // chiamare funzioni composable.
     val emptyError = stringResource(R.string.msg_name_empty)
     NameDialog(
         title = stringResource(R.string.rename_document),

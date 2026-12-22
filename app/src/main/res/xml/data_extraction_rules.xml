@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  L'archivio non deve finire in un backup cloud né in un trasferimento
-  device-to-device: la chiave dell'archivio è cifrata da una chiave che vive
-  nel Keystore del dispositivo originale, quindi i file sarebbero comunque
-  illeggibili, ma escluderli evita di trasferire dati personali inutilmente.
+  L'archivio resta fuori dal backup cloud e dal trasferimento fra dispositivi.
+  La sua chiave è cifrata da una chiave del Keystore del telefono originale,
+  quindi altrove i file sarebbero comunque illeggibili: escluderli evita di
+  copiare dati personali senza motivo.
 -->
 <data-extraction-rules>
     <cloud-backup>

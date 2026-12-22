@@ -3,30 +3,29 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      NOTA SULLA PRIVACY
-      Non è dichiarato android.permission.INTERNET: senza quel permesso l'app è
-      tecnicamente incapace di trasmettere dati, ed è dimostrabile a un audit in
-      dieci secondi. Non reintrodurlo per Crashlytics o Analytics senza una
-      valutazione esplicita.
+      PRIVACY
+      Il manifest non dichiara android.permission.INTERNET, quindi l'app non può
+      trasmettere dati, e chiunque lo verifica leggendo questo file. Prima di
+      aggiungerlo per Crashlytics o Analytics serve una decisione esplicita.
 
-      Non serve CAMERA: la fotocamera è usata dal modulo di scansione di Play
-      services nel suo processo, non nel nostro.
+      Il permesso CAMERA non serve: la fotocamera la usa il modulo di scansione
+      di Play services, nel suo processo.
 
-      Non serve alcun permesso di storage: scriviamo in filesDir, e
-      l'esportazione passa da SAF, che concede l'accesso alla singola Uri scelta
+      Non serve nemmeno un permesso di storage: l'archivio sta in filesDir, e
+      l'esportazione passa da SAF, che dà accesso solo alla Uri scelta
       dall'utente.
     -->
 
     <!--
-      required="false": la fotocamera è la via normale, ma lo scanner accetta
-      anche l'import dalla galleria. Con required="true" Play nasconderebbe
-      l'app ai dispositivi senza fotocamera, che potrebbero comunque usarla.
+      required="false" perché lo scanner accetta anche immagini dalla galleria.
+      Con required="true" Play nasconderebbe l'app ai dispositivi senza
+      fotocamera, che potrebbero comunque usarla.
     -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Per sapere se c'è un'app che apre i PDF prima di aprire il selettore "Apri con…". -->
+    <!-- Serve a sapere, prima di mostrare "Apri con…", se c'è un'app che apre i PDF. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -56,10 +55,27 @@
             </intent-filter>
         </activity>
         <!--
-          Necessario per condividere il PDF: la copia decifrata vive in cache e
-          viene esposta come Uri temporanea. grantUriPermissions + exported=false
-          significa che l'accesso è concesso solo all'app scelta dall'utente,
-          per quella singola Uri, e revocato dopo.
+          Fa comparire DocScan nel menu "Condividi" delle altre app, per PDF e
+          foto. Non ha una schermata: passa i file a MainActivity e si chiude.
+        -->
+        <activity
+            android:name=".ImportActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <!--
+          Serve a condividere il PDF: la copia decifrata sta in cache e si
+          espone come Uri temporanea. Con grantUriPermissions ed exported=false
+          l'accesso va solo all'app scelta dall'utente, per quella Uri, e poi
+          si revoca.
         -->
         <provider
             android:name="androidx.core.content.FileProvider"

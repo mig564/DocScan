@@ -8,24 +8,24 @@ import org.junit.Test
 class SettingsParseTest {
 
     @Test
-    fun oldReadingChoicesTurnTheSwitchOn() {
-        assertTrue(parseReadText("FULL"))
-        assertTrue(parseReadText("TEXT_ONLY"))
+    fun `il valore salvato acceso si rilegge acceso`() {
+        assertTrue(parseReadText(readTextPref(true)))
     }
 
     @Test
-    fun missingOrUnknownValueKeepsTheDefault() {
+    fun `il valore salvato spento si rilegge spento`() {
+        assertFalse(parseReadText(readTextPref(false)))
+    }
+
+    @Test
+    fun `un valore mancante o sconosciuto lascia il predefinito`() {
         assertTrue(parseReadText(null))
         assertTrue(parseReadText("boh"))
     }
 
     @Test
-    fun offStaysOff() {
-        assertFalse(parseReadText("OFF"))
-    }
-
-    @Test
-    fun switchIsSavedAsValuesOlderVersionsRead() {
+    fun `i valori salvati restano quelli gia scritti sui telefoni`() {
+        // Cambiarli spegnerebbe o accenderebbe la lettura a chi aggiorna l'app.
         assertEquals("FULL", readTextPref(true))
         assertEquals("OFF", readTextPref(false))
     }

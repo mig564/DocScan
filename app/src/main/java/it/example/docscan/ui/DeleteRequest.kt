@@ -6,15 +6,24 @@ import it.example.docscan.data.Folder as DocFolder
 /**
  * Eliminazione in attesa di conferma.
  *
- * Un documento o un file illeggibile cancellato non torna indietro: l'archivio
- * è cifrato con una chiave che non esce dal telefono, quindi non c'è un cestino
- * né un backup da cui recuperarlo. Eliminare una cartella invece sposta i suoi
- * documenti in "Da ordinare".
+ * Un documento eliminato va nel cestino e si può ripristinare. Un documento
+ * tolto dal cestino o un file illeggibile cancellato non si recupera: l'archivio
+ * è cifrato con una chiave che non lascia il telefono, e non c'è backup.
+ * Eliminare una cartella sposta i suoi documenti in "Da ordinare".
  */
 sealed interface DeleteRequest {
-    data class Document(val record: DocumentRecord) : DeleteRequest
+    /** Mettere [records] nel cestino. */
+    data class Documents(val records: List<DocumentRecord>) : DeleteRequest
+
+    /** Cancellare per sempre [records], che sono nel cestino. */
+    data class Forever(val records: List<DocumentRecord>) : DeleteRequest
+
+    /**
+     * Eliminare una cartella. [documentCount] è il numero di documenti che
+     * verranno spostati.
+     */
     data class Folder(val folder: DocFolder, val documentCount: Int) : DeleteRequest
 
-    /** [files] sono quelli contati nel dialogo: si elimina quello che l'utente ha visto. */
+    /** [files] sono quelli contati nel dialogo, così si elimina solo ciò che l'utente ha visto. */
     data class Unreadable(val files: List<String>) : DeleteRequest
 }

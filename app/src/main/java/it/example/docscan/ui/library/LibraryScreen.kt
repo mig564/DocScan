@@ -68,6 +68,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import it.example.docscan.ui.SelectionActions
+import it.example.docscan.ui.SelectionBar
+import it.example.docscan.ui.SelectionMark
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -137,13 +142,17 @@ fun LibraryScreen(
     onOpenSettings: () -> Unit,
     onOpenFolder: (DocFolder) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
+    onToggleSelected: (DocumentRecord) -> Unit,
+    selectionActions: SelectionActions,
+    onOpenTrash: () -> Unit,
     onScan: () -> Unit,
 ) {
+    val selecting = library.selected.isNotEmpty()
     val totalPages = library.records.sumOf { it.pageCount }
-    // Vero quando la tastiera occupa spazio: l'inset è l'unica fonte attendibile.
-    // Letto dentro un derivedStateOf perché durante l'animazione cambia a ogni
-    // fotogramma: letto direttamente ricomporrebbe l'intera schermata sessanta
-    // volte al secondo per una risposta che è sempre la stessa.
+    // Vero quando la tastiera occupa spazio, e l'inset è l'unico dato affidabile.
+    // Si legge dentro un derivedStateOf perché durante l'animazione cambia a
+    // ogni fotogramma: letto direttamente, ricomporrebbe tutta la schermata
+    // sessanta volte al secondo per un risultato che non cambia.
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val imeVisible by remember(ime, density) {
@@ -152,29 +161,34 @@ fun LibraryScreen(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
-    // Chiusa la tastiera — con la freccia indietro, con lo swipe, in qualunque
-    // modo — il campo non deve restare acceso: senza questo il cursore continua
-    // a lampeggiare in una barra in cui non sta scrivendo più nessuno.
+    // Quando la tastiera si chiude, in qualunque modo, il campo perde il fuoco.
+    // Altrimenti il cursore continuerebbe a lampeggiare in una barra in cui
+    // nessuno sta più scrivendo.
     LaunchedEffect(imeVisible) {
         if (!imeVisible) focus.clearFocus()
     }
 
-    // Modalità ricerca: la barra prende il posto del titolo. Vale anche a
-    // campo vuoto, perché basta toccarlo per volerla usare.
+    // La barra della selezione sta in fondo, dove la tastiera la coprirebbe.
+    LaunchedEffect(selecting) {
+        if (selecting) keyboard?.hide()
+    }
+
+    // In modalità ricerca la barra prende il posto del titolo, anche a campo
+    // vuoto: chi lo tocca vuole cercare.
     val searching = imeVisible || library.query.isNotBlank()
 
+    /** Esce dalla ricerca: svuota il testo, toglie il fuoco e chiude la tastiera. */
     fun exitSearch() {
         onQueryChange("")
-        focus.clearFocus()      // via il cursore lampeggiante
+        focus.clearFocus()      // toglie il cursore lampeggiante
         keyboard?.hide()
     }
 
     Box(Modifier.fillMaxSize().background(Surface)) {
         Column(Modifier.fillMaxSize()) {
-        // L'intestazione si ritira invece di sparire di colpo: 180 ms sono
-        // abbastanza da leggere il movimento e troppo pochi da far aspettare.
-        // L'uscita è più rapida dell'entrata, così toccando la barra la
-        // reazione sembra immediata.
+        // L'intestazione si ritira con un'animazione: 180 ms bastano a vedere
+        // il movimento senza far aspettare. L'uscita è più rapida dell'entrata,
+        // così toccando la barra la risposta sembra immediata.
         AnimatedVisibility(
             visible = !searching,
             enter = expandVertically(tween(180)) + fadeIn(tween(180)),
@@ -201,8 +215,8 @@ fun LibraryScreen(
                 }
                 EditToggle(editing = library.editing, onClick = onToggleEditing)
                 Spacer(Modifier.width(6.dp))
-                // Ancorato al bordo: la pillola "Fine" si allarga verso
-                // sinistra e l'ingranaggio non si sposta mai.
+                // Ancorato al bordo, così la pillola "Fine" si allarga verso
+                // sinistra e l'ingranaggio resta fermo.
                 SettingsButton(enabled = !library.editing, onClick = onOpenSettings)
             }
         }
@@ -216,7 +230,7 @@ fun LibraryScreen(
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(
-                bottom = if (!imeVisible && library.query.isBlank()) 108.dp else 24.dp,
+                bottom = if (selecting || (!imeVisible && library.query.isBlank())) 108.dp else 24.dp,
             ),
         ) {
 
@@ -228,9 +242,9 @@ fun LibraryScreen(
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                    // Le pastiglie hanno già il riquadro a separarle e stanno
-                    // strette; le etichette nude no, e senza aria fra loro si
-                    // leggono come una frase sola invece che come voci.
+                    // Le pastiglie sono già separate dal loro riquadro e possono
+                    // stare strette. Le etichette senza riquadro hanno bisogno
+                    // di più spazio, altrimenti si leggono come una frase sola.
                     horizontalArrangement = Arrangement.spacedBy(
                         if (LocalCardStyle.current == CardStyle.ROUNDED) 8.dp else 16.dp,
                     ),
@@ -245,10 +259,10 @@ fun LibraryScreen(
                 }
             }
 
-            // Il messaggio generale compare solo quando non c'è proprio nulla
-            // da mostrare. Se una mensola c'è, è lei a dire che è vuota, e lo
-            // fa meglio: porta il nome della cartella. Prima del caricamento
-            // non compare: l'archivio non è vuoto, non è ancora stato letto.
+            // Il messaggio generale compare solo quando non c'è nulla da
+            // mostrare. Se c'è una mensola vuota, lo dice lei, con il nome della
+            // cartella. Prima del caricamento non compare, perché l'archivio
+            // non è ancora stato letto.
             if (library.loaded && shelves.isEmpty() && !library.editing) {
                 item { EmptyState(library.query.isNotBlank()) }
             }
@@ -261,12 +275,13 @@ fun LibraryScreen(
                         editing = library.editing &&
                             folder.id != FolderKey.RECENT &&
                             folder.id != FolderKey.SEARCH_RESULTS,
-                        onOpenDocument = onOpenDocument,
-                        onDocumentActions = onDocumentActions,
+                        selected = library.selected,
+                        onOpenDocument = if (selecting) onToggleSelected else onOpenDocument,
+                        onDocumentActions = if (selecting) onToggleSelected else onDocumentActions,
                         onOpenFolder = { onOpenFolder(folder) },
                         onRename = { onRenameFolder(folder) },
-                        // "Da ordinare" non si elimina: raccoglie i documenti
-                        // delle cartelle eliminate.
+                        // "Da ordinare" non si elimina perché raccoglie i
+                        // documenti delle cartelle eliminate.
                         onDelete = if (folder.id != DocumentRepository.FOLDER_UNSORTED) {
                             { onDeleteFolder(folder) }
                         } else null,
@@ -279,29 +294,43 @@ fun LibraryScreen(
             if (library.editing) {
                 item { NewFolderButton(onCreateFolder) }
             }
+
+            if (library.trash.isNotEmpty() && !searching && !library.editing && !selecting) {
+                item { TrashRow(library.trash.size, onOpenTrash) }
+            }
         }
 
         }
 
-        // La barra sparisce quando la tastiera è aperta o c'è una ricerca in
-        // corso. La condizione guarda la tastiera e non il testo scritto: basta
-        // toccare la barra di ricerca perché la barra scenda, ed è quello che
-        // dava fastidio.
+        // La barra in fondo scende quando la tastiera è aperta o c'è una
+        // ricerca in corso. La condizione guarda la tastiera e non il testo,
+        // così la barra scende appena si tocca il campo di ricerca.
         //
-        // Scorre invece di sparire, con gli stessi tempi dell'intestazione qui
-        // sopra: 180 per entrare, 140 per uscire. Le due cose si muovono
-        // insieme, una verso l'alto e una verso il basso, e la schermata sembra
-        // aprirsi per far posto ai risultati invece che perdere due pezzi.
+        // Scorre con gli stessi tempi dell'intestazione sopra: 180 ms per
+        // entrare, 140 per uscire. Le due si muovono insieme, una verso l'alto
+        // e una verso il basso, e la schermata sembra aprirsi per far posto ai
+        // risultati.
         //
-        // Scorre e basta, senza dissolvenza: è una fascia piena appoggiata al
-        // bordo, e un pieno che sbiadisce mentre si muove sembra un errore.
+        // Non c'è dissolvenza: è una fascia piena appoggiata al bordo, e un
+        // pieno che sbiadisce mentre si muove sembra un errore.
         AnimatedVisibility(
-            visible = !searching,
+            visible = !searching && !selecting,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(180)) { it },
             exit = slideOutVertically(tween(140)) { it },
         ) {
             ScanBar(onScan)
+        }
+
+        // Durante la selezione la barra delle azioni prende il posto di Scansiona,
+        // anche in una ricerca.
+        AnimatedVisibility(
+            visible = selecting,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(180)) { it },
+            exit = slideOutVertically(tween(140)) { it },
+        ) {
+            SelectionBar(library.selected.size, selectionActions)
         }
     }
 }
@@ -358,8 +387,8 @@ private fun SettingsButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Avviso sui file dell'archivio che non si riescono a leggere. Senza, quei
- * documenti sparirebbero in silenzio e l'archivio sembrerebbe vuoto.
+ * Avviso sui file dell'archivio che non si riescono a leggere. Senza avviso,
+ * quei documenti sparirebbero in silenzio.
  */
 @Composable
 private fun UnreadableBanner(count: Int, onPurge: () -> Unit) {
@@ -425,7 +454,7 @@ private fun SearchField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // In ricerca la freccia prende il posto del titolo: è il modo più
-        // diretto per uscire, e libera la fascia in alto per i risultati.
+        // diretto per uscire e lascia la parte alta ai risultati.
         AnimatedVisibility(
             visible = searching,
             enter = expandHorizontally(tween(180)) + fadeIn(tween(220)),
@@ -441,13 +470,12 @@ private fun SearchField(
             }
         }
 
-        // Il campo segue lo stesso aspetto scelto per le carte. Arrotondate:
-        // il riquadro pieno di sempre. Sottolineate: nessun contenitore, solo
-        // un filetto sotto — coerente con i filtri e con le carte, che in
-        // quello stile perdono anch'essi il fondo.
+        // Il campo segue l'aspetto scelto per le carte. Con le arrotondate ha
+        // un riquadro pieno. Con le sottolineate non ha contenitore, solo un
+        // filetto sotto, come i filtri e le carte in quello stile.
         //
-        // Il segnaposto resta visibile in entrambi i casi: senza il riquadro
-        // intorno è l'unica cosa che dice che lì dentro si scrive.
+        // Il segnaposto resta visibile in entrambi i casi, perché senza
+        // riquadro è l'unico segno che lì si può scrivere.
         val boxed = LocalCardStyle.current == CardStyle.ROUNDED
         Row(
             modifier = Modifier
@@ -536,11 +564,13 @@ private fun ShelfRow(
     folder: DocFolder,
     docs: List<DocumentRecord>,
     editing: Boolean,
+    /** Id dei documenti selezionati; nessuno fuori dalla selezione. */
+    selected: Set<String>,
     onOpenDocument: (DocumentRecord) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
     onOpenFolder: () -> Unit,
     onRename: () -> Unit,
-    /** Null per le cartelle che non si possono eliminare: il pulsante non compare. */
+    /** Null per le cartelle che non si possono eliminare, che quindi non mostrano il pulsante. */
     onDelete: (() -> Unit)?,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -631,6 +661,7 @@ private fun ShelfRow(
                 items(docs.size) { i ->
                     DocCard(
                         doc = docs[i],
+                        selected = if (selected.isEmpty()) null else docs[i].id in selected,
                         onClick = { onOpenDocument(docs[i]) },
                         onLongClick = { onDocumentActions(docs[i]) },
                     )
@@ -659,30 +690,34 @@ private fun SquareButton(
     }
 }
 
-/** Carta di un documento. Pressione lunga per il menu. */
+/**
+ * Carta di un documento. Pressione lunga per il menu.
+ *
+ * @param selected se è selezionato, o null fuori dalla selezione
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DocCard(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DocCard(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val underlined = LocalCardStyle.current == CardStyle.UNDERLINED
 
-    // I due stili non cambiano un raggio, cambiano se la carta esista o no.
-    // Arrotondate: le pagine stanno dentro un contenitore che si stacca dal
-    // fondo, con il nome dentro. Sottolineate: il contenitore non c'è, le
-    // pagine sono squadrate e a chiudere l'elemento è un filetto. Fra i due
-    // deve vedersi una differenza a colpo d'occhio, altrimenti la scelta nelle
-    // impostazioni non serve a niente.
+    // I due stili decidono se la carta ha un contenitore. Con le arrotondate
+    // le pagine stanno in un contenitore staccato dal fondo, con il nome
+    // dentro. Con le sottolineate il contenitore non c'è, le pagine sono
+    // squadrate e un filetto chiude l'elemento. La differenza deve vedersi a
+    // colpo d'occhio, altrimenti l'impostazione non avrebbe senso.
     Column(
         Modifier
             .width(if (underlined) 104.dp else 118.dp)
             .then(if (underlined) Modifier else Modifier.clip(CornerMedium).background(SurfaceHigh))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (selected != null) this.selected = selected }
             .then(if (underlined) Modifier else Modifier.padding(7.dp)),
     ) {
         Box {
             val shape = if (underlined) RectangleShape else CornerSmall
-            // I fogli dietro dicono quante pagine ha il documento: nessuno con
+            // I fogli dietro indicano quante pagine ha il documento: nessuno con
             // una pagina, uno con due, due da tre in su. Una carta fronte e
-            // retro sta su un solo foglio A4, quindi conta come una pagina.
+            // retro sta su un solo foglio A4 e conta come una pagina.
             val sheets = if (doc.isSheet) 1 else doc.pageFiles.size
             if (sheets >= 3) {
                 Box(
@@ -707,6 +742,7 @@ private fun DocCard(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () ->
                 shape = shape,
                 modifier = Modifier.size(width = 104.dp, height = 138.dp),
             )
+            if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopEnd).padding(4.dp))
         }
         Text(
             text = doc.title,
@@ -756,12 +792,31 @@ private fun NewFolderButton(onClick: () -> Unit) {
     }
 }
 
+/** Riga in fondo alla libreria che apre il cestino. Compare solo se contiene qualcosa. */
+@Composable
+private fun TrashRow(count: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 18.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(CornerMedium)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Default.Delete, null, Modifier.size(20.dp), OnSurfaceVariant)
+        Text(stringResource(R.string.trash), fontSize = TextBody, color = OnSurfaceStrong)
+        Text(count.toString(), fontSize = TextLabel, color = OnSurfaceFaint)
+    }
+}
+
 /** Barra in fondo con il pulsante Scansiona. */
 @Composable
 private fun ScanBar(onScan: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        // La lista non finisce sotto la barra: ci passa sotto. La dissolvenza
-        // lo dice, e senza di essa l'ultima riga sembra tagliata di netto.
+        // La lista continua sotto la barra. La dissolvenza lo fa capire, e senza
+        // l'ultima riga sembrerebbe tagliata di netto.
         Box(Modifier.fillMaxWidth().height(20.dp).background(BottomFade))
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
         Box(

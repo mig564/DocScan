@@ -55,8 +55,8 @@ import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
 
 /**
- * Documento aperto: la pagina occupa lo schermo. In alto il nome, la
- * lente per cercare nel testo e il menu ⋮ con tutto il resto; il testo e le
+ * Documento aperto, con la pagina a tutto schermo. In alto ci sono il nome,
+ * la lente per cercare nel testo e il menu ⋮ con gli altri comandi. Testo e
  * informazioni si aprono in pannelli dal basso.
  *
  * @param loadTexts testo per pagina con le posizioni, o null se non c'è
@@ -92,11 +92,11 @@ fun DetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var textOpen by remember(record.id) { mutableStateOf(false) }
     var infoOpen by remember(record.id) { mutableStateOf(false) }
-    // "Leggi testo" su un documento non letto: si legge, poi si apre il pannello.
+    // "Leggi testo" su un documento non letto avvia la lettura e poi apre il pannello.
     var openTextWhenRead by remember(record.id) { mutableStateOf(false) }
     LaunchedEffect(readingText, record) {
         if (openTextWhenRead && !readingText) {
-            // Lettura finita: si apre il pannello solo se è riuscita.
+            // A lettura finita il pannello si apre solo se è riuscita.
             openTextWhenRead = false
             if (record.textRead) textOpen = true
         }
@@ -117,7 +117,7 @@ fun DetailScreen(
     val hits = (result as? SearchResult.Hits)?.hits.orEmpty()
     LaunchedEffect(query) { hitIndex = 0 }
     val currentHit = if (searching) hits.getOrNull(hitIndex) else null
-    // Sul foglio delle carte le posizioni non corrispondono: niente riquadri.
+    // Sul foglio A4 delle carte le posizioni non corrispondono, quindi niente riquadri.
     val highlights = remember(searching, hits, hitIndex, texts, record.isSheet) {
         if (!searching || record.isSheet) emptyMap() else searchHighlights(texts, hits, hitIndex)
     }
@@ -251,7 +251,7 @@ private fun DetailTopBar(
             )
         }
         BarIcon(Icons.Default.Search, stringResource(R.string.search_in_document), true, onSearch)
-        // Il menu si ancora a questo riquadro: si apre sotto il pulsante ⋮.
+        // Il menu si ancora a questo riquadro, così si apre sotto il pulsante ⋮.
         Box {
             BarIcon(Icons.Default.MoreVert, stringResource(R.string.more_actions), true) { onMenu(!menuOpen) }
             menu()

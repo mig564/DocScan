@@ -8,7 +8,7 @@ data class SearchHit(val page: Int, val line: Int, val start: Int, val end: Int)
 
 /** Esito della ricerca in un documento. */
 sealed interface SearchResult {
-    /** Il documento non ha le posizioni del testo: va riletto per cercarci dentro. */
+    /** Il documento non ha le posizioni del testo e va riletto per cercarci dentro. */
     data object NotAvailable : SearchResult
 
     /** Le occorrenze, in ordine di pagina e di riga; vuoto se non ce ne sono. */
@@ -30,12 +30,24 @@ data class Quad(
 /**
  * Ricerca dentro un documento aperto.
  *
- * Confronta il testo come lo scrive chi cerca: senza distinguere maiuscole,
- * accenti e spazi ripetuti. Le posizioni restituite sono però sul testo
- * originale della riga, così l'evidenziazione cade sulle lettere giuste.
+ * Il confronto ignora maiuscole, accenti e spazi ripetuti, come si aspetta
+ * chi cerca. Le posizioni restituite si riferiscono al testo originale della
+ * riga, così l'evidenziazione cade sulle lettere giuste.
  */
 object DocumentSearch {
 
+    /**
+     * Cerca [query] in tutte le pagine.
+     *
+     * Pagina per pagina e riga per riga trova ogni occorrenza, senza
+     * sovrapposizioni: in "aaaa" la ricerca di "aa" dà due risultati. Un testo
+     * spezzato fra due righe non si trova.
+     *
+     * @param pages il testo delle pagine, o null se il documento non ha le
+     *   posizioni
+     * @return i risultati con gli indici sul testo originale; elenco vuoto se
+     *   [query] è vuota, [SearchResult.NotAvailable] se [pages] è null
+     */
     fun find(pages: List<PageText?>?, query: String): SearchResult {
         if (pages == null) return SearchResult.NotAvailable
         val needle = normalize(query).text.trim()
@@ -56,22 +68,28 @@ object DocumentSearch {
     }
 
     /**
-     * Il riquadro dei caratteri [start, end) di [line]: la stessa porzione
-     * della linea di base, in proporzione ai caratteri, alzata dell'altezza
-     * della riga perpendicolarmente alla sua inclinazione.
+     * Il riquadro dei caratteri [start, end) di [line]. Si prende la porzione
+     * della linea di base che corrisponde a quei caratteri, in proporzione, e
+     * la si alza dell'altezza della riga, perpendicolarmente alla sua
+     * inclinazione.
+     *
+     * @param start primo carattere da evidenziare
+     * @param end il carattere dopo l'ultimo
+     * @return i quattro vertici, in pixel dell'immagine letta
      */
     fun highlight(line: TextLine, start: Int, end: Int): Quad {
         val length = line.text.length.coerceAtLeast(1).toFloat()
         val dx = line.rightX - line.leftX
         val dy = line.rightY - line.leftY
+        // Inizio e fine come frazioni della riga: 0 è il bordo sinistro, 1 il destro.
         val t0 = start / length
         val t1 = end / length
         val bx0 = line.leftX + dx * t0
         val by0 = line.leftY + dy * t0
         val bx1 = line.leftX + dx * t1
         val by1 = line.leftY + dy * t1
-        // Verso l'alto, perpendicolare alla linea di base: con y che cresce
-        // verso il basso, per una riga dritta è (0, -1).
+        // Direzione verso l'alto, perpendicolare alla linea di base. La y
+        // cresce verso il basso, quindi per una riga dritta vale (0, -1).
         val norm = hypot(dx, dy).takeIf { it > 0f } ?: 1f
         val ux = dy / norm * line.height
         val uy = -dx / norm * line.height
@@ -83,6 +101,12 @@ object DocumentSearch {
 
     private val MARKS = Regex("\\p{Mn}+")
 
+    /**
+     * Prepara [raw] per il confronto: minuscole, niente accenti, un solo spazio
+     * al posto di più spazi. "Perché NO" diventa "perche no".
+     *
+     * @return il testo preparato, con la posizione di ogni carattere in [raw]
+     */
     private fun normalize(raw: String): Normalized {
         val out = StringBuilder()
         val origin = ArrayList<Int>(raw.length)

@@ -6,8 +6,8 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
 import it.example.docscan.data.folderNameRes
 
-// Etichette per chi non sta in una composizione (i controller del ViewModel).
-// Le forme composable, con lo stesso nome, stanno in Labels.kt.
+// Etichette per il codice fuori da Compose, cioè i controller del ViewModel.
+// Le versioni composable, con lo stesso nome, sono in Labels.kt.
 
 /** "3 pagine", oppure "1 foglio A4 · fronte e retro" per una tessera. */
 fun DocumentRecord.pageLabel(res: Resources): String =

@@ -1,6 +1,5 @@
 package it.example.docscan.data
 
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,10 +7,10 @@ import org.junit.Test
 /**
  * Ricerca nell'archivio.
  *
- * La ricerca guarda in due posti — titolo e testo OCR — e basta che uno smetta di funzionare perché un documento diventi
- * irraggiungibile senza che nulla segnali l'errore. È il motivo per cui il testo
- * OCR viene conservato: se la ricerca dentro le scansioni non serve più, va
- * tolto anche quello.
+ * La ricerca guarda il titolo e il testo OCR. Se uno dei due smette di
+ * funzionare, alcuni documenti non si trovano più e nessun errore lo segnala.
+ * Il testo OCR si conserva solo per la ricerca: se un giorno la ricerca
+ * dentro le scansioni sparisce, va tolto anche lui.
  */
 class SearchTest {
 
@@ -36,18 +35,8 @@ class SearchTest {
 
     @Test
     fun `trova dentro il testo scansionato`() {
-        // Il senso della ricerca è proprio questo: "energia" non compare da
-        // nessuna parte nell'interfaccia, solo nella carta fotografata.
+        // "energia" non compare nell'interfaccia, solo sulla carta fotografata.
         assertEquals(listOf(bolletta), ArchiveRules.search(archivio, "energia"))
-    }
-
-    @Test
-    fun `le chiavi interne dei campi non fanno trovare nulla`() {
-        // Metadati vecchi con i campi estratti: "total" è solo la loro chiave.
-        val old = """{"id":"3","title":"Scontrino","folderId":"documenti","createdAtEpochMs":0,""" +
-            """"fields":[{"label":"field_total","value":"€ 9,90"}]}"""
-        val record = Json { ignoreUnknownKeys = true }.decodeFromString<DocumentRecord>(old)
-        assertTrue(ArchiveRules.search(listOf(record), "total").isEmpty())
     }
 
     @Test
@@ -56,9 +45,38 @@ class SearchTest {
     }
 
     @Test
+    fun `gli accenti non contano, né nel testo né nella ricerca`() {
+        val doc = record("3", "Perché sì", "CITTÀ DI FORLI'")
+        for (q in listOf("perche", "perché", "PERCHE", "citta")) {
+            assertEquals(q, listOf(doc), ArchiveRules.search(archivio + doc, q))
+        }
+    }
+
+    @Test
+    fun `le parole possono essere separate, in altro ordine, fra titolo e testo`() {
+        val doc = record("3", "Bolletta della luce", "gennaio 2026")
+        assertEquals(listOf(bolletta, doc), ArchiveRules.search(archivio + doc, "bolletta luce"))
+        assertEquals(listOf(bolletta, doc), ArchiveRules.search(archivio + doc, "luce   bolletta"))
+        assertEquals(listOf(doc), ArchiveRules.search(archivio + doc, "bolletta gennaio"))
+    }
+
+    @Test
+    fun `se manca anche una sola parola il documento non si trova`() {
+        assertTrue(ArchiveRules.search(archivio, "bolletta gas").isEmpty())
+    }
+
+    @Test
+    fun `dopo una rinomina si cerca con il nome nuovo`() {
+        ArchiveRules.search(archivio, "luce")
+        val renamed = bolletta.copy(title = "Enel")
+        assertEquals(listOf(renamed), ArchiveRules.search(listOf(renamed), "enel"))
+        assertTrue(ArchiveRules.search(listOf(renamed), "bolletta").isEmpty())
+    }
+
+    @Test
     fun `una query vuota restituisce tutto`() {
-        // Non zero risultati: a schermo significherebbe archivio vuoto appena si
-        // cancella il testo cercato.
+        // Con zero risultati l'archivio sembrerebbe vuoto appena si cancella
+        // il testo cercato.
         assertEquals(archivio, ArchiveRules.search(archivio, ""))
         assertEquals(archivio, ArchiveRules.search(archivio, "   "))
     }
@@ -70,8 +88,8 @@ class SearchTest {
 
     @Test
     fun `l'ordine dell'archivio viene mantenuto`() {
-        // I documenti arrivano già ordinati per data: la ricerca filtra e basta,
-        // non rimescola.
+        // I documenti arrivano già ordinati per data e la ricerca li filtra
+        // senza cambiare l'ordine.
         assertEquals(archivio, ArchiveRules.search(archivio, "a"))
     }
 

@@ -20,11 +20,17 @@ class ControllerContext(
     val repo: DocumentRepository,
     val strings: AppStrings,
 ) {
+    /**
+     * Modifica solo la parte di stato della scansione: [transform] riceve quella
+     * attuale e restituisce la nuova.
+     */
     fun updateScan(transform: ScanUi.() -> ScanUi) = state.update { it.copy(scan = it.scan.transform()) }
 
+    /** Come [updateScan], per la libreria. */
     fun updateLibrary(transform: LibraryUi.() -> LibraryUi) =
         state.update { it.copy(library = it.library.transform()) }
 
+    /** Come [updateScan], per i dialoghi aperti. */
     fun updateDialogs(transform: Dialogs.() -> Dialogs) =
         state.update { it.copy(dialogs = it.dialogs.transform()) }
 
@@ -32,9 +38,12 @@ class ControllerContext(
     fun toast(message: String) = state.update { it.copy(toast = message) }
 
     /**
-     * Avvia [block] nello scope del ViewModel. Se fallisce mostra [failure]
-     * invece di far chiudere l'app: un disco pieno o un file che non si
-     * decifra non devono costare il resto della sessione.
+     * Avvia [block] nello scope del ViewModel. Se fallisce mostra [failure] e
+     * l'app resta aperta: un disco pieno o un file che non si decifra non
+     * devono far perdere il resto della sessione.
+     *
+     * @param failure il messaggio da mostrare in caso di errore
+     * @return il lavoro avviato, per aspettarlo o annullarlo
      */
     fun launchSafely(@StringRes failure: Int = R.string.msg_change_failed, block: suspend () -> Unit): Job =
         scope.launch {

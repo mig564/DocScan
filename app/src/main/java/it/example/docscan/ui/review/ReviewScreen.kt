@@ -100,29 +100,26 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.TextSubtitle
 
-// Altezze della fascia in fondo, dichiarate qui e non misurate a runtime.
-// Lo spazio che la colonna riserva sotto di sé deve restare identico anche
-// quando i due pulsanti spariscono: se lo ricavassimo dalla fascia com'è
-// disegnata in quel momento, all'apertura della tastiera l'anteprima si
-// riallargherebbe di colpo, ed è esattamente il salto da evitare.
+// Altezze della fascia in fondo, fissate qui invece di misurarle a runtime.
+// Lo spazio che la colonna riserva sotto di sé resta identico anche quando i
+// due pulsanti spariscono. Ricavandolo dalla fascia com'è disegnata in quel
+// momento, all'apertura della tastiera l'anteprima si allargherebbe di colpo.
 private val FileNameFieldHeight = 58.dp   // 6.dp di stacco sopra + 52.dp di campo
 private val BottomActionsHeight = 76.dp   // 8.dp sopra + 54.dp di pulsanti + 14.dp sotto
 private val BottomBarHeight = FileNameFieldHeight + BottomActionsHeight
 
 /**
  * Stacco fra il campo del nome e il bordo alto della tastiera.
- * Puoi alzarlo fino a 76.dp senza toccare altro: oltre quel valore la fascia
- * diventa più alta dello spazio riservato in fondo alla colonna e comincia a
- * coprire i controlli sopra.
+ * Si può alzare fino a 76.dp senza toccare altro. Oltre, la fascia supera lo
+ * spazio riservato in fondo alla colonna e copre i controlli sopra.
  */
 private val KeyboardGap = 7.dp
 
 /**
  * Durata della comparsa e della scomparsa dei due pulsanti.
  *
- * Sta sotto ai ~250ms dell'animazione di sistema della tastiera: i pulsanti
- * devono essere già a posto quando la tastiera finisce di scendere, non
- * arrivare buoni ultimi.
+ * È più breve dei circa 250 ms dell'animazione di sistema della tastiera,
+ * così i pulsanti sono già a posto quando la tastiera finisce di scendere.
  */
 private const val BandAnimationMillis = 200
 
@@ -149,38 +146,37 @@ fun ReviewScreen(
     onReadTextChange: (Boolean) -> Unit,
     captureLabel: String?,
 ) {
-    // Lo stato "sto rinominando" si accende con il fuoco del campo, che cambia
-    // di colpo al tocco, e non con l'ingombro della tastiera: l'inset cresce
-    // durante l'animazione, e per qualche fotogramma i controlli sarebbero già
-    // spariti senza che l'altezza si sia ridotta, con un salto dell'anteprima.
+    // Lo stato "renaming" si accende con il fuoco del campo, che cambia subito
+    // al tocco. L'ingombro della tastiera invece cresce durante l'animazione:
+    // per qualche fotogramma i controlli sarebbero già spariti senza che
+    // l'altezza si sia ridotta, e l'anteprima salterebbe.
     //
-    // Si spegne invece solo con la tastiera scesa del tutto, mai con il fuoco:
-    // vedi il commento sul campo più in basso.
+    // Si spegne solo a tastiera scesa del tutto, mai con il fuoco (vedi il
+    // commento sul campo più in basso).
     var renaming by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
-    // Torniamo a leggere l'ingombro della tastiera, non isImeVisible. La
-    // differenza è il momento: isImeVisible cambia al primo fotogramma della
-    // discesa, l'inset arriva a zero solo alla fine. E l'attesa qui serve. Se
-    // "renaming" si spegne subito, i pulsanti si riaprono mentre la tastiera li
-    // sta ancora scavalcando scendendo, e l'animazione la vedi solo a metà,
-    // dietro la tastiera: sembra che non ci sia. Aspettando che la tastiera
-    // abbia finito di scendere, i pulsanti si riaprono a schermo libero.
+    // Qui si legge l'ingombro della tastiera e non isImeVisible, perché
+    // cambiano in momenti diversi: isImeVisible al primo fotogramma della
+    // discesa, l'inset arriva a zero solo alla fine. Serve aspettare la fine.
+    // Se "renaming" si spegnesse subito, i pulsanti si riaprirebbero mentre la
+    // tastiera scende sopra di loro, e l'animazione si vedrebbe solo a metà.
+    // A tastiera scesa, i pulsanti si riaprono a schermo libero.
     // Il derivedStateOf serve perché durante la discesa l'inset cambia a ogni
     // fotogramma: senza, la schermata si ricomporrebbe sessanta volte al
-    // secondo per una risposta che è sempre la stessa.
+    // secondo per un risultato che non cambia.
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val imeVisible by remember(ime, density) {
         derivedStateOf { ime.getBottom(density) > 0 }
     }
 
-    // Tastiera scesa del tutto: fuoco via, così il cursore smette di lampeggiare,
-    // e "renaming" spento, che è quello che fa partire l'animazione della fascia.
-    // Con una tastiera a schermo è l'unico punto in cui "renaming" si spegne: ci
-    // passano la freccia in alto, il back di sistema e il tasto d'invio, quindi
-    // l'animazione è la stessa in tutti e tre i casi.
+    // A tastiera scesa del tutto si toglie il fuoco, così il cursore smette di
+    // lampeggiare, e si spegne "renaming", che fa partire l'animazione della
+    // fascia. Con la tastiera a schermo è l'unico punto in cui "renaming" si
+    // spegne. Ci passano la freccia in alto, il tasto indietro e il tasto
+    // d'invio, quindi l'animazione è la stessa in tutti e tre i casi.
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
             focus.clearFocus()
@@ -188,24 +184,23 @@ fun ReviewScreen(
         }
     }
 
-    // Uscita dalla rinomina. Finché la tastiera c'è non spegne "renaming" da sé:
-    // si limita a chiuderla e lascia che sia la discesa a farlo, come quando la
-    // chiudi tu. È da qui che passano la freccia in alto, il back di sistema e
+    // Uscita dalla rinomina. Se la tastiera è aperta, questa funzione la chiude
+    // e lascia che sia la discesa a spegnere "renaming", come quando l'utente
+    // la chiude da sé. Da qui passano la freccia in alto, il tasto indietro e
     // il tasto d'invio, e per questo l'animazione è la stessa in tutti i casi.
-    // L'ordine conta: prima si toglie il fuoco e poi si nasconde la tastiera.
-    // Al contrario, il campo ancora acceso richiamerebbe subito la tastiera:
-    // l'inset non scenderebbe mai a zero e la freccia non farebbe nulla.
+    // Prima si toglie il fuoco, poi si nasconde la tastiera. Nell'ordine
+    // inverso il campo ancora attivo richiamerebbe subito la tastiera, l'inset
+    // non arriverebbe mai a zero e la freccia non farebbe nulla.
     fun stopRenaming() {
-        // Se la tastiera non è alzata non ci sarà nessuna discesa a spegnere la
-        // rinomina: capita con una tastiera fisica collegata, dove l'inset resta
-        // a zero. In quel caso chiudiamo qui, altrimenti i pulsanti resterebbero
-        // nascosti per sempre.
+        // Se la tastiera non è alzata, nessuna discesa spegnerà la rinomina.
+        // Succede con una tastiera fisica, dove l'inset resta a zero: in quel
+        // caso si chiude qui, altrimenti i pulsanti resterebbero nascosti.
         if (!imeVisible) renaming = false
         focus.clearFocus(force = true)
         keyboard?.hide()
     }
 
-    // Il back di sistema, mentre rinomini, chiude la tastiera come la freccia.
+    // Durante la rinomina il tasto indietro chiude la tastiera, come la freccia.
     BackHandler(enabled = renaming) { stopRenaming() }
 
     Box(Modifier.fillMaxSize().background(SurfaceDim)) {
@@ -215,15 +210,15 @@ fun ReviewScreen(
                 busy = busy,
                 renaming = renaming,
                 // Durante la rinomina la freccia chiude la tastiera invece di
-                // uscire: è il passo indietro più vicino, e uscire dalla
-                // revisione con un tocco solo sarebbe troppo facile per sbaglio.
-                // Fuori dalla rinomina torna a essere la freccia di sempre.
+                // uscire, perché uscire dalla revisione con un tocco sarebbe
+                // troppo facile per sbaglio. Fuori dalla rinomina esce come
+                // al solito.
                 onBack = { if (renaming) stopRenaming() else onBack() },
             )
 
-            // L'anteprima riempie lo spazio fra barra e controlli. Non serve
-            // più congelarne l'altezza: la tastiera non tocca questa colonna,
-            // quindi non c'è nulla da cui difendersi.
+            // L'anteprima riempie lo spazio fra barra e controlli. La sua
+            // altezza può restare libera, perché la tastiera non tocca questa
+            // colonna.
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
@@ -258,10 +253,10 @@ fun ReviewScreen(
                 }
             }
 
-            // I controlli restano visibili anche mentre rinomini: nasconderli
-            // libererebbe spazio un istante prima che la tastiera lo tolga, e
-            // il layout salterebbe. Per fare posto al campo bastano i due
-            // pulsanti in fondo.
+            // I controlli restano visibili anche durante la rinomina.
+            // Nascondendoli si libererebbe spazio un istante prima che la
+            // tastiera lo occupi, e il layout salterebbe. Per fare posto al
+            // campo bastano i due pulsanti in fondo.
             if (pending != null) {
                 if (pending.scanMode.format != null) {
                     Column(
@@ -280,42 +275,41 @@ fun ReviewScreen(
                 }
             }
 
-            // Spazio riservato alla fascia in fondo, che è disegnata a parte.
-            // È sempre lo stesso, anche mentre i pulsanti sono nascosti: così
-            // niente di ciò che sta sopra si muove quando appare la tastiera.
+            // Spazio riservato alla fascia in fondo, disegnata a parte. Resta lo
+            // stesso anche con i pulsanti nascosti, così quando appare la
+            // tastiera niente di ciò che sta sopra si muove.
             Spacer(Modifier.height(BottomBarHeight))
         }
 
-        // La fascia sale con la tastiera, il contenuto dietro no: è il motivo
-        // per cui sta fuori dalla colonna e si posiziona da sola in fondo.
+        // La fascia sale con la tastiera mentre il contenuto dietro resta fermo,
+        // per questo sta fuori dalla colonna e si posiziona da sola in fondo.
         if (pending != null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .imePadding()
-                    // Il fondo pieno serve solo quando la fascia sale sopra
-                    // l'anteprima: senza, il campo galleggerebbe sopra la
-                    // pagina e si leggerebbe male.
+                    // Il fondo pieno serve quando la fascia sale sopra
+                    // l'anteprima: senza, il campo starebbe sopra la pagina e
+                    // si leggerebbe male.
                     .background(SurfaceDim),
             ) {
                 FileNameField(
                     name = pending.fileName,
                     onChange = onFileNameChange,
                     onDone = { stopRenaming() },
-                    // Il fuoco accende la rinomina ma non la spegne. Uscendo si
-                    // toglie il fuoco a mano: se "renaming" lo seguisse si
-                    // spegnerebbe con la tastiera ancora alzata, e la fascia si
-                    // riaprirebbe dietro di lei. "renaming" si spegne solo a
-                    // tastiera scesa, così tutte le uscite animano allo stesso modo.
+                    // Il fuoco accende la rinomina ma non la spegne. Uscendo, il
+                    // fuoco si toglie a mano. Se "renaming" seguisse il fuoco, si
+                    // spegnerebbe con la tastiera ancora alzata e la fascia si
+                    // riaprirebbe dietro la tastiera. Spegnendosi solo a tastiera
+                    // scesa, tutte le uscite hanno la stessa animazione.
                     onFocused = { renaming = true },
                 )
                 // Lo stacco dalla tastiera si richiude mentre i pulsanti si
-                // riaprono: due animazioni della stessa durata, così il campo
-                // scende con la tastiera e risale dentro la fascia in un
-                // movimento solo. Vale in tutte le uscite, compresa la freccia
-                // in alto: passano tutte dalla discesa della tastiera, quindi
-                // partono nello stesso momento e si vedono per intero.
+                // riaprono, con due animazioni della stessa durata: il campo
+                // scende con la tastiera e torna nella fascia in un solo
+                // movimento. Vale per ogni uscita, freccia in alto compresa,
+                // perché passano tutte dalla discesa della tastiera.
                 val gap by animateDpAsState(
                     targetValue = if (renaming) KeyboardGap else 0.dp,
                     animationSpec = tween(BandAnimationMillis),
@@ -398,8 +392,8 @@ private fun TopBar(
                 Text(
                     text = when {
                         pending == null -> "…"
-                        // Le pagine compaiono subito: alla prima lettura non è
-                        // ancora una "rilettura".
+                        // Alla prima lettura le pagine compaiono subito, senza la
+                        // scritta "rilettura".
                         busy && !pending.analyzed -> stringResource(R.string.review_reading)
                         busy -> stringResource(R.string.review_rereading, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided))
                         else -> stringResource(R.string.review_enhanced, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided))
@@ -426,9 +420,9 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
     }
 
     Box(contentAlignment = Alignment.Center) {
-        // Il rapporto lo detta la scansione, non un valore fisso: un foglio
-        // orizzontale o un ritaglio stretto verrebbero altrimenti incorniciati
-        // in un rettangolo che non è il loro.
+        // Le proporzioni vengono dalla scansione. Con un valore fisso, un foglio
+        // orizzontale o un ritaglio stretto finirebbero in un rettangolo che
+        // non è il loro.
         val ratio = bitmap?.let { it.width.toFloat() / it.height.toFloat() } ?: 0.72f
         Box(
             modifier = Modifier
@@ -452,7 +446,7 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
             }
         }
 
-        // Senza contatore, con otto pagine si perde il conto di dove si è.
+        // Il contatore serve perché con otto pagine si perde il conto.
         if (pending.pageCount > 1) {
             Box(
                 modifier = Modifier
@@ -465,7 +459,7 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
                 Text(
                     text = "${pending.selectedPage + 1} / ${pending.pageCount}",
                     fontSize = TextMeta,
-                    // Cifre a larghezza fissa: il contatore non cambia larghezza sfogliando.
+                    // Cifre a larghezza fissa, così il contatore non cambia larghezza sfogliando.
                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                     color = Color.White,
                 )
@@ -525,8 +519,8 @@ private fun PageThumb(index: Int, selected: Boolean, pending: PendingScan, onCli
     val uri = pending.pageUris.getOrNull(index)
     var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
 
-    // Miniature decodificate piccole: dieci pagine a piena risoluzione tenute
-    // insieme in memoria farebbero saltare il processo.
+    // Le miniature si decodificano piccole, perché dieci pagine a piena
+    // risoluzione in memoria farebbero chiudere il processo.
     LaunchedEffect(uri) {
         bitmap = uri?.let { Images.decodeSampled(context, it, 160) }
     }
@@ -567,9 +561,10 @@ private fun PageThumb(index: Int, selected: Boolean, pending: PendingScan, onCli
 }
 
 /**
- * Sotto le miniature: a sinistra la lettura del testo per questa scansione, a
- * destra "Rimuovi pagina" quando le pagine sono più di una. L'eliminazione è
- * scritta per esteso: una X minuscola sulla miniatura si preme per sbaglio.
+ * Riga sotto le miniature: a sinistra la lettura del testo per questa
+ * scansione, a destra "Rimuovi pagina" quando le pagine sono più di una. Il
+ * comando è scritto per esteso perché una piccola X sulla miniatura si
+ * preme per sbaglio.
  */
 @Composable
 private fun PageActions(pending: PendingScan, onRemovePage: (Int) -> Unit, onReadTextChange: (Boolean) -> Unit) {
@@ -601,9 +596,9 @@ private fun PageActions(pending: PendingScan, onRemovePage: (Int) -> Unit, onRea
 }
 
 /**
- * "Leggi il testo" per la sola scansione in revisione. Parte dall'impostazione:
- * spento, il documento si salva senza testo e con un PDF senza testo
- * selezionabile, ma più in fretta.
+ * "Leggi il testo" per la sola scansione in revisione, con il valore iniziale
+ * preso dall'impostazione. Da spento il documento si salva più in fretta, ma
+ * senza testo e con un PDF senza testo selezionabile.
  */
 @Composable
 private fun ReadTextToggle(on: Boolean, onChange: (Boolean) -> Unit) {
@@ -653,9 +648,9 @@ private fun FileNameField(
                 value = name,
                 onValueChange = onChange,
                 singleLine = true,
-                // Il tasto d'invio esce dalla rinomina passando per la stessa
-                // uscita della freccia in alto e del back di sistema: una sola
-                // strada, così l'animazione della fascia è identica nei tre casi.
+                // Il tasto d'invio esce dalla rinomina come la freccia in alto e
+                // il tasto indietro, così l'animazione della fascia è la stessa
+                // nei tre casi.
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onDone() }),
                 textStyle = TextStyle(fontSize = TextBody, color = OnSurface),
@@ -678,8 +673,8 @@ private fun BottomActions(enabled: Boolean, onSave: () -> Unit, onShare: () -> U
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Condividi è un'azione alla pari del salvataggio, non una
-        // destinazione: sta accanto al pulsante, non sepolta nel foglio.
+        // Condividere conta quanto salvare, quindi il pulsante sta accanto a
+        // Salva invece che dentro il pannello delle destinazioni.
         Row(
             modifier = Modifier
                 .fillMaxHeight()

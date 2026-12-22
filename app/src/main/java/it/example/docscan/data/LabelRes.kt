@@ -3,7 +3,12 @@ package it.example.docscan.data
 import androidx.annotation.StringRes
 import it.example.docscan.R
 
-/** Risorsa del nome tradotto di una cartella o mensola, null se il nome è dell'utente. */
+/**
+ * Trova il nome tradotto di una cartella predefinita o di una mensola.
+ *
+ * @param key la chiave salvata con la cartella, da [FolderKey]
+ * @return l'id della stringa, o null se il nome l'ha scritto l'utente
+ */
 @StringRes
 fun folderNameRes(key: String?): Int? = when (key) {
     FolderKey.DOCUMENTS -> R.string.folder_documents

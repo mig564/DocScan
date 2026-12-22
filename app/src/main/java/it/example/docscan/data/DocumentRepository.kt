@@ -25,8 +25,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Unico punto di accesso all'archivio: tutto ciò che tocca il disco passa da
- * qui.
+ * Unico punto di accesso all'archivio: ogni lettura e scrittura su disco passa
+ * da qui.
  *
  * Layout in filesDir/archivio, tutto cifrato AES-GCM:
  *   folders.enc     elenco delle cartelle
@@ -45,9 +45,9 @@ class DocumentRepository(
     private val context: Context,
     /**
      * Context nella lingua scelta nell'app, per i testi che il repository
-     * costruisce da sé: nomi delle cartelle predefinite e di quelle
-     * recuperate, e nome di ripiego dei documenti. Il Context dell'applicazione parla la lingua del telefono, che
-     * non è per forza quella dell'app.
+     * compone da sé: i nomi delle cartelle predefinite e di quelle recuperate,
+     * e il nome di ripiego dei documenti. Il Context dell'applicazione usa la
+     * lingua del telefono, che può essere un'altra.
      */
     private val localized: () -> Context = { context },
 ) {
@@ -57,8 +57,8 @@ class DocumentRepository(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
-        // Nomi e id salvati su disco: restano in italiano perché gli archivi
-        // esistenti li contengono già.
+        // Nomi e id scritti su disco. Restano in italiano perché sono già
+        // dentro gli archivi degli utenti.
         private const val META_SUFFIX = ".meta.enc"
         private const val FOLDERS_FILE = "folders.enc"
         const val FOLDER_UNSORTED = "da-ordinare"
@@ -66,30 +66,27 @@ class DocumentRepository(
         private const val EDIT_DIR = "modifica-pagine"
         private const val JOURNAL_SUFFIX = ".modifica.enc"
 
-        /** Chiave dei campi estratti nei metadati scritti quando si salvavano. */
-        private const val OLD_FIELDS_KEY = "\"fields\""
-
         /**
-         * Serializza ogni lettura-modifica-scrittura di cartelle e metadati,
-         * così due operazioni ravvicinate si applicano una dopo l'altra.
+         * Mette in fila ogni lettura, modifica e scrittura di cartelle e
+         * metadati, così due operazioni ravvicinate non si sovrappongono.
          *
-         * Unico per processo: due Activity hanno due repository ma un solo
-         * archivio su disco. Il Mutex non è rientrante: le funzioni pubbliche
-         * che leggono o modificano cartelle e metadati prendono il lock; quelle
+         * È uno per processo perché due Activity hanno due repository ma un
+         * solo archivio su disco. Il Mutex non è rientrante. Lo prendono le
+         * funzioni pubbliche che leggono o modificano cartelle e metadati; le
          * private (readFolders, writeFolders, readRecord, writeRecord) e
-         * [uniqueTitle] non lo prendono, perché si chiamano anche da dentro il
-         * lock.
+         * [uniqueTitle] non lo prendono, perché vengono chiamate anche con il
+         * lock già preso.
          */
         private val processLock = Mutex()
 
         /**
-         * Documenti con una modifica pagine in corso in questo processo: il
-         * recupero all'avvio di un'altra Activity non deve scambiare il loro
-         * diario per quello di una modifica interrotta.
+         * Documenti con una modifica pagine in corso in questo processo. Se
+         * un'altra Activity parte e lancia il recupero, il loro diario non va
+         * scambiato per quello di una modifica interrotta.
          */
         private val editsInProgress: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-        /** Larghezza delle pagine mostrate a schermo: più o meno quella di un telefono. */
+        /** Larghezza in pixel delle pagine mostrate a schermo, più o meno quella di un telefono. */
         const val PAGE_DISPLAY_WIDTH = 1200
     }
 
@@ -99,20 +96,22 @@ class DocumentRepository(
     data class Library(val folders: List<Folder>, val archive: ArchiveContents)
 
     /**
-     * Cartelle e documenti, con una sola lettura dell'archivio: è quello che
-     * serve all'avvio, e decifrare tutti i metadati due volte di seguito
-     * raddoppierebbe l'attesa.
+     * Cartelle e documenti con una sola lettura dell'archivio. Serve all'avvio:
+     * decifrare tutti i metadati due volte di seguito raddoppierebbe l'attesa.
      *
-     * Le cartelle sono in ordine; al primo avvio si creano quelle predefinite.
-     * Non fallisce mai, perché senza cartelle l'app non saprebbe dove salvare.
-     * Se il file non si legge lo ricostruisce ([readFolders]). Se un documento
-     * punta a una cartella che nell'elenco non c'è, la ricrea con un nome
-     * provvisorio, così nessun documento resta senza mensola. Tutto sotto il
-     * lock, così nessuno sposta documenti fra la lettura e il controllo.
+     * Le cartelle arrivano in ordine, e al primo avvio si creano le
+     * predefinite. La funzione non fallisce mai, perché senza cartelle l'app
+     * non saprebbe dove salvare: se il file non si legge, [readFolders] lo
+     * ricostruisce. Se un documento punta a una cartella assente dall'elenco,
+     * la cartella si ricrea con un nome provvisorio e il documento non resta
+     * senza mensola. Il lock copre tutto il lavoro, così nessuno sposta
+     * documenti fra la lettura e il controllo.
      *
-     * Tutto su un thread in sottofondo, senza tornare sul thread principale fra
-     * un passo e l'altro: all'avvio quello è occupato a costruire la prima
-     * schermata, e ogni ritorno lo farebbe aspettare.
+     * Gira tutta su un thread in sottofondo senza tornare su quello
+     * principale fra un passo e l'altro. All'avvio il thread principale sta
+     * costruendo la prima schermata, e ogni ritorno lo rallenterebbe.
+     *
+     * @return le cartelle in ordine e il contenuto dell'archivio
      */
     suspend fun library(): Library = withContext(Dispatchers.IO) {
         processLock.withLock {
@@ -126,22 +125,27 @@ class DocumentRepository(
     }
 
     /**
-     * Elenco delle cartelle come si legge ora.
+     * Elenco delle cartelle letto da disco o ricostruito.
      *
      * @property writable falso se l'elenco è ricostruito e il file su disco non
-     *   va sovrascritto: vedi [readFolders]
+     *   va sovrascritto (vedi [readFolders])
      */
     private class FolderList(val folders: List<Folder>, val writable: Boolean)
 
     /**
-     * Elenco delle cartelle per chi ha già il lock, senza le cartelle da ricreare di [library]. Può scrivere: primo avvio e recupero.
+     * Elenco delle cartelle, da chiamare con il lock già preso. A differenza di
+     * [library] non ricrea le cartelle mancanti. Scrive su disco solo al primo
+     * avvio o quando ricostruisce l'elenco.
      *
-     * Se il file manca o non si legge, l'elenco si ricostruisce dalle
-     * predefinite più le cartelle a cui puntano i documenti. Si salva solo se è
-     * completo e il vecchio file è al sicuro. Con documenti illeggibili (per
-     * esempio il Keystore che per un momento non risponde) l'elenco ricostruito
-     * perderebbe le loro cartelle: allora vale solo in memoria, e il file resta
-     * dov'è per la prossima lettura.
+     * Se il file manca o non si legge, l'elenco si ricostruisce dalle cartelle
+     * predefinite e da quelle a cui puntano i documenti. Si salva solo se è
+     * completo e il file illeggibile è stato messo da parte. Se alcuni
+     * documenti non si leggono (il Keystore può non rispondere per qualche
+     * istante), l'elenco ricostruito perderebbe le loro cartelle: in quel caso
+     * resta in memoria e il file su disco non si tocca, così la prossima
+     * lettura può riprovare.
+     *
+     * @return l'elenco in ordine, e se si può sovrascrivere il file su disco
      */
     private suspend fun readFolders(): FolderList = withContext(Dispatchers.IO) {
         val exists = store.exists(FOLDERS_FILE)
@@ -153,8 +157,8 @@ class DocumentRepository(
         }
         val archive = loadArchive()
         val rebuilt = ArchiveRules.recoverFolders(archive.records.map { it.folderId }, ::recoveredName)
-        // Anche la chiave dell'archivio deve sbloccarsi: altrimenti il vecchio
-        // file verrebbe messo da parte senza poterne scrivere uno nuovo.
+        // Serve anche la chiave dell'archivio sbloccata, altrimenti il file
+        // illeggibile finirebbe da parte senza un elenco nuovo al suo posto.
         val safe = archive.unreadable.isEmpty() && store.isUnlocked() &&
             (!exists || store.preserve(FOLDERS_FILE, "illeggibile-${System.currentTimeMillis()}") != null)
         if (safe) runCatchingCancellable { writeFolders(rebuilt) }
@@ -164,8 +168,10 @@ class DocumentRepository(
     /**
      * L'elenco da modificare. Richiede il lock.
      *
-     * @throws IOException se l'elenco è ricostruito ma non salvato: salvarne una
-     *   modifica sovrascriverebbe il file illeggibile con un elenco incompleto
+     * @return le cartelle in ordine
+     * @throws IOException se l'elenco è ricostruito ma non salvato, perché
+     *   salvarne una modifica sostituirebbe il file illeggibile con un elenco
+     *   incompleto
      */
     private suspend fun writableFolders(): List<Folder> {
         val read = readFolders()
@@ -173,7 +179,11 @@ class DocumentRepository(
         return read.folders
     }
 
-    /** Nome provvisorio della n-esima cartella ricreata. */
+    /**
+     * Nome provvisorio della n-esima cartella ricreata.
+     *
+     * @param n numero progressivo, da 1
+     */
     private fun recoveredName(n: Int): String = localized().getString(R.string.folder_recovered, n)
 
     /** Salva l'elenco rinumerando le posizioni. Richiede il lock. */
@@ -182,14 +192,23 @@ class DocumentRepository(
         store.write(FOLDERS_FILE, json.encodeToString(normalized).toByteArray())
     }
 
+    /**
+     * Vero se una cartella diversa da [exceptId] mostra già questo nome, anche se
+     * tradotto.
+     */
     private fun nameTaken(name: String, folders: List<Folder>, exceptId: String? = null): Boolean =
         ArchiveRules.folderNameTaken(name, folders, exceptId, ::displayName)
 
-    /** Nome da mostrare: tradotto se predefinita, testuale se creata dall'utente. */
+    /** Nome da mostrare: quello tradotto per una cartella predefinita, quello dell'utente per le altre. */
     fun displayName(folder: Folder): String =
         folderNameRes(folder.nameKey)?.let { localized().getString(it) } ?: folder.name
 
-    /** Null se il nome è vuoto o già in uso. */
+    /**
+     * Crea una cartella in fondo all'elenco.
+     *
+     * @return l'elenco aggiornato, o null se il nome è vuoto o già in uso
+     * @throws IOException se l'elenco su disco non si legge
+     */
     suspend fun addFolder(name: String): List<Folder>? = processLock.withLock {
         val clean = name.trim()
         val current = writableFolders()
@@ -200,9 +219,9 @@ class DocumentRepository(
     }
 
     /**
-     * Elimina la cartella e sposta i suoi documenti in "Da ordinare", che
-     * quindi non si può eliminare. I documenti spostati ricevono un nome unico
-     * nella cartella d'arrivo, come in [moveRecord].
+     * Elimina la cartella e sposta i suoi documenti in "Da ordinare", che per
+     * questo non si può eliminare. Come in [moveRecords], i documenti spostati
+     * ricevono un nome unico nella cartella d'arrivo.
      *
      * @return le cartelle rimaste, o null se la cartella non si può eliminare
      */
@@ -223,7 +242,7 @@ class DocumentRepository(
     }
 
     /**
-     * Rinomina conservando la posizione: l'ordine non deve cambiare da solo.
+     * Rinomina una cartella lasciandola nella sua posizione.
      *
      * @return null se il nome è vuoto o già usato da un'altra cartella
      */
@@ -231,8 +250,7 @@ class DocumentRepository(
         val clean = newName.trim()
         val current = writableFolders()
         if (clean.isBlank() || nameTaken(clean, current, exceptId = folderId)) return@withLock null
-        // Rinominare azzera la chiave: da qui in poi il nome è dell'utente e
-        // non va più tradotto.
+        // La chiave si azzera: il nome adesso è dell'utente e non si traduce più.
         val next = current.map {
             if (it.id == folderId) it.copy(name = clean, nameKey = null) else it
         }
@@ -240,7 +258,13 @@ class DocumentRepository(
         next
     }
 
-    /** Sposta una cartella di una posizione. Se è già in cima o in fondo, non cambia nulla. */
+    /**
+     * Sposta una cartella di una posizione. Se è già in cima o in fondo, non
+     * cambia nulla.
+     *
+     * @param delta -1 per salire di un posto, 1 per scendere
+     * @return l'elenco nel nuovo ordine
+     */
     suspend fun moveFolder(folderId: String, delta: Int): List<Folder> = processLock.withLock {
         val current = writableFolders().toMutableList()
         val i = current.indexOfFirst { it.id == folderId }
@@ -254,17 +278,24 @@ class DocumentRepository(
     // ------------------------------------------------------------ Documenti
 
     /**
-     * Documenti leggibili e file che non si riesce a decifrare o interpretare.
+     * Documenti leggibili, quelli nel cestino e i file che non si riesce a
+     * decifrare o a interpretare.
      *
-     * Scartare i falliti in silenzio fa apparire l'archivio vuoto senza dire
-     * perché: "non c'è" e "non riesco a leggerlo" sono due cose diverse.
+     * I file illeggibili si elencano a parte perché, scartati in silenzio,
+     * farebbero sembrare l'archivio vuoto senza spiegare il motivo.
      */
     data class ArchiveContents(
-        val records: List<DocumentRecord>,
-        val unreadable: List<String>,
+        val records: List<DocumentRecord> = emptyList(),
+        val trash: List<DocumentRecord> = emptyList(),
+        val unreadable: List<String> = emptyList(),
     )
 
-    /** Legge tutto l'archivio, separando i documenti leggibili dai file rotti. */
+    /**
+     * Legge tutto l'archivio, separando documenti, cestino e file rotti.
+     *
+     * @return i documenti dal più recente, il cestino dall'ultimo eliminato e i
+     *   nomi dei file che non si leggono
+     */
     suspend fun loadArchive(): ArchiveContents = withContext(Dispatchers.IO) {
         val readable = mutableListOf<DocumentRecord>()
         val broken = mutableListOf<String>()
@@ -278,55 +309,28 @@ class DocumentRepository(
                 if (record != null) readable += record else broken += name
             }
 
+        val (trash, active) = readable.partition { it.deletedAtEpochMs != null }
         ArchiveContents(
-            records = readable.sortedByDescending { it.createdAtEpochMs },
+            records = active.sortedByDescending { it.createdAtEpochMs },
+            trash = trash.sortedByDescending { it.deletedAtEpochMs },
             unreadable = broken,
         )
     }
 
     /**
-     * Riscrive nel formato di cifratura attuale ogni file dell'archivio ancora
-     * nel formato precedente: pagine, PDF, metadati ed elenco delle cartelle.
-     * I metadati che contengono ancora i campi estratti si riscrivono senza.
-     *
-     * Un file alla volta, ciascuno sotto il lock: le pagine sono grandi e il
-     * resto dell'archivio non deve aspettare la fine di tutto. Un file che
-     * non si legge si lascia stare: lo gestisce la libreria come ogni file
-     * illeggibile. Quello che resta si riprova al prossimo avvio.
-     *
-     * @return quanti file sono stati riscritti
+     * Solo i documenti leggibili fuori dal cestino, dal più recente. Rilegge
+     * tutto l'archivio a ogni chiamata.
      */
-    suspend fun upgradeFiles(): Int = withContext(Dispatchers.IO) {
-        if (!store.isUnlocked()) return@withContext 0
-        var rewritten = 0
-        for (name in store.list()) {
-            val done = processLock.withLock {
-                runCatching {
-                    val isMeta = name.endsWith(META_SUFFIX)
-                    val current = store.isCurrentFormat(name)
-                    if (current && !isMeta) return@runCatching false
-                    val bytes = store.read(name)
-                    if (isMeta) {
-                        val text = bytes.decodeToString()
-                        if (current && !text.contains(OLD_FIELDS_KEY)) return@runCatching false
-                        writeRecord(json.decodeFromString<DocumentRecord>(text))
-                    } else {
-                        store.write(name, bytes)
-                    }
-                    true
-                }.getOrDefault(false)
-            }
-            if (done) rewritten++
-        }
-        rewritten
-    }
-
-    /** Solo i documenti leggibili. */
     suspend fun records(): List<DocumentRecord> = loadArchive().records
 
     /**
-     * Rimuove i file illeggibili e i blob collegati, dedotti dal prefisso: i
-     * metadati che li elencavano sono proprio quelli che non si leggono.
+     * Cancella i metadati illeggibili e gli altri file dello stesso documento.
+     * Quei file si trovano dal prefisso dell'id, perché l'elenco che li
+     * nominava è proprio nei metadati che non si leggono.
+     *
+     * @param metaFiles i file di metadati da togliere, da
+     *   [ArchiveContents.unreadable]
+     * @return quanti file sono stati cancellati, comprese pagine e PDF
      */
     suspend fun purgeUnreadable(metaFiles: List<String>): Int = processLock.withLock {
         withContext(Dispatchers.IO) {
@@ -343,14 +347,16 @@ class DocumentRepository(
     }
 
     /**
-     * Titolo libero nella cartella: "Bolletta", poi "Bolletta (2)" e così via.
+     * Un titolo non ancora usato nella cartella: "Bolletta", poi "Bolletta (2)"
+     * e così via.
      *
-     * Sul disco ogni documento è un UUID, ma due righe uguali nello stesso
-     * elenco non si distinguono. Il confronto ignora maiuscole e spazi ai
-     * bordi; in cartelle diverse lo stesso nome è permesso. Il titolo passa
-     * prima da [fileTitle].
+     * Su disco ogni documento ha un UUID, ma a schermo due righe con lo stesso
+     * nome non si distinguono. Il confronto ignora maiuscole e spazi ai bordi,
+     * e in cartelle diverse lo stesso nome è ammesso. Il titolo passa prima da
+     * [fileTitle].
      *
      * @param exceptId documento da non considerare: quello che si sta rinominando
+     * @return il titolo ripulito, con il numero se serve
      */
     suspend fun uniqueTitle(title: String, folderId: String, exceptId: String? = null): String =
         withContext(Dispatchers.IO) {
@@ -358,24 +364,32 @@ class DocumentRepository(
         }
 
     /**
-     * Titolo usabile come nome file: caratteri vietati sostituiti, e il nome
-     * di ripiego se non resta nulla.
+     * Titolo usabile come nome di file: i caratteri vietati si sostituiscono e,
+     * se non resta niente, si usa il nome di ripiego.
+     *
+     * @return un titolo mai vuoto
      */
     private fun fileTitle(raw: String): String =
         ArchiveRules.cleanTitle(raw)
             .ifBlank { localized().getString(R.string.scan_default_name) }
 
     /**
-     * Salva pagine, PDF e metadati come un'unica unità: se fallisce a metà
-     * cancella ciò che ha scritto, così non restano file senza metadati.
+     * Salva pagine, PDF e metadati tutti insieme. Se qualcosa fallisce a metà,
+     * cancella ciò che ha già scritto, così non restano file senza metadati.
      *
-     * Il PDF si genera dalle pagine attuali con [buildPdf]; se non si riesce a
-     * generarlo il salvataggio fallisce, perché un documento che non si può
-     * condividere né esportare sembrerebbe salvato bene. Il titolo passa da
-     * [uniqueTitle]: il nome effettivo è quello del record restituito.
+     * Il PDF si genera dalle pagine con [buildPdf]. Se non si genera, o se una
+     * pagina non si legge, il salvataggio fallisce: un documento incompleto
+     * sembrerebbe salvato bene. Il titolo passa da [uniqueTitle],
+     * quindi il nome definitivo è quello del record restituito.
      *
      * @param pageText il testo di ogni pagina con le posizioni, per il testo
      *   selezionabile del PDF; null se non è stato letto
+     * @param title nome scelto dall'utente
+     * @param searchText testo letto, per la ricerca nell'archivio
+     * @param textRead falso se la lettura del testo era spenta
+     * @return i metadati del documento salvato
+     * @throws IOException se una pagina non si legge, il PDF non si genera o un
+     *   file non si scrive. Per i primi due casi il messaggio è già tradotto
      */
     suspend fun save(
         title: String,
@@ -390,13 +404,13 @@ class DocumentRepository(
         textRead: Boolean = true,
     ): DocumentRecord = withContext(Dispatchers.IO) {
         val pdfBytes = buildPdf(pageUris, scanMode, fitMode, pageText, pdfMethod, title)
-            ?: throw IOException("PDF not generated")
+            ?: throw IOException(localized().getString(R.string.save_error_pages))
         val id = UUID.randomUUID().toString()
         val written = mutableListOf<String>()
         try {
-            val pageFiles = pageUris.mapIndexedNotNull { index, uri ->
+            val pageFiles = pageUris.mapIndexed { index, uri ->
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: return@mapIndexedNotNull null
+                    ?: throw IOException(localized().getString(R.string.save_error_pages))
                 val name = "$id.p$index.enc"
                 store.write(name, bytes)
                 written += name
@@ -414,14 +428,15 @@ class DocumentRepository(
             }
 
             // Il nome si sceglie sotto lock, subito prima dei metadati, così due
-            // salvataggi ravvicinati non prendono lo stesso nome. Pagine e PDF,
-            // la parte lenta, si scrivono prima e fuori dal lock.
+            // salvataggi ravvicinati non prendono lo stesso nome. Pagine e PDF
+            // sono la parte lenta e si scrivono prima, fuori dal lock.
             processLock.withLock {
+                val now = System.currentTimeMillis()
                 val record = DocumentRecord(
                     id = id,
                     title = uniqueTitle(title, folderId),
                     folderId = folderId,
-                    createdAtEpochMs = System.currentTimeMillis(),
+                    createdAtEpochMs = now,
                     kind = kind,
                     pageFiles = pageFiles,
                     pdfFile = pdfFile,
@@ -429,7 +444,7 @@ class DocumentRepository(
                     scanMode = scanMode,
                     fitMode = fitMode,
                     textRead = textRead,
-                    modifiedAtEpochMs = System.currentTimeMillis(),
+                    modifiedAtEpochMs = now,
                     pdfHasText = pdfMethod == PdfMethod.SEARCHABLE && pageText != null,
                 )
                 writeRecord(record)
@@ -441,7 +456,7 @@ class DocumentRepository(
         }
     }
 
-    /** Riscrive i metadati. Le pagine e il PDF restano quelli. Richiede il lock. */
+    /** Riscrive i metadati senza toccare pagine e PDF. Richiede il lock. */
     private suspend fun writeRecord(record: DocumentRecord) = withContext(Dispatchers.IO) {
         store.write(record.metaFile, json.encodeToString(record).toByteArray())
         Unit
@@ -450,8 +465,9 @@ class DocumentRepository(
     /**
      * Il documento come è adesso su disco, o null se non c'è più. Richiede il lock.
      *
-     * Un file che c'è ma non si legge solleva un'eccezione: non è un documento
-     * sparito, e chi lo stava modificando deve poterlo dire all'utente.
+     * Se il file c'è ma non si legge, solleva un'eccezione invece di
+     * restituire null: il documento esiste ancora, e chi lo stava modificando
+     * deve poterlo dire all'utente.
      */
     private suspend fun readRecord(id: String): DocumentRecord? = withContext(Dispatchers.IO) {
         val name = "$id$META_SUFFIX"
@@ -475,50 +491,120 @@ class DocumentRepository(
     }
 
     /**
-     * Sposta un documento in un'altra cartella. Il nome si ricontrolla nella
-     * cartella d'arrivo, dove potrebbe essere già usato.
+     * Sposta dei documenti in un'altra cartella, numerando i nomi che lì sono
+     * già usati. Quelli che ci sono già restano come sono.
      *
-     * @return il documento aggiornato, o null se nel frattempo è stato eliminato
+     * @return i documenti spostati, senza quelli eliminati nel frattempo
      */
-    suspend fun moveRecord(id: String, folderId: String): DocumentRecord? = processLock.withLock {
-        val current = readRecord(id) ?: return@withLock null
-        val updated = current.copy(
-            folderId = folderId,
-            title = uniqueTitle(current.title, folderId, exceptId = id),
-            modifiedAtEpochMs = System.currentTimeMillis(),
-        )
-        writeRecord(updated)
-        updated
+    suspend fun moveRecords(ids: Collection<String>, folderId: String): List<DocumentRecord> = processLock.withLock {
+        val taken = ArchiveRules.takenTitles(records(), folderId).toMutableSet()
+        ids.mapNotNull { id ->
+            val current = readRecord(id)
+            if (current == null || current.deletedAtEpochMs != null || current.folderId == folderId) return@mapNotNull null
+            val title = ArchiveRules.uniqueTitle(fileTitle(current.title), taken)
+            taken += title.lowercase()
+            current.copy(folderId = folderId, title = title, modifiedAtEpochMs = System.currentTimeMillis())
+                .also { writeRecord(it) }
+        }
     }
 
+    // -------------------------------------------------------------- Cestino
+
     /**
-     * Cancella un documento: prima i metadati, poi pagine e PDF.
+     * Mette dei documenti nel cestino. I file restano cifrati dove sono: cambia
+     * solo la data di eliminazione nei metadati.
      *
-     * In quest'ordine un errore non lascia un documento a metà in elenco: se i
-     * metadati restano, non si tocca nient'altro; se spariscono, sparisce il
-     * documento, e una pagina che non si è cancellata resta solo come file
-     * cifrato senza riferimenti.
-     *
-     * @return false se i metadati sono ancora su disco
+     * @return quanti documenti sono finiti nel cestino
      */
-    suspend fun deleteRecord(record: DocumentRecord): Boolean = processLock.withLock {
-        withContext(Dispatchers.IO) {
-            deleteQuietly(record.metaFile)
-            val gone = !store.exists(record.metaFile)
-            if (gone) {
-                deleteQuietly(record.pageFiles + listOfNotNull(record.pdfFile, record.textFile, "${record.id}$JOURNAL_SUFFIX"))
-            }
-            gone
+    suspend fun trashRecords(ids: Collection<String>): Int = processLock.withLock {
+        val now = System.currentTimeMillis()
+        ids.count { id ->
+            runCatchingCancellable {
+                val current = readRecord(id)
+                if (current != null && current.deletedAtEpochMs == null) writeRecord(current.copy(deletedAtEpochMs = now))
+                current != null
+            }.getOrDefault(false)
         }
     }
 
     /**
-     * Decifra una pagina in un Bitmap in memoria, senza file temporanei in
-     * chiaro. È il motivo per cui si salvano anche i JPEG: PdfRenderer pretende
-     * un file seekable e costringerebbe a scrivere il PDF decifrato.
+     * Rimette un documento nella sua cartella, o in "Da ordinare" se la cartella
+     * non c'è più. Se il nome nel frattempo è stato usato, lo numera.
      *
-     * Ridotta a [reqWidth]: a piena risoluzione una pagina occupa 40-50 MB, e
-     * il dettaglio ne tiene in memoria più d'una insieme.
+     * @return il documento ripristinato, o null se non è nel cestino
+     */
+    suspend fun restoreRecord(id: String): DocumentRecord? = processLock.withLock {
+        val current = readRecord(id)
+        if (current?.deletedAtEpochMs == null) return@withLock null
+        val folderId = current.folderId.takeIf { wanted -> readFolders().folders.any { it.id == wanted } }
+            ?: FOLDER_UNSORTED
+        val restored = current.copy(
+            folderId = folderId,
+            title = uniqueTitle(current.title, folderId),
+            deletedAtEpochMs = null,
+        )
+        writeRecord(restored)
+        restored
+    }
+
+    /**
+     * Cancella per sempre dei documenti che sono nel cestino. Uno ripristinato
+     * nel frattempo resta dov'è.
+     *
+     * @return quanti documenti sono stati cancellati
+     */
+    suspend fun deleteForever(ids: Collection<String>): Int = processLock.withLock {
+        ids.count { id ->
+            val current = runCatchingCancellable { readRecord(id) }.getOrNull()
+            current?.deletedAtEpochMs != null && deleteFiles(current)
+        }
+    }
+
+    /**
+     * Cancella per sempre i documenti rimasti nel cestino più di
+     * [ArchiveRules.TRASH_DAYS] giorni.
+     *
+     * @return quanti documenti sono stati cancellati
+     */
+    suspend fun purgeExpiredTrash(nowMs: Long = System.currentTimeMillis()): Int {
+        val expired = loadArchive().trash.filter { record ->
+            record.deletedAtEpochMs?.let { ArchiveRules.trashExpired(it, nowMs) } == true
+        }
+        return if (expired.isEmpty()) 0 else deleteForever(expired.map { it.id })
+    }
+
+    /**
+     * Cancella i file di un documento: prima i metadati, poi pagine e PDF.
+     * Richiede il lock.
+     *
+     * Con quest'ordine un errore non lascia in elenco un documento a metà. Se
+     * i metadati non si cancellano, il resto non si tocca. Se si cancellano,
+     * il documento sparisce, e una pagina rimasta per errore è solo un file
+     * cifrato a cui niente rimanda.
+     *
+     * @return false se i metadati sono ancora su disco
+     */
+    private suspend fun deleteFiles(record: DocumentRecord): Boolean = withContext(Dispatchers.IO) {
+        deleteQuietly(record.metaFile)
+        val gone = !store.exists(record.metaFile)
+        if (gone) {
+            deleteQuietly(record.pageFiles + listOfNotNull(record.pdfFile, record.textFile, "${record.id}$JOURNAL_SUFFIX"))
+        }
+        gone
+    }
+
+    /**
+     * Decifra una pagina in un Bitmap in memoria, senza file temporanei in
+     * chiaro. Per questo l'archivio tiene anche i JPEG delle pagine:
+     * PdfRenderer vuole un file su cui spostarsi, e obbligherebbe a scrivere
+     * su disco il PDF decifrato.
+     *
+     * La pagina si riduce a [reqWidth]: a piena risoluzione occupa 40-50 MB,
+     * e il dettaglio ne tiene in memoria più d'una.
+     *
+     * @param index posizione della pagina, da 0
+     * @param reqWidth larghezza voluta, in pixel
+     * @return l'immagine, o null se la pagina non esiste o non si legge
      */
     suspend fun pageBitmap(record: DocumentRecord, index: Int, reqWidth: Int = PAGE_DISPLAY_WIDTH): Bitmap? =
         withContext(Dispatchers.IO) {
@@ -527,15 +613,17 @@ class DocumentRepository(
         }
 
     /**
-     * Scrive il PDF decifrato su una Uri scelta dall'utente via SAF: la
-     * destinazione la sceglie l'utente e non serve alcun permesso runtime.
+     * Scrive il PDF decifrato sulla Uri che l'utente ha scelto con il selettore
+     * di sistema (SAF), senza bisogno di permessi runtime.
      *
-     * Si decifra prima di aprire la destinazione. Se il PDF manca o non si
-     * legge, la destinazione non si apre e si toglie solo se è vuota, cioè il
-     * file appena creato dal selettore: un file dell'utente scelto per
+     * Il PDF si decifra prima di aprire la destinazione. Se manca o non si
+     * legge, la destinazione non si apre e si cancella solo se è vuota, cioè se
+     * è il file appena creato dal selettore; un file dell'utente scelto per
      * sovrascriverlo resta com'era. Se invece la scrittura si interrompe, il
-     * file è già stato troncato: si toglie, invece di lasciare un PDF rotto che
-     * sembra un'esportazione riuscita.
+     * file è già stato troncato e si cancella: un PDF rotto sembrerebbe
+     * un'esportazione riuscita.
+     *
+     * @return vero se il PDF è stato scritto per intero
      */
     suspend fun exportPdfTo(record: DocumentRecord, destination: Uri): Boolean =
         withContext(Dispatchers.IO) {
@@ -551,8 +639,8 @@ class DocumentRepository(
         }
 
     /**
-     * Toglie [uri] se è un file vuoto: quello che il selettore di sistema crea
-     * prima che l'app scriva. Un file con del contenuto è dell'utente e resta.
+     * Cancella [uri] se è vuoto, come il file che il selettore di sistema crea
+     * prima che l'app ci scriva. Un file con del contenuto è dell'utente e resta.
      */
     suspend fun discardIfEmpty(uri: Uri) {
         withContext(Dispatchers.IO) {
@@ -568,28 +656,36 @@ class DocumentRepository(
     /**
      * Apre [uri] in scrittura, svuotandolo. Null se il provider non lo apre.
      *
-     * "wt" e non il predefinito "w": alcuni provider con "w" non troncano, e
-     * sovrascrivendo un file più lungo ne resterebbe la coda in fondo al PDF.
+     * Usa "wt" al posto del predefinito "w" perché alcuni provider con "w" non
+     * troncano: sovrascrivendo un file più lungo, la sua coda resterebbe in
+     * fondo al PDF.
      */
     private fun openTruncating(uri: Uri): OutputStream? = context.contentResolver.openOutputStream(uri, "wt")
 
     /** Esito di [exportPdfToTree]. */
     sealed interface TreeExport {
+        /** Copia riuscita; [uri] è il file creato. */
         data class Written(val uri: Uri) : TreeExport
 
-        /** La cartella non è più raggiungibile: permesso revocato o cartella eliminata. */
+        /** La cartella non è più raggiungibile perché il permesso è stato revocato o la cartella eliminata. */
         data object FolderLost : TreeExport
 
-        /** Qualsiasi altro errore: PDF mancante o illeggibile, spazio finito, scrittura interrotta. */
+        /** Ogni altro errore, per esempio PDF mancante o illeggibile, spazio esaurito, scrittura interrotta. */
         data object Failed : TreeExport
     }
 
     /**
      * Scrive il PDF nella cartella predefinita.
      *
-     * Usa DocumentsContract invece della libreria documentfile: serve una sola
-     * operazione. Si decifra prima di creare il file: se il PDF non si legge,
-     * nella cartella dell'utente non deve comparire niente.
+     * Usa DocumentsContract direttamente perché serve una sola operazione e
+     * la libreria documentfile sarebbe di troppo. Il PDF si decifra prima di
+     * creare il file, così se non si legge nella cartella dell'utente non
+     * compare niente.
+     *
+     * @param treeUri la cartella scelta dall'utente nelle impostazioni
+     * @param fileName nome del file, con l'estensione; se esiste già lo cambia il
+     *   provider
+     * @return l'esito, che distingue una cartella persa da ogni altro errore
      */
     suspend fun exportPdfToTree(
         record: DocumentRecord,
@@ -618,8 +714,8 @@ class DocumentRepository(
         if (written) {
             TreeExport.Written(target)
         } else {
-            // Creato ma non scritto: un PDF vuoto con il nome giusto è peggio di
-            // nessun file, perché sembra un'esportazione riuscita.
+            // Il file è stato creato ma non scritto. Un PDF vuoto con il nome
+            // giusto sembrerebbe un'esportazione riuscita, quindi si cancella.
             runCatching { DocumentsContract.deleteDocument(context.contentResolver, target) }
             TreeExport.Failed
         }
@@ -627,15 +723,21 @@ class DocumentRepository(
 
     /**
      * Il testo letto di ogni pagina, con le posizioni delle righe. Null se il
-     * file con le posizioni manca (documento non letto, letto senza posizioni
-     * o da rileggere dopo una modifica interrotta) o non si legge.
+     * file manca (documento non letto, o da rileggere dopo una modifica
+     * interrotta) o non si legge.
+     *
+     * @return una voce per pagina, null dove la lettura non è riuscita
      */
     suspend fun pageTexts(record: DocumentRecord): List<PageText?>? = withContext(Dispatchers.IO) {
         if (!store.exists(record.textFile)) return@withContext null
         runCatching { store.read(record.textFile) }.getOrNull()?.let(PageTextFile::decode)
     }
 
-    /** Dimensione del PDF del documento, o null se manca. */
+    /**
+     * Dimensione del PDF cifrato, che supera quella del PDF vero di 64 byte.
+     *
+     * @return la dimensione in byte, o null se il PDF manca
+     */
     suspend fun pdfSize(record: DocumentRecord): Long? = withContext(Dispatchers.IO) {
         record.pdfFile?.let(store::size)
     }
@@ -643,22 +745,22 @@ class DocumentRepository(
     // ------------------------------------------------------ Modifica pagine
 
     /**
-     * Applica una modifica delle pagine: nuove, tolte, ruotate, riordinate o
-     * rifatte. Il documento resta com'era finché i metadati nuovi non sono
-     * scritti; un diario cifrato ([EditJournal]) permette a
-     * [recoverPageEdits] di finire il lavoro se l'app si ferma a metà.
+     * Applica una modifica delle pagine: aggiunte, tolte, ruotate, riordinate
+     * o rifatte. Il documento resta com'era finché non si scrivono i metadati
+     * nuovi. Se l'app si ferma a metà, un diario cifrato ([EditJournal])
+     * permette a [recoverPageEdits] di chiudere il lavoro.
      *
-     * Le pagine si scrivono come file nuovi, mai sopra quelle vecchie. Se il
-     * testo era stato letto, si rilegge solo quello delle pagine nuove o
-     * ruotate; se mancano le posizioni salvate, di tutte.
+     * Le pagine si scrivono sempre in file nuovi, mai sopra quelle esistenti.
+     * Se il testo era stato letto, si rilegge solo quello delle pagine nuove o
+     * ruotate; se il file con le posizioni manca, si rileggono tutte.
      *
      * @param readText legge il testo di una pagina JPEG
      * @return il documento aggiornato, o null se nel frattempo è stato
      *   eliminato, cambiato o riletto, o se è già in corso un'altra modifica
      *   dello stesso documento
-     * @throws Exception se pagine, PDF o metadati non si scrivono: pagine e PDF
-     *   restano com'erano; se il testo con le posizioni era già stato
-     *   riscritto, si toglie e va riletto
+     * @throws Exception se pagine, PDF o metadati non si scrivono. Pagine e PDF
+     *   restano com'erano; il testo con le posizioni, se era già stato
+     *   riscritto, si cancella e va riletto
      */
     suspend fun applyPageEdit(
         id: String,
@@ -675,7 +777,16 @@ class DocumentRepository(
         }
     }
 
-    /** Corpo di [applyPageEdit], con il documento già segnato come in modifica. */
+    /**
+     * Corpo di [applyPageEdit], con il documento già segnato come in modifica.
+     *
+     * Procede in quest'ordine: scrive il diario, le pagine nuove e il PDF; poi,
+     * sotto lock, controlla che il documento sia ancora quello di partenza e
+     * scrive testo e metadati; infine cancella i file sostituiti. Se qualcosa va
+     * storto prima dei metadati, cancella i file nuovi.
+     *
+     * @return come [applyPageEdit]
+     */
     private suspend fun applyPageEditLocked(
         id: String,
         entries: List<PageEntry>,
@@ -719,17 +830,20 @@ class DocumentRepository(
                 ?: throw IOException("PDF not generated")
             store.write(newPdf, pdf)
 
-            // Da qui in poi niente interruzioni: metadati scritti e flag non
-            // aggiornato farebbero cancellare dal finally proprio i file nuovi.
+            // Da qui il lavoro non si interrompe. Se i metadati fossero scritti
+            // senza aggiornare committed, il finally cancellerebbe proprio i
+            // file nuovi.
             return withContext(NonCancellable) {
                 processLock.withLock {
                     val current = readRecord(id)
                     // Eliminato, cambiato o riletto nel frattempo: la modifica non vale più.
-                    if (current == null || current.pageFiles != before.pageFiles || current.textRead != before.textRead) {
+                    if (current == null || current.deletedAtEpochMs != null ||
+                        current.pageFiles != before.pageFiles || current.textRead != before.textRead
+                    ) {
                         return@withLock null
                     }
-                    // Il diario o un file nuovo spariti vogliono dire che qualcuno ha
-                    // già deciso per questo documento: non si scrivono metadati verso file assenti.
+                    // Se il diario o un file nuovo sono spariti, il recupero ha già
+                    // chiuso questa modifica: i metadati non devono puntare a file assenti.
                     if (!store.exists(journalFile) || newFiles.any { !store.exists(it) }) return@withLock null
                     if (pageText != null) {
                         textWritten = true
@@ -753,8 +867,9 @@ class DocumentRepository(
             if (!committed) {
                 deleteQuietly(newFiles)
                 deleteQuietly(journalFile)
-                // Il testo nuovo non corrisponde alle pagine rimaste: meglio
-                // chiedere di rileggerlo che evidenziare nel posto sbagliato.
+                // Il testo nuovo non corrisponde alle pagine rimaste. Si cancella,
+                // così l'app chiede di rileggerlo invece di evidenziare nel posto
+                // sbagliato.
                 if (textWritten) deleteQuietly(before.textFile)
             }
             work.deleteRecursively()
@@ -762,11 +877,11 @@ class DocumentRepository(
     }
 
     /**
-     * Completa le modifiche pagine rimaste a metà, una per diario trovato:
-     * tiene la versione citata dai metadati e cancella l'altra. Un documento
-     * i cui metadati non si leggono non si tocca, e nemmeno uno con una
-     * modifica ancora in corso in questo processo. Toglie anche le copie in
-     * chiaro rimaste da una modifica interrotta.
+     * Chiude le modifiche pagine rimaste a metà, una per ogni diario trovato:
+     * tiene i file citati dai metadati e cancella gli altri. Non tocca i
+     * documenti con i metadati illeggibili né quelli con una modifica ancora
+     * in corso in questo processo. Cancella anche le copie in chiaro rimaste
+     * da una modifica interrotta.
      *
      * @return quanti diari sono stati chiusi
      */
@@ -779,9 +894,9 @@ class DocumentRepository(
             for (name in store.list().filter { it.endsWith(JOURNAL_SUFFIX) }) {
                 val id = name.removeSuffix(JOURNAL_SUFFIX)
                 if (id in editsInProgress) continue
-                // Se ora non si legge, si riprova al prossimo avvio; se si legge ma
-                // è rovinato non servirà mai più: si toglie, con il testo, che
-                // potrebbe essere già quello nuovo.
+                // Un diario che ora non si decifra si riprova al prossimo avvio.
+                // Uno che si decifra ma è rovinato non servirà più: si cancella
+                // insieme al testo, che potrebbe essere già quello nuovo.
                 val bytes = runCatching { store.read(name) }.getOrNull() ?: continue
                 val journal = EditJournal.decode(bytes)
                 if (journal == null) {
@@ -794,15 +909,15 @@ class DocumentRepository(
                 if (read.isFailure) continue
                 val record = read.getOrNull()
                 if (record == null) {
-                    // Documento eliminato: restano solo i file nuovi, senza riferimenti.
+                    // Il documento è stato eliminato: restano solo i file nuovi, che nessuno cita.
                     deleteQuietly(journal.newFiles)
                 } else {
                     when (journal.recovery(record.pageFiles + listOfNotNull(record.pdfFile))) {
                         Recovery.KEEP_NEW_DELETE_OLD -> deleteQuietly(journal.oldFiles)
                         Recovery.KEEP_OLD_DELETE_NEW -> {
                             deleteQuietly(journal.newFiles)
-                            // Il testo potrebbe essere già quello nuovo: meglio
-                            // chiedere di rileggerlo che evidenziare nel posto sbagliato.
+                            // Il testo potrebbe essere già quello nuovo. Si cancella,
+                            // così l'app chiede di rileggerlo.
                             deleteQuietly(record.textFile)
                         }
                     }
@@ -813,7 +928,13 @@ class DocumentRepository(
         }
     }
 
-    /** Una pagina salvata, decifrata in memoria così com'è, o null se manca o non si legge. */
+    /**
+     * Una pagina salvata, decifrata in memoria così com'è, o null se manca o non
+     * si legge.
+     *
+     * @param index posizione della pagina, da 0
+     * @return i byte del JPEG
+     */
     suspend fun pageBytes(record: DocumentRecord, index: Int): ByteArray? = withContext(Dispatchers.IO) {
         val name = record.pageFiles.getOrNull(index) ?: return@withContext null
         runCatching { store.read(name) }.getOrNull()
@@ -822,9 +943,9 @@ class DocumentRepository(
     /**
      * Applica a un documento salvato il testo appena riletto dalle sue pagine.
      *
-     * Il PDF si rifà con le impostazioni attuali, perché è il modo per avere il
-     * testo selezionabile in un documento salvato senza. Con il metodo classico
-     * il PDF non ha testo e resta quello che c'era.
+     * Con il metodo SEARCHABLE il PDF si rifà, perché è l'unico modo per dare
+     * il testo selezionabile a un documento salvato senza. Con il metodo
+     * classico il PDF non ha testo e resta com'è.
      *
      * Il tipo di documento si aggiorna solo se il testo non era mai stato letto.
      *
@@ -840,7 +961,8 @@ class DocumentRepository(
     ): DocumentRecord? = withContext(Dispatchers.IO) {
         val before = processLock.withLock { readRecord(id) } ?: return@withContext null
         // Il PDF si prepara fuori dal lock, che resta libero per il resto
-        // dell'archivio; se intanto le pagine cambiano, sotto il lock si rinuncia.
+        // dell'archivio. Se nel frattempo le pagine cambiano, sotto il lock si
+        // rinuncia.
         val pdf = if (pdfMethod == PdfMethod.SEARCHABLE) {
             SearchablePdfBuilder.build(
                 pages = before.pageFiles.map { name -> { runCatching { store.read(name) }.getOrNull() } },
@@ -876,10 +998,11 @@ class DocumentRepository(
      * Il PDF delle pagine, con il metodo scelto nelle impostazioni.
      *
      * Le modalità a due facciate compongono un A4 in scala reale con entrambi
-     * i metodi, senza ripiego sul PDF a pagine: un PDF a due pagine
-     * sembrerebbe giusto e nasconderebbe l'errore.
+     * i metodi. Se la composizione fallisce non si ripiega su un PDF a due
+     * pagine, che sembrerebbe giusto e nasconderebbe l'errore.
      *
-     * @return i byte del PDF, o null se nessuna pagina è leggibile
+     * @return i byte del PDF, o null se una pagina non si legge o il PDF non si
+     *   genera
      */
     private suspend fun buildPdf(
         pageUris: List<Uri>,
@@ -906,9 +1029,12 @@ class DocumentRepository(
     }
 
     /**
-     * PDF di una scansione non ancora salvata, pronto da condividere. Non tocca
-     * l'archivio. La copia in chiaro sta in cacheDir/condivisi: vedi
-     * [clearShareCache] per quando sparisce.
+     * PDF di una scansione non ancora salvata, pronto da condividere, senza
+     * toccare l'archivio. La copia in chiaro va in cacheDir/condivisi e la
+     * cancella [clearShareCache].
+     *
+     * @param fileName nome che vedrà chi riceve il file, senza estensione
+     * @return la Uri da passare all'altra app, o null se il PDF non si genera
      */
     suspend fun pdfForSharing(
         pageUris: List<Uri>,
@@ -924,7 +1050,13 @@ class DocumentRepository(
             .onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()
     }
 
-    /** PDF di un documento in archivio, decifrato nella stessa cartella temporanea dell'altra forma. */
+    /**
+     * PDF di un documento in archivio, decifrato nella stessa cartella
+     * temporanea della funzione sopra.
+     *
+     * @return la Uri da passare all'altra app, o null se il PDF manca o non si
+     *   legge
+     */
     suspend fun pdfForSharing(record: DocumentRecord): Uri? = withContext(Dispatchers.IO) {
         val pdfName = record.pdfFile ?: return@withContext null
         runCatching { writeShareCopy(record.title, store.read(pdfName)) }
@@ -932,8 +1064,28 @@ class DocumentRepository(
     }
 
     /**
-     * Scrive la copia in chiaro da passare a un'altra app. Il destinatario vede
-     * il nome del file: il titolo, non l'UUID.
+     * I PDF di più documenti, come [pdfForSharing]. Due documenti con lo stesso
+     * nome in cartelle diverse ricevono file con nomi diversi, altrimenti il
+     * secondo sostituirebbe il primo.
+     *
+     * @return le Uri dei PDF pronti; ne mancano se qualche PDF non si legge
+     */
+    suspend fun pdfsForSharing(records: List<DocumentRecord>): List<Uri> = withContext(Dispatchers.IO) {
+        val taken = mutableSetOf<String>()
+        records.mapNotNull { record ->
+            val pdfName = record.pdfFile ?: return@mapNotNull null
+            val title = ArchiveRules.uniqueTitle(fileTitle(record.title), taken)
+            taken += title.lowercase()
+            runCatching { writeShareCopy(title, store.read(pdfName)) }
+                .onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()
+        }
+    }
+
+    /**
+     * Scrive la copia in chiaro da passare a un'altra app. Il file prende il
+     * nome dal titolo, perché è il nome che vede chi lo riceve.
+     *
+     * @return la Uri del FileProvider, che l'altra app può aprire
      */
     private fun writeShareCopy(title: String, bytes: ByteArray): Uri {
         val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
@@ -942,19 +1094,24 @@ class DocumentRepository(
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
     }
 
-    /** Lingua dichiarata nel PDF con testo: quella dell'interfaccia. */
+    /**
+     * Lingua dichiarata nel PDF con testo: quella dell'interfaccia.
+     *
+     * @return per esempio "it-IT"
+     */
     private fun pdfLanguage(): String? = localized().resources.configuration.locales.get(0)?.toLanguageTag()
 
     /** Cancella [names] dall'archivio, ignorando i file che mancano o non si cancellano. */
     private fun deleteQuietly(names: Iterable<String>) = names.forEach { deleteQuietly(it) }
 
+    /** Cancella [name] dall'archivio, ignorando gli errori. */
     private fun deleteQuietly(name: String) {
         runCatching { store.delete(name) }
     }
 
     /**
      * Cancella i PDF in chiaro preparati per condividere o aprire con
-     * un'altra app. Quando chiamarla lo decide l'Activity.
+     * un'altra app. La chiama l'Activity.
      */
     fun clearShareCache() {
         File(context.cacheDir, SHARE_DIR).listFiles()?.forEach { it.delete() }

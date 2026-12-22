@@ -106,14 +106,13 @@ import it.example.docscan.ui.theme.TextSubtitle
 import it.example.docscan.ui.theme.accentPreview
 
 /**
- * Schermata impostazioni, a schermo intero e non come pannello a scomparsa:
- * con tante voci un pannello non avrebbe posto per un titolo e il suo
- * scorrimento litigherebbe con il trascinamento della maniglia.
+ * Schermata impostazioni, a schermo intero. Con tante voci, un pannello dal
+ * basso non avrebbe posto per il titolo e il suo scorrimento si
+ * confonderebbe con il trascinamento della maniglia.
  *
- * Copre la schermata sottostante con un fondo pieno, quindi non è trasparente e
- * non lascia passare i tocchi. Entra e esce scorrendo da destra, e il tasto
- * indietro di sistema lo intercetta lei per poter animare l'uscita prima di
- * avvisare il ViewModel.
+ * Copre la schermata sotto con un fondo pieno e non lascia passare i tocchi.
+ * Entra ed esce scorrendo da destra, e intercetta il tasto indietro per
+ * animare l'uscita prima di avvisare il ViewModel.
  */
 @Composable
 fun SettingsScreen(
@@ -133,9 +132,9 @@ fun SettingsScreen(
     appVersion: String,
     onBack: () -> Unit,
 ) {
-    // Stessa meccanica dei pannelli: la chiusura è in due tempi, perché anche
-    // qui il chiamante ci mostra con un `if` e ci toglierebbe dalla
-    // composizione prima che l'uscita possa vedersi.
+    // Come per i pannelli, la chiusura è in due tempi: il chiamante mostra la
+    // schermata con un `if` e la toglierebbe dalla composizione prima che
+    // l'uscita si veda.
     val phase = rememberOverlayPhase(onClosed = onBack)
 
     // La categoria aperta, o null per l'elenco delle categorie. Si riparte
@@ -145,23 +144,22 @@ fun SettingsScreen(
     // Indietro: da una categoria all'elenco, dall'elenco fuori dalle impostazioni.
     val back: () -> Unit = { if (category != null) category = null else phase.close() }
 
-    // Il ripristino passa da una conferma: un tocco sbagliato cancellerebbe
+    // Il ripristino chiede conferma, perché un tocco sbagliato cancellerebbe
     // tutte le scelte fatte.
     var confirmReset by remember { mutableStateOf(false) }
 
-    // Il back di sistema lo intercettiamo noi, per lo stesso motivo per cui lo
-    // intercetta il pannello: passando dal ViewModel salterebbe l'animazione.
-    // Questo BackHandler si registra dopo quello dell'Activity e ha quindi la
-    // precedenza finché le impostazioni sono aperte.
+    // Il tasto indietro si intercetta qui, come nei pannelli: passando dal
+    // ViewModel l'animazione salterebbe. Questo BackHandler si registra dopo
+    // quello dell'Activity, quindi ha la precedenza finché le impostazioni
+    // sono aperte.
     BackHandler { back() }
 
     AnimatedVisibility(
         visibleState = phase.state,
-        // Entra da destra e se ne va da destra, come una schermata spinta sopra
-        // la libreria: è la direzione che corrisponde alla freccia in alto a
-        // sinistra con cui si torna indietro. Breve, come chiedevi: 200 per
-        // entrare e 160 per uscire, in linea con il resto dell'app dove
-        // chiudere è sempre più rapido di aprire.
+        // Entra ed esce da destra, come una schermata spinta sopra la libreria,
+        // in accordo con la freccia in alto a sinistra che riporta indietro.
+        // Dura 200 ms in entrata e 160 in uscita: come nel resto dell'app,
+        // chiudere è più rapido che aprire.
         enter = slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it },
         exit = slideOutHorizontally(tween(160, easing = FastOutLinearInEasing)) { it },
     ) {
@@ -169,13 +167,13 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .background(Surface)
-                // È un sovrapposto, fuori dal Box di MainActivity che applica il
-                // padding delle barre di sistema: lo applica da sé, così la barra
-                // in alto non finisce sotto l'orologio né il fondo sotto la barra
-                // di navigazione.
+                // La schermata sta fuori dal Box di MainActivity che applica il
+                // padding delle barre di sistema, quindi lo applica da sé. Così la
+                // barra in alto non finisce sotto l'orologio e il fondo non finisce
+                // sotto la barra di navigazione.
                 .windowInsetsPadding(WindowInsets.systemBars)
-                // Consuma i tocchi: sotto c'è ancora la libreria, e senza questo un
-                // tap su una zona vuota arriverebbe a lei.
+                // Consuma i tocchi, perché sotto c'è ancora la libreria e un tocco
+                // su una zona vuota arriverebbe a lei.
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -386,8 +384,8 @@ fun SettingsScreen(
                                     )
                                 }
                                 if (settings.defaultFolderUri != null) {
-                                    // Il pulsante si vede alto 32dp ma si tocca su 48:
-                                    // il riquadro esterno è l'area di tocco.
+                                    // Il pulsante appare alto 32dp, ma l'area di tocco
+                                    // è il riquadro esterno di 48dp.
                                     Box(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
@@ -450,8 +448,8 @@ fun SettingsScreen(
         }
     }
 
-    // Dopo la schermata, così il dialogo le sta sopra e il suo tasto indietro ha
-    // la precedenza su quello delle impostazioni.
+    // Il dialogo viene dopo la schermata, così le sta sopra e il suo tasto
+    // indietro ha la precedenza su quello delle impostazioni.
     if (confirmReset) {
         ConfirmDialog(
             title = stringResource(R.string.confirm_reset_title),
@@ -511,8 +509,8 @@ private fun CategoryList(onOpen: (SettingsCategory) -> Unit) {
 }
 
 /**
- * Titoletto di una sezione, in maiuscolo: si distingue dalla spiegazione sotto
- * per peso, spaziatura e un grigio più scuro, non solo per la grandezza.
+ * Titoletto di una sezione, in maiuscolo. Si distingue dalla spiegazione sotto
+ * per peso, spaziatura e un grigio più scuro, oltre che per la grandezza.
  */
 @Composable
 private fun SectionLabel(text: String) {
@@ -539,8 +537,8 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedCh
             Text(title, fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnSurface)
             Text(hint, Modifier.padding(top = 3.dp), fontSize = TextLabel, color = OnSurfaceVariant)
         }
-        // Senza un suo onCheckedChange: il tocco lo gestisce la riga, così
-        // l'interruttore non diventa un secondo bersaglio per TalkBack.
+        // L'interruttore non ha un suo onCheckedChange: il tocco lo gestisce la
+        // riga, così TalkBack non lo legge come un secondo elemento.
         Switch(
             checked = checked,
             onCheckedChange = null,
@@ -612,7 +610,7 @@ private fun ThemeOption(
     }
 }
 
-/** Pillola di scelta a testo, una tra più opzioni: come le opzioni del tema, senza icona. */
+/** Pillola di scelta a testo fra più opzioni, come quelle del tema ma senza icona. */
 @Composable
 private fun ChoicePill(
     label: String,
@@ -643,10 +641,10 @@ private fun ChoicePill(
 /**
  * Pastiglia di scelta del colore.
  *
- * Mostra la tinta del tema attivo, non quella chiara: se scegli il blu di notte
- * devi vedere il blu che avrai di notte. L'anello di selezione è staccato dal
- * cerchio da un alone del colore di sfondo, altrimenti su un accento scuro non
- * si distinguerebbe dal cerchio stesso.
+ * Mostra la tinta del tema attivo, così chi sceglie il blu in tema scuro vede
+ * il blu che avrà in tema scuro. Fra l'anello di selezione e il cerchio c'è
+ * un alone del colore di sfondo, altrimenti su un accento scuro l'anello non
+ * si distinguerebbe dal cerchio.
  */
 @Composable
 private fun AccentSwatch(accent: AccentColor, selected: Boolean, onClick: () -> Unit) {
@@ -703,7 +701,7 @@ private fun CardStyleOption(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Fac-simile della carta: un foglio e, nello stile sottolineato, il
-        // filetto che lo chiude. Vedere la forma vale più di leggerne il nome.
+        // filetto che lo chiude. La forma si capisce prima del nome.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = if (rounded) {

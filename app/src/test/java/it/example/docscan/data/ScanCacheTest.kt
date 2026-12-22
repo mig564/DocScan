@@ -47,6 +47,15 @@ class ScanCacheTest {
     }
 
     @Test
+    fun `le pagine importate rimaste si cancellano come quelle dello scanner`() {
+        val old = page(File(cache, ScanCache.IMPORT_DIR), "p1.jpg").apply { setLastModified(1_000) }
+        val fresh = page(File(cache, ScanCache.IMPORT_DIR), "p2.jpg").apply { setLastModified(99_000) }
+        assertEquals(1, ScanCache(cache).sweepStale(maxAgeMs = 10_000, nowMs = 100_000))
+        assertFalse(old.exists())
+        assertTrue(fresh.exists())
+    }
+
+    @Test
     fun `non tocca mai un file fuori dalla cache`() {
         val altrui = page(outside, "foto.jpg")
         // Anche passando dalla cache con "..".

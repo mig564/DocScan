@@ -57,8 +57,9 @@ import it.example.docscan.ui.theme.TextMeta
 /**
  * Foglio A4 vuoto, con i due riquadri delle facciate al posto giusto.
  *
- * Le posizioni vengono da [A4Composer.slotFractions], le stesse del PDF:
- * duplicare i numeri qui li farebbe divergere alla prima modifica.
+ * Le posizioni vengono da [A4Composer.slotFractions], le stesse del PDF. Con
+ * una copia dei numeri qui, alla prima modifica anteprima e PDF non
+ * coinciderebbero più.
  *
  * Il layout usa i pesi invece di misurare il foglio, così le frazioni del PDF
  * diventano direttamente pesi di riga e di colonna.
@@ -73,10 +74,10 @@ fun A4Sheet(
 ) {
     val slots = remember(format) { A4Composer.slotFractions(format) }
 
-    // Niente fillMaxWidth qui: con `aspectRatio` su un modifier che riempie
-    // tutta l'area, Compose sceglie da solo il lato limitante e il foglio
-    // diventa il più grande che ci sta. Se invece il chiamante passa solo la
-    // larghezza, l'altezza la deriva dalle proporzioni.
+    // Qui non c'è fillMaxWidth. Con `aspectRatio` su un modifier che riempie
+    // tutta l'area, Compose sceglie da solo il lato che limita e il foglio
+    // diventa il più grande possibile. Se il chiamante passa solo la
+    // larghezza, l'altezza si ricava dalle proporzioni.
     Column(
         modifier = modifier
             .aspectRatio(A4Composer.a4AspectRatio)
@@ -125,7 +126,7 @@ fun A4Preview(
     }
 }
 
-/** Larghezza di decodifica di una facciata in anteprima: basta per lo schermo. */
+/** Larghezza a cui si decodifica una facciata in anteprima, sufficiente per lo schermo. */
 private const val SLOT_DECODE_WIDTH = 800
 
 /** Immagine di una facciata dentro il suo riquadro sul foglio. */
@@ -134,8 +135,8 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
 
-    // Ridotta e fuori dal thread principale: una facciata occupa pochi
-    // centimetri di schermo, e decodificarla intera bloccherebbe l'interfaccia.
+    // Si decodifica ridotta e fuori dal thread principale: occupa pochi
+    // centimetri di schermo, e decodificata intera bloccherebbe l'interfaccia.
     LaunchedEffect(uri) {
         bitmap = Images.decodeSampled(context, uri, SLOT_DECODE_WIDTH)?.asImageBitmap()
     }
@@ -145,12 +146,12 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
         Image(
             bitmap = bmp,
             contentDescription = null,
-            // Fit rispecchia la scala reale (margini bianchi se il ritaglio non
-            // è perfetto); Crop rispecchia il riempimento del riquadro.
+            // Fit corrisponde alla scala reale (con margini bianchi se il
+            // ritaglio non è perfetto), Crop al riempimento del riquadro.
             contentScale = if (fitMode == FitMode.TRUE_SCALE) ContentScale.Fit
             else ContentScale.Crop,
-            // fillMaxSize: l'immagine riempie il riquadro della carta, e la
-            // proporzione la garantisce ContentScale, non la misura.
+            // L'immagine riempie il riquadro della carta, e a mantenere le
+            // proporzioni ci pensa ContentScale.
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CornerSmall)

@@ -13,28 +13,21 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Archivio locale cifrato, con lo schema di Signal.
+ * Archivio locale cifrato, organizzato come quello di Signal.
  *
- * Nell'Android Keystore, su hardware dedicato dove il dispositivo lo supporta,
- * vive una chiave AES-256 non esportabile. Quella chiave cifra solo la chiave
- * dell'archivio: 32 byte casuali, scritti in [ARCHIVE_KEY_FILE] e in una
- * seconda copia. All'avvio il Keystore la decifra una volta, e da lì i file si
- * cifrano nel processo dell'app con [ArchiveCipher], senza passare dal
- * Keystore per ogni file: è centinaia di volte più veloce, e senza il
- * Keystore di questo telefono i file restano illeggibili come prima.
+ * L'Android Keystore custodisce una chiave AES-256 non esportabile, su
+ * hardware dedicato se il telefono ce l'ha. Questa chiave cifra soltanto la
+ * chiave dell'archivio, cioè 32 byte casuali salvati in [ARCHIVE_KEY_FILE] e
+ * in una copia. All'avvio il Keystore la decifra una volta; da quel momento
+ * [ArchiveCipher] cifra i file dentro il processo dell'app, centinaia di volte
+ * più in fretta che chiamando il Keystore per ogni file. Senza il Keystore di
+ * questo telefono i file restano comunque illeggibili.
  *
- * I file nel formato precedente, cifrati direttamente con la chiave del
- * Keystore, si leggono ancora: si riconoscono dall'intestazione e all'avvio
- * si riscrivono tutti nel formato attuale (DocumentRepository.upgradeFiles).
- * Quel formato non lega il nome al contenuto, quindi per loro lo scambio di
- * file non si scopre. La lettura del formato precedente si potrà togliere
- * quando nessun archivio ne conterrà più.
+ * Non usa androidx.security:security-crypto: la libreria è ferma da anni, la
+ * 1.1 non è mai uscita dall'alpha e qui bastano poche decine di righe.
  *
- * Niente androidx.security:security-crypto: fermo da anni, la 1.1 non è mai
- * uscita da alpha, e qui bastano poche decine di righe.
- *
- * I file stanno in filesDir: nessun permesso, privati all'app, rimossi con la
- * disinstallazione.
+ * I file stanno in filesDir: non servono permessi, nessun'altra app li vede e
+ * la disinstallazione li cancella.
  */
 class SecureStore(private val context: Context) {
 
@@ -44,26 +37,26 @@ class SecureStore(private val context: Context) {
         private const val IV_SIZE = 12
         private const val TAG_BITS = 128
         private const val DIR = "archivio"
-        /** Suffisso delle scritture in corso: un file così non è mai un dato valido. */
+        /** Suffisso di una scrittura in corso: un file con questo nome non contiene mai dati validi. */
         private const val TMP_SUFFIX = ".tmp"
 
-        /** Chiave dell'archivio cifrata dal Keystore. Il punto iniziale la tiene fuori da [list]. */
+        /** Chiave dell'archivio cifrata dal Keystore. Il punto iniziale la esclude da [list]. */
         private const val ARCHIVE_KEY_FILE = ".chiave"
         private const val ARCHIVE_KEY_COPY = ".chiave.copia"
         private const val KEY_FILE_PREFIX = ".chiave"
 
-        /** Inizio del file della chiave dell'archivio: "DSK1". */
+        /** Primi byte del file della chiave dell'archivio: "DSK1". */
         private val KEY_FILE_MAGIC = byteArrayOf(0x44, 0x53, 0x4B, 0x31)
 
-        /** Dati autenticati della chiave dell'archivio: la legano al suo ruolo. */
+        /** Dati autenticati della chiave dell'archivio: la legano al suo uso. */
         private val KEY_FILE_AAD = "docscan-archive-key".toByteArray()
 
-        /** Vero dopo la pulizia dei .tmp di questo processo. */
+        /** Vero quando i .tmp di questo processo sono già stati tolti. */
         private var tmpSwept = false
 
         /**
-         * Chiave dell'archivio, sbloccata una volta per processo. Condivisa
-         * fra tutte le istanze, come l'archivio su disco.
+         * Chiave dell'archivio, sbloccata una volta per processo e condivisa
+         * da tutte le istanze, come l'archivio su disco.
          */
         @Volatile
         private var archiveKey: ByteArray? = null
@@ -74,10 +67,11 @@ class SecureStore(private val context: Context) {
         get() = File(context.filesDir, DIR).apply { mkdirs() }
 
     init {
-        // Un .tmp rimasto è una scrittura interrotta da un crash: il file vero
-        // non è stato toccato, quindi il .tmp si butta. Una sola volta per
-        // processo, al primo SecureStore: un secondo (per esempio di una
-        // seconda Activity) cancellerebbe le scritture in corso del primo.
+        // Un .tmp rimasto viene da una scrittura interrotta da un crash. Il
+        // file vero non è stato toccato, quindi il .tmp si cancella. Succede
+        // una volta per processo, alla prima istanza: una seconda istanza (di
+        // un'altra Activity, per esempio) cancellerebbe le scritture ancora in
+        // corso della prima.
         synchronized(SecureStore::class.java) {
             if (!tmpSwept) {
                 dir.listFiles { f -> f.name.endsWith(TMP_SUFFIX) }?.forEach { it.delete() }
@@ -87,21 +81,22 @@ class SecureStore(private val context: Context) {
     }
 
     /**
-     * Chiave del Keystore, risolta una volta sola per istanza.
-     *
-     * Interrogare l'Android Keystore costa una chiamata Binder. Qui c'è solo un
-     * riferimento opaco: la chiave non lascia il Keystore.
+     * Chiave del Keystore, cercata una volta per istanza perché ogni accesso
+     * al Keystore è una chiamata Binder. Questo è solo un riferimento: la
+     * chiave resta nel Keystore.
      */
     private val keystoreKey: SecretKey by lazy {
         getOrCreateKeystoreKey()
     }
 
     /**
-     * La prende dal Keystore, o la genera al primo avvio.
+     * Prende la chiave dal Keystore, o la genera al primo avvio.
      *
-     * La chiave non esce mai dal Keystore. Si cifra e decifra passandogli i dati,
-     * non recuperandola, quindi un archivio copiato su un altro telefono resta
-     * illeggibile. È il comportamento voluto, non un limite.
+     * La chiave non lascia mai il Keystore: gli si passano i dati da cifrare o
+     * decifrare. Per questo un archivio copiato su un altro telefono non si
+     * apre, ed è voluto.
+     *
+     * @return un riferimento alla chiave AES-256, non i suoi byte
      */
     private fun getOrCreateKeystoreKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -121,7 +116,12 @@ class SecureStore(private val context: Context) {
             .generateKey()
     }
 
-    /** La chiave dell'archivio, sbloccata al primo uso del processo. */
+    /**
+     * La chiave dell'archivio, sbloccata la prima volta che serve nel processo.
+     *
+     * @return i 32 byte della chiave
+     * @throws IOException se la chiave c'è ma non si legge
+     */
     private fun archiveKey(): ByteArray {
         archiveKey?.let { return it }
         synchronized(archiveKeyLock) {
@@ -131,15 +131,16 @@ class SecureStore(private val context: Context) {
     }
 
     /**
-     * Legge la chiave dell'archivio dal file o dalla sua copia; la crea solo
-     * se non c'è nessuno dei due.
+     * Legge la chiave dell'archivio dal file o dalla copia. La crea solo se
+     * mancano entrambi.
      *
-     * Le due copie hanno lo stesso contenuto, scritto una volta sola: se una
-     * si rovina si rifà dall'altra. Se ci sono ma nessuna si decifra, per
-     * esempio perché il Keystore per un momento non risponde, si solleva un
-     * errore e non si crea una chiave nuova: sostituirla renderebbe illeggibile
-     * per sempre tutto ciò che è stato cifrato con quella vecchia.
+     * File e copia hanno lo stesso contenuto, scritto una volta: se uno si
+     * rovina si ricostruisce dall'altro. Se ci sono ma nessuno si decifra (il
+     * Keystore può non rispondere per qualche istante) la funzione solleva un
+     * errore e non crea una chiave nuova, perché tutto ciò che è cifrato con
+     * quella attuale diventerebbe illeggibile per sempre.
      *
+     * @return i 32 byte della chiave
      * @throws IOException se la chiave c'è ma non si legge
      */
     private fun loadOrCreateArchiveKey(): ByteArray {
@@ -156,24 +157,29 @@ class SecureStore(private val context: Context) {
 
         val mainBytes = main.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
         unseal(mainBytes)?.let { key ->
-            // Una copia mancante o diversa si rifà subito: se aspettasse il
-            // giorno in cui si rovina anche il file principale, non ci sarebbe
-            // più niente da cui rifarla.
+            // La copia mancante o diversa si rifà subito. Aspettando, il giorno
+            // in cui si rovina anche il file principale non resterebbe niente
+            // da cui ricostruirla.
             val copyBytes = copy.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
             if (copyBytes?.contentEquals(mainBytes) != true) runCatching { writeAtomically(copy, mainBytes!!) }
             return key
         }
         val copyBytes = copy.takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
         unseal(copyBytes)?.let { key ->
-            // La copia si legge con lo stesso Keystore: il file principale è
-            // davvero rovinato, e lo si rifà uguale alla copia.
+            // Lo stesso Keystore apre la copia, quindi è il file principale a
+            // essere rovinato: si riscrive uguale alla copia.
             runCatching { writeAtomically(main, copyBytes!!) }
             return key
         }
         throw IOException("Archive key unreadable")
     }
 
-    /** Cifra la chiave dell'archivio con la chiave del Keystore. */
+    /**
+     * Cifra la chiave dell'archivio con la chiave del Keystore.
+     *
+     * @return il contenuto del file della chiave: [KEY_FILE_MAGIC], IV, chiave
+     *   cifrata e tag
+     */
     private fun seal(archiveKey: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply {
             init(Cipher.ENCRYPT_MODE, keystoreKey)
@@ -182,7 +188,7 @@ class SecureStore(private val context: Context) {
         return KEY_FILE_MAGIC + cipher.iv + cipher.doFinal(archiveKey)
     }
 
-    /** La chiave dell'archivio da [sealed], o null se manca, è rovinato o il Keystore non lo apre. */
+    /** La chiave dell'archivio contenuta in [sealed]; null se manca, è rovinata o il Keystore non la apre. */
     private fun unseal(sealed: ByteArray?): ByteArray? = runCatching {
         requireNotNull(sealed)
         require(sealed.size > KEY_FILE_MAGIC.size + IV_SIZE)
@@ -198,11 +204,11 @@ class SecureStore(private val context: Context) {
     }.getOrNull()
 
     /**
-     * Cifra [plain] e lo scrive in [fileName], nel formato di [ArchiveCipher].
+     * Cifra [plain] con [ArchiveCipher] e lo scrive in [fileName].
      *
-     * La scrittura è atomica: si scrive tutto in un file temporaneo, lo si
-     * forza su disco e poi lo si rinomina sopra quello vero. Un crash a metà
-     * lascia intatto il file precedente.
+     * La scrittura è atomica: i dati vanno in un file temporaneo, forzato su
+     * disco e poi rinominato sopra quello vero. Se l'app si ferma a metà, il
+     * file di prima resta intatto.
      *
      * @return il file scritto, dentro filesDir/archivio
      * @throws java.io.IOException se il file non si può sostituire o la chiave
@@ -217,7 +223,7 @@ class SecureStore(private val context: Context) {
 
     /**
      * Scrive [bytes] in [out] passando da un file temporaneo forzato su disco.
-     * rename() sullo stesso file system sostituisce il file in un colpo solo.
+     * Sullo stesso file system, rename() sostituisce il file in un solo passo.
      */
     private fun writeAtomically(out: File, bytes: ByteArray) {
         val tmp = File(out.parentFile, out.name + TMP_SUFFIX)
@@ -234,69 +240,39 @@ class SecureStore(private val context: Context) {
     }
 
     /**
-     * Legge [fileName] e lo decifra, nel formato nuovo o in quello precedente.
+     * Legge e decifra [fileName].
      *
-     * Un file del formato precedente comincia con un IV casuale, che per caso
-     * può somigliare all'intestazione nuova: se il formato nuovo non si
-     * decifra, si prova anche quello vecchio prima di arrendersi.
-     *
-     * @throws IllegalArgumentException se il file è troncato
+     * @return il contenuto in chiaro
+     * @throws java.io.IOException se il file manca o la chiave dell'archivio non
+     *   si legge
+     * @throws IllegalArgumentException se il file è troncato o non è un file
+     *   dell'archivio
      * @throws javax.crypto.AEADBadTagException se il contenuto è stato alterato:
-     *         GCM se ne accorge, e a quel punto non c'è nulla da recuperare
+     *   GCM lo rileva e non c'è nulla da recuperare
      */
-    fun read(fileName: String): ByteArray {
-        val bytes = File(dir, fileName).readBytes()
-        if (!ArchiveCipher.hasHeader(bytes)) return readLegacy(fileName, bytes)
-        val key = archiveKey()
-        return try {
-            ArchiveCipher.decrypt(key, fileName, bytes)
-        } catch (e: Exception) {
-            runCatching { readLegacy(fileName, bytes) }.getOrElse { throw e }
-        }
-    }
-
-    /** File del formato precedente: IV di 12 byte e testo cifrato con la chiave del Keystore. */
-    private fun readLegacy(fileName: String, bytes: ByteArray): ByteArray {
-        require(bytes.size > IV_SIZE) { "File cifrato corrotto o troncato: $fileName" }
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.DECRYPT_MODE, keystoreKey, GCMParameterSpec(TAG_BITS, bytes.copyOfRange(0, IV_SIZE)))
-        }
-        return cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE)
-    }
+    fun read(fileName: String): ByteArray =
+        ArchiveCipher.decrypt(archiveKey(), fileName, File(dir, fileName).readBytes())
 
     /**
-     * Vero se la chiave dell'archivio si sblocca, cioè se le scritture possono
-     * riuscire. Al primo uso la sblocca.
+     * Vero se la chiave dell'archivio si sblocca, cioè se una scrittura può
+     * riuscire. Se non è ancora sbloccata, la sblocca.
      */
     fun isUnlocked(): Boolean = runCatching { archiveKey() }.isSuccess
 
-    /** Vero se [fileName] è già nel formato nuovo. Legge solo l'inizio del file. */
-    fun isCurrentFormat(fileName: String): Boolean = runCatching {
-        val head = ByteArray(ArchiveCipher.PROBE_SIZE)
-        val read = File(dir, fileName).inputStream().use { input ->
-            var total = 0
-            while (total < head.size) {
-                val n = input.read(head, total, head.size - total)
-                if (n < 0) break
-                total += n
-            }
-            total
-        }
-        ArchiveCipher.hasHeader(head.copyOf(read))
-    }.getOrDefault(false)
-
-    /** Vero se [fileName] esiste. Non dice nulla sul contenuto: anche un file corrotto esiste. */
+    /** Vero se [fileName] esiste, anche se il contenuto è rovinato. */
     fun exists(fileName: String): Boolean = File(dir, fileName).exists()
 
     /**
-     * Dimensione del file cifrato, o null se non c'è. Supera il contenuto in
-     * chiaro solo di intestazione e tag, poche decine di byte.
+     * Dimensione del file cifrato, o null se non c'è. È più grande del
+     * contenuto in chiaro solo di intestazione e tag, poche decine di byte.
+     *
+     * @return la dimensione in byte
      */
     fun size(fileName: String): Long? = File(dir, fileName).takeIf { it.exists() }?.length()
 
     /**
-     * Nomi dei file nell'archivio, in ordine alfabetico. Le scritture in corso
-     * e la chiave dell'archivio non contano.
+     * Nomi dei file nell'archivio, in ordine alfabetico, escluse le scritture
+     * in corso e la chiave dell'archivio.
      */
     fun list(): List<String> =
         dir.listFiles()?.map { it.name }
@@ -304,19 +280,23 @@ class SecureStore(private val context: Context) {
             ?.sorted() ?: emptyList()
 
     /**
-     * Mette da parte [fileName] con un suffisso, invece di sovrascriverlo.
+     * Rinomina [fileName] aggiungendo un suffisso, invece di sovrascriverlo.
      *
-     * Per un file che non si decifra: il motivo può essere passeggero (il
-     * Keystore non risponde) e il contenuto ancora buono. Sovrascriverlo lo
-     * perderebbe per sempre; così resta recuperabile a mano.
+     * Serve per un file che non si decifra: la causa può essere momentanea (il
+     * Keystore non risponde) e il contenuto ancora buono. Sovrascritto
+     * andrebbe perso; messo da parte si può recuperare a mano.
      *
-     * @return il nome della copia, o null se non è stato possibile
+     * @return il nome della copia, o null se la rinomina non è riuscita
      */
     fun preserve(fileName: String, suffix: String): String? {
         val target = "$fileName.$suffix"
         return if (File(dir, fileName).renameTo(File(dir, target))) target else null
     }
 
-    /** Cancella [fileName]. @return false se non c'era. */
+    /**
+     * Cancella [fileName].
+     *
+     * @return falso se il file non c'era o non si è potuto cancellare
+     */
     fun delete(fileName: String): Boolean = File(dir, fileName).delete()
 }

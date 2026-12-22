@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -35,12 +37,11 @@ android {
     }
 
     // L'app ha un selettore di lingua nelle impostazioni, quindi cambia la
-    // lingua a runtime. Per impostazione predefinita un App Bundle scarica solo
-    // le lingue di sistema del telefono: chi ha il telefono in inglese e
-    // sceglie l'italiano nell'app troverebbe le stringhe non tradotte, perché
-    // quelle risorse non sono mai state scaricate. Tenendo tutte le lingue
-    // dentro il bundle il selettore funziona sempre — costa qualche decina di
-    // chilobyte, che con due sole lingue è niente.
+    // lingua a runtime. Di norma un App Bundle installa solo le lingue di
+    // sistema del telefono: chi ha il telefono in inglese e sceglie l'italiano
+    // nell'app non troverebbe le stringhe italiane, mai scaricate. Con tutte le
+    // lingue nel bundle il selettore funziona sempre, al costo di qualche
+    // decina di kilobyte.
     bundle {
         language {
             enableSplit = false
@@ -61,6 +62,13 @@ android {
     }
 }
 
+// I test girano sul computer e creano immagini con ImageIO, che fa parte di Java
+// ma non di Android. Qui si dà al compilatore dei soli test tutta la libreria di
+// Java; il codice dell'app continua a vedere solo quella di Android.
+tasks.withType<KotlinCompile>().configureEach {
+    if (name.endsWith("UnitTestKotlin")) compilerOptions.noJdk.set(false)
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
@@ -71,18 +79,18 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
-    // Transizioni: material3 la porta già di suo, ma dichiararla rende
-    // esplicito che il progetto la usa.
+    // Transizioni. Arriva già con material3, ma dichiararla rende chiaro che il
+    // progetto la usa.
     implementation("androidx.compose.animation:animation")
     // Serve per le icone fuori dal set base (Folder, ContentCopy, Download...).
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Acquisizione: UI propria, rilevamento bordi, deskew, pagine in JPEG.
-    // Gira via Google Play services; il modulo si scarica al primo uso, ma le
-    // immagini non lasciano il dispositivo.
+    // Acquisizione: interfaccia propria, rilevamento dei bordi, raddrizzamento,
+    // pagine in JPEG. Gira tramite Google Play services e il modulo si scarica
+    // al primo uso, ma le immagini non lasciano il dispositivo.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 
-    // OCR con modello bundled nell'APK: nessuna rete.
+    // OCR con il modello incluso nell'APK, quindi senza rete.
     implementation("com.google.mlkit:text-recognition:16.0.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
@@ -91,8 +99,8 @@ dependencies {
     // versioni di Android supportate.
     implementation("androidx.biometric:biometric:1.1.0")
     // biometric porta con sé fragment 1.2.5, che rifiuta i codici di richiesta
-    // usati da activity 1.9 per lanciare scanner e selettori: senza questa
-    // riga l'app si chiuderebbe al primo tocco su "Scansiona".
+    // usati da activity 1.9 per aprire scanner e selettori. Senza questa riga
+    // l'app si chiuderebbe al primo tocco su "Scansiona".
     implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     testImplementation("junit:junit:4.13.2")

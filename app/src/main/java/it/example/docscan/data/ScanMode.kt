@@ -6,10 +6,10 @@ import it.example.docscan.R
 /**
  * Come viene composto il PDF.
  *
- * Tre modalità e non sei: carta d'identità, tessera sanitaria, patente e
- * bancomat hanno la stessa forma ID-1 e danno lo stesso foglio, quindi sarebbero
- * quattro pulsanti identici. Quale sia lo dice l'OCR: una MRZ è una CIE, un
- * codice fiscale è una tessera sanitaria.
+ * Carta d'identità, tessera sanitaria, patente e bancomat hanno tutte la forma
+ * ID-1 e producono lo stesso foglio, quindi hanno una sola modalità. Di quale
+ * carta si tratti lo capisce l'OCR: una MRZ indica una CIE, un codice fiscale
+ * una tessera sanitaria.
  *
  * Il passaporto ha un preset suo perché è l'unico con forma diversa: ID-3.
  */
@@ -29,9 +29,9 @@ enum class ScanMode(
 /**
  * Misure fisiche in millimetri, secondo ISO/IEC 7810.
  *
- * Si parte dai millimetri e non dai pixel: il PDF è scritto in punti PostScript
- * (1 mm = 72/25,4 pt) e la scala 1:1 sopravvive alla stampa. Un JPEG non ha
- * unità fisiche e la scala si perde alla prima stampa.
+ * Le misure partono dai millimetri perché il PDF è scritto in punti PostScript
+ * (1 mm = 72/25,4 pt) e così la scala 1:1 resta tale in stampa. Un JPEG non ha
+ * unità fisiche, e stampandolo la scala si perde.
  */
 enum class CardFormat(
     val label: String,
@@ -49,8 +49,8 @@ enum class CardFormat(
 enum class FitMode(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
     /**
      * L'immagine entra nel rettangolo esatto della carta mantenendo le
-     * proporzioni. Un ritaglio impreciso lascia margini bianchi invece di
-     * stirare la carta e falsare la misura stampata.
+     * proporzioni. Se il ritaglio è impreciso restano margini bianchi, ma la
+     * carta non si deforma e la misura stampata resta giusta.
      */
     TRUE_SCALE(R.string.fit_true_scale, R.string.fit_true_scale_desc),
 

@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,11 +40,13 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder as DocFolder
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.PaperThumb
+import it.example.docscan.ui.SelectionActions
+import it.example.docscan.ui.SelectionBar
+import it.example.docscan.ui.SelectionMark
 import it.example.docscan.ui.SortField
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
-import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.OnAccentContainer
@@ -58,13 +62,12 @@ import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.SurfaceContainer
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
-import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
  * Contenuto di una cartella, una riga per documento. Nella libreria le carte
- * sono in orizzontale perché conta il colpo d'occhio; qui conta scorrere e
- * confrontare.
+ * scorrono in orizzontale per una vista d'insieme; qui l'elenco serve a
+ * scorrere e confrontare.
  */
 @Composable
 fun FolderScreen(
@@ -77,7 +80,12 @@ fun FolderScreen(
     onToggleDirection: () -> Unit,
     onOpenDocument: (DocumentRecord) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
+    /** Id dei documenti selezionati; nessuno fuori dalla selezione. */
+    selected: Set<String>,
+    onToggleSelected: (DocumentRecord) -> Unit,
+    selectionActions: SelectionActions,
 ) {
+    val selecting = selected.isNotEmpty()
     Column(Modifier.fillMaxSize().background(Surface)) {
         TopBar(folder, documents.size, onBack)
         SortBar(sortField, sortAscending, onSortFieldChange, onToggleDirection)
@@ -100,15 +108,19 @@ fun FolderScreen(
                 }
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(documents.size, key = { documents[it].id }) { i ->
                     DocumentRow(
                         doc = documents[i],
-                        onClick = { onOpenDocument(documents[i]) },
-                        onLongClick = { onDocumentActions(documents[i]) },
+                        selected = if (selecting) documents[i].id in selected else null,
+                        onClick = { if (selecting) onToggleSelected(documents[i]) else onOpenDocument(documents[i]) },
+                        onLongClick = {
+                            if (selecting) onToggleSelected(documents[i]) else onDocumentActions(documents[i])
+                        },
                     )
                 }
             }
+            if (selecting) SelectionBar(selected.size, selectionActions)
         }
     }
 }
@@ -163,8 +175,8 @@ private fun SortBar(
 
         Spacer(Modifier.weight(1f))
 
-        // Una sola freccia che si inverte, non due pulsanti: lo stato attuale
-        // e l'azione successiva sono la stessa cosa, e occupa metà spazio.
+        // Una sola freccia che si inverte mostra insieme il verso attuale e
+        // l'azione successiva, nella metà dello spazio di due pulsanti.
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -209,14 +221,20 @@ private fun SortPill(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Una riga: miniatura, titolo, data e menu. */
+/**
+ * Una riga: miniatura, titolo, data e menu. Durante la selezione al posto del
+ * menu c'è il segno di spunta.
+ *
+ * @param selected se è selezionato, o null fuori dalla selezione
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DocumentRow(doc: DocumentRecord, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DocumentRow(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics { if (selected != null) this.selected = selected }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -240,14 +258,18 @@ private fun DocumentRow(doc: DocumentRecord, onClick: () -> Unit, onLongClick: (
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CornerMedium)
-                .clickable(onClick = onLongClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.MoreVert, stringResource(R.string.actions), Modifier.size(19.dp), OnSurfaceVariant)
+        if (selected != null) {
+            SelectionMark(selected, Modifier.padding(5.dp))
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CornerMedium)
+                    .clickable(onClick = onLongClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.actions), Modifier.size(19.dp), OnSurfaceVariant)
+            }
         }
     }
     Box(

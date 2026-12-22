@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import it.example.docscan.R
 import java.util.Locale
 
+/** Tema dell'app: chiaro, scuro o come il telefono. */
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
 /**
@@ -51,6 +52,7 @@ enum class AppLanguage(val tag: String?) {
  * Con [AppLanguage.SYSTEM] restituisce il Context com'è.
  *
  * @param base configurazione di partenza; in Compose è quella della composizione
+ * @return un Context i cui testi sono in [language]
  */
 fun Context.withLanguage(
     language: AppLanguage,
@@ -138,6 +140,8 @@ class SettingsStore(private val context: Context) {
      * salvato non corrisponde più a nessuna costante, per esempio dopo un
      * aggiornamento che ne ha rinominata una, si torna al predefinito invece di
      * far crashare l'avvio.
+     *
+     * @return le impostazioni complete, senza valori mancanti
      */
     fun load(): AppSettings = AppSettings(
         themeMode = enumPref(KEY_THEME, ThemeMode.SYSTEM),
@@ -159,6 +163,7 @@ class SettingsStore(private val context: Context) {
             ?.let { name -> enumValues<E>().firstOrNull { it.name == name } }
             ?: default
 
+    /** Salva tutte le impostazioni, anche quelle non cambiate. */
     fun save(settings: AppSettings) {
         prefs.edit {
             putString(KEY_THEME, settings.themeMode.name)
@@ -175,7 +180,14 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    /** Da `primary:Download/Scansioni` a `Download › Scansioni`. */
+    /**
+     * Rende leggibile l'id di una cartella scelta con SAF:
+     * "primary:Download/Scansioni" diventa "Download › Scansioni".
+     *
+     * @param treeDocumentId l'id restituito dal selettore, o null
+     * @return il percorso; "nessuna cartella" se l'id manca, "memoria interna" se
+     *   indica la radice
+     */
     fun prettyLabel(treeDocumentId: String?): String {
         if (treeDocumentId.isNullOrBlank()) return context.getString(R.string.no_folder_chosen)
         val path = treeDocumentId.substringAfter(':', treeDocumentId)

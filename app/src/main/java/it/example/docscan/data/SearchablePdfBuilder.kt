@@ -11,16 +11,17 @@ import java.security.SecureRandom
 import java.util.TimeZone
 
 /**
- * Il PDF con testo selezionabile: le pagine come JPEG, con sopra il testo letto
- * dall'OCR. La parte Android: legge le foto e, se serve, le riduce; la
- * struttura del file la scrive [PdfWriter], le posizioni le calcola [PdfLayout].
+ * Il PDF con testo selezionabile: le pagine come JPEG e sopra il testo letto
+ * dall'OCR. Questa è la parte che usa Android, per leggere le foto e ridurle
+ * se serve. La struttura del file la scrive [PdfWriter] e le posizioni le
+ * calcola [PdfLayout].
  */
 object SearchablePdfBuilder {
 
     /** Larghezza delle pagine ridotte: circa 200 dpi su A4, come il PDF di Android. */
     private const val PAGE_WIDTH = 1654
 
-    /** Una pagina più larga di così si riduce; sotto entra intera. Circa 300 dpi su A4. */
+    /** Una pagina più larga di così (circa 300 dpi su A4) si riduce; una più stretta entra intera. */
     private const val PAGE_MAX_EMBED_WIDTH = 2480
 
     /** Larghezza delle facciate ridotte: circa 300 dpi alle dimensioni di una carta. */
@@ -29,12 +30,12 @@ object SearchablePdfBuilder {
     /** Una facciata più larga di così si riduce. */
     private const val CARD_MAX_EMBED_WIDTH = 1800
 
-    /** Qualità delle foto ricompresse: il testo resta nitido e il file leggero. */
+    /** Qualità JPEG delle foto ricompresse, scelta per tenere il testo nitido e il file leggero. */
     private const val JPEG_QUALITY = 85
 
     private val random = SecureRandom()
 
-    /** Il PDF delle pagine [pageUris], lette da file: vedi l'altra [build]. */
+    /** Il PDF delle pagine [pageUris], lette da file. Il lavoro lo fa l'altra [build]. */
     suspend fun build(
         context: Context,
         pageUris: List<Uri>,
@@ -57,14 +58,16 @@ object SearchablePdfBuilder {
     /**
      * Il PDF delle pagine [pages].
      *
-     * Ogni pagina si legge quando serve e si lascia andare subito: con dieci
-     * foto da qualche MB non devono stare in memoria tutte insieme. Le pagine
-     * possono venire da file o dall'archivio, decifrate in memoria.
+     * Ogni pagina si legge quando serve e si libera subito, perché dieci foto
+     * da qualche MB non devono stare in memoria tutte insieme. Le pagine
+     * possono arrivare da file o dall'archivio, decifrate in memoria.
      *
      * @param scanMode documento a pagine, oppure carta o passaporto su A4
-     * @param text il testo di ogni pagina, nell'ordine di [pages]; null, o
-     *   null per una pagina, vuol dire una pagina senza testo selezionabile
-     * @return i byte del PDF, o null se nessuna pagina è leggibile
+     * @param text il testo di ogni pagina, nell'ordine di [pages]; un null
+     *   (per tutto l'elenco o per una pagina) vuol dire niente testo
+     *   selezionabile
+     * @return i byte del PDF, o null se non ci sono pagine o se anche una sola
+     *   non si legge: un PDF con una pagina in meno sembrerebbe completo
      */
     suspend fun build(
         pages: List<() -> ByteArray?>,
@@ -77,12 +80,11 @@ object SearchablePdfBuilder {
         val format = scanMode.format
         val maxWidth = if (format != null) CARD_MAX_EMBED_WIDTH else PAGE_MAX_EMBED_WIDTH
         val targetWidth = if (format != null) CARD_WIDTH else PAGE_WIDTH
-        // Le facciate oltre la seconda non hanno posto sul foglio.
+        // Dalla terza facciata in poi non c'è posto sul foglio.
         val sources = if (format != null) pages.take(2) else pages
-        val prepared = sources.mapIndexedNotNull { i, source ->
-            prepare(source, maxWidth, targetWidth)?.let { (image, keepsText) ->
-                image to text?.getOrNull(i)?.takeIf { keepsText }
-            }
+        val prepared = sources.mapIndexed { i, source ->
+            val (image, keepsText) = prepare(source, maxWidth, targetWidth) ?: return@withContext null
+            image to text?.getOrNull(i)?.takeIf { keepsText }
         }
         if (prepared.isEmpty()) return@withContext null
 
@@ -115,14 +117,19 @@ object SearchablePdfBuilder {
     }
 
     /**
-     * La foto di una pagina pronta per il PDF, e se il testo letto dall'OCR le
-     * si può sovrapporre.
+     * La foto di una pagina pronta per il PDF, e un flag che dice se le si può
+     * sovrapporre il testo letto dall'OCR.
      *
-     * Un JPEG già adatto entra così com'è, senza perdere nulla. Uno troppo
-     * grande, in CMYK, con una compressione che il PDF non conosce o con una
-     * rotazione EXIF si riduce e si ricomprime. Nel caso della rotazione il
-     * testo non si sovrappone: l'OCR ha letto l'immagine ruotata, la pagina
-     * mostra i pixel come sono, e il testo finirebbe nel punto sbagliato.
+     * Un JPEG già adatto entra così com'è, senza perdite. Uno troppo grande, in
+     * CMYK, con una compressione che il PDF non conosce o con una rotazione
+     * EXIF si riduce e si ricomprime. Con la rotazione EXIF il testo non si
+     * sovrappone: l'OCR ha letto l'immagine ruotata, mentre la pagina mostra i
+     * pixel come sono, e il testo finirebbe nel punto sbagliato.
+     *
+     * @param source legge i byte della pagina; null se non si riesce
+     * @param maxWidth larghezza oltre la quale la foto si riduce, in pixel
+     * @param targetWidth larghezza a cui portare una foto da ridurre, in pixel
+     * @return immagine e flag, o null se la pagina non si legge
      */
     private fun prepare(source: () -> ByteArray?, maxWidth: Int, targetWidth: Int): Pair<PdfWriter.Image, Boolean>? {
         val bytes = source() ?: return null

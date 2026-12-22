@@ -40,8 +40,9 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 
 /**
- * Barra in alto durante la ricerca nel documento: indietro chiude, il campo
- * cerca a ogni lettera, "i di N" e le frecce passano da un risultato all'altro.
+ * Barra in alto durante la ricerca nel documento. La freccia indietro la
+ * chiude, il campo cerca a ogni lettera, e il contatore "i di N" con le
+ * frecce passa da un risultato all'altro.
  *
  * @param position risultato attuale (da 0) e totale, o null se non c'è nulla da contare
  */

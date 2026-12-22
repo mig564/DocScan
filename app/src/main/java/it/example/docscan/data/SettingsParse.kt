@@ -1,20 +1,25 @@
 package it.example.docscan.data
 
-// Lettura delle preferenze salvate, senza Android: le regole di conversione
-// dai valori su disco stanno qui per poterle provare sulla JVM.
+// Conversione delle preferenze salvate, senza dipendenze da Android, così i
+// test la provano sulla JVM.
 
 /** Come scorrono le pagine nel documento aperto. */
 enum class PageScroll { HORIZONTAL, VERTICAL }
 
 /**
- * Interruttore "leggi il testo" dal valore salvato sotto `text_reading`:
- * "OFF" spegne; qualsiasi altro valore ("FULL", "TEXT_ONLY") o nessun valore
- * accende, che è il predefinito.
+ * Interruttore "leggi il testo" dal valore salvato sotto `text_reading`.
+ * Solo "OFF" lo spegne; qualunque altro valore, o nessun valore, lo lascia
+ * acceso, che è il predefinito.
+ *
+ * @param raw il valore salvato, o null se non è mai stato salvato
+ * @return vero se la lettura del testo è accesa
  */
 fun parseReadText(raw: String?): Boolean = raw != "OFF"
 
 /**
- * Valore da salvare per l'interruttore: "FULL" o "OFF", che tutte le versioni
- * dell'app leggono allo stesso modo: non vanno cambiati.
+ * Valore da salvare per l'interruttore. Sono stringhe già scritte sui telefoni:
+ * non si cambiano.
+ *
+ * @return "FULL" se è acceso, "OFF" se è spento
  */
 fun readTextPref(on: Boolean): String = if (on) "FULL" else "OFF"

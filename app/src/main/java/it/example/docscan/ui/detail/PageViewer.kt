@@ -53,7 +53,6 @@ import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.PageScroll
-import it.example.docscan.ocr.Quad
 import it.example.docscan.ui.review.A4Sheet
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerRound
@@ -64,7 +63,7 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
 
-/** Proporzioni di una pagina A4: segnaposto finché l'immagine vera non è decifrata, e miniature. */
+/** Proporzioni di una pagina A4, per le miniature e per il segnaposto mostrato finché l'immagine non è decifrata. */
 internal const val A4_RATIO = 210f / 297f
 private const val MAX_ZOOM = 4f
 private const val DOUBLE_TAP_ZOOM = 2.5f
@@ -93,10 +92,11 @@ fun PageViewer(
     modifier: Modifier = Modifier,
 ) {
     val count = if (record.isSheet) 1 else record.pageCount
-    // La pagina ingrandita, se c'è: solo lei blocca lo scorrimento, e smette
-    // di bloccarlo quando esce di scena o si salta a un altro risultato.
+    // La pagina ingrandita, se c'è. Solo lei blocca lo scorrimento, e smette
+    // quando esce dalla vista o si salta a un altro risultato.
     var zoomedPage by remember { mutableStateOf<Int?>(null) }
     val zoomed = zoomedPage != null
+    /** Segna la pagina [index] come ingrandita, o la libera se era lei. */
     fun onZoom(index: Int, on: Boolean) {
         zoomedPage = if (on) index else zoomedPage.takeIf { it != index }
     }
@@ -197,7 +197,7 @@ private fun PageContent(
         return
     }
 
-    // Chiave sul file, non sul record: rinominare o leggere il testo non
+    // La chiave è il file e non il record: rinominare o leggere il testo non
     // cambia l'immagine, mentre una modifica pagine scrive file nuovi.
     val file = record.pageFiles.getOrNull(index)
     var bitmap by remember(file) { mutableStateOf<Bitmap?>(null) }
@@ -257,14 +257,14 @@ private fun HighlightLayer(highlights: PageHighlights) {
 
 /**
  * Contenitore con le proporzioni della pagina, il più grande che ci sta,
- * ingrandibile da 1× a 4×. A 1× un dito solo non viene toccato: passa a chi
- * scorre le pagine. Il doppio tocco ingrandisce sul punto toccato o torna a 1×.
+ * ingrandibile da 1× a 4×. A 1× il gesto con un dito passa allo scorrimento
+ * delle pagine. Il doppio tocco ingrandisce sul punto toccato o torna a 1×.
  */
 @Composable
 private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Composable () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    // Uscendo di scena ingrandita, la pagina non deve continuare a bloccare lo scorrimento.
+    // Se la pagina esce dalla vista ancora ingrandita, smette di bloccare lo scorrimento.
     DisposableEffect(Unit) { onDispose { if (scale > 1f) onZoomChange(false) } }
 
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -322,8 +322,14 @@ private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Co
 }
 
 /**
- * Spostamento della pagina ingrandita di [scale], limitato perché non si
- * veda mai il vuoto oltre il bordo: al massimo metà dell'eccedenza per lato.
+ * Spostamento della pagina ingrandita di [scale], limitato a metà
+ * dell'eccedenza per lato, così oltre il bordo non si vede mai il vuoto.
+ *
+ * Per una pagina larga 1000 pixel ingrandita 3 volte, lo spostamento orizzontale
+ * va da -1000 a 1000.
+ *
+ * @param size dimensioni della pagina a 1×, in pixel
+ * @return lo spostamento più vicino a [offset] che rispetta il limite
  */
 private fun clampOffset(offset: Offset, scale: Float, size: IntSize): Offset {
     val maxX = size.width * (scale - 1f) / 2f

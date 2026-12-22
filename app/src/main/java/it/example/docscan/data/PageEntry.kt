@@ -10,7 +10,11 @@ sealed interface PageEntry {
     /** Da dove si legge la pagina: nome nell'archivio o percorso nella cache. */
     val source: String
 
-    /** La stessa pagina girata di un altro quarto di giro in senso orario. */
+    /**
+     * La stessa pagina girata di un altro quarto di giro in senso orario.
+     *
+     * Dopo tre quarti di giro torna a zero.
+     */
     fun rotated(): PageEntry
 
     /** Pagina dell'archivio, con la rotazione da applicare in quarti di giro orari. */

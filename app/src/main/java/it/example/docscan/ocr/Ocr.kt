@@ -18,9 +18,9 @@ import kotlin.math.hypot
 /**
  * Riconoscimento del testo, interamente sul dispositivo.
  *
- * Il modello text-recognition è dentro l'APK: nessuna chiamata di rete, funziona
- * in modalità aereo. Il manifest non dichiara il permesso INTERNET, il che rende
- * la cosa verificabile dall'esterno.
+ * Il modello text-recognition è dentro l'APK, quindi non fa chiamate di rete
+ * e funziona anche in modalità aereo. Il manifest non dichiara il permesso
+ * INTERNET, e chiunque può verificarlo.
  */
 class Ocr {
 
@@ -31,16 +31,30 @@ class Ocr {
      * sulla pagina.
      *
      * Su una fattura etichetta e valore stanno sulla stessa riga
-     * ("Totale   € 2.480,00"): appiattire la pagina in una stringa butta via il
-     * segnale più affidabile e costringe a indovinare con le regex. La
-     * posizione serve al testo selezionabile del PDF.
+     * ("Totale   € 2.480,00"). Ridurre la pagina a una sola stringa perderebbe
+     * questa informazione, la più affidabile, e lascerebbe solo le regex. La
+     * posizione serve anche al testo selezionabile del PDF.
+     *
+     * @return le righe della pagina; nessuna riga se la pagina è bianca
+     * @throws Exception se l'immagine non si apre o la lettura fallisce
      */
     suspend fun readPage(context: Context, imageUri: Uri): PageText =
         read(withContext(Dispatchers.IO) { InputImage.fromFilePath(context, imageUri) })
 
-    /** Come l'altra [readPage], per una pagina già in memoria: le pagine salvate non passano mai da un file in chiaro. */
+    /**
+     * Come l'altra [readPage], per una pagina già in memoria, perché le pagine
+     * salvate non passano mai da un file in chiaro.
+     *
+     * @return le righe con la posizione, in pixel di [bitmap]
+     */
     suspend fun readPage(bitmap: Bitmap): PageText = read(InputImage.fromBitmap(bitmap, 0))
 
+    /**
+     * Passa l'immagine a ML Kit e aspetta il risultato. ML Kit risponde con delle
+     * callback, qui trasformate in una funzione sospesa.
+     *
+     * @return le righe non vuote, con le dimensioni dell'immagine letta
+     */
     private suspend fun read(image: InputImage): PageText =
         suspendCancellableCoroutine { cont ->
             recognizer.process(image)
@@ -57,6 +71,8 @@ class Ocr {
      * La riga con il lato basso del suo riquadro. I quattro angoli arrivano in
      * senso orario dall'alto a sinistra e seguono l'inclinazione della riga; se
      * mancano si usa il riquadro dritto.
+     *
+     * @return la riga, o null se è vuota o ML Kit non dice dove si trova
      */
     private fun toTextLine(line: Text.Line): TextLine? {
         val text = line.text.trim()
@@ -94,8 +110,10 @@ class Ocr {
 
     /**
      * Testo di tutte le pagine, nell'ordine di scansione. Una pagina che non si
-     * legge non ferma le altre e conta in [Pages.failedPages]: "nessun testo" e
-     * "lettura fallita" sono due cose diverse.
+     * legge non ferma le altre e si conta in [Pages.failedPages], perché una
+     * lettura fallita va distinta da una pagina senza testo.
+     *
+     * @return una voce per ogni Uri di [imageUris], nello stesso ordine
      */
     suspend fun readPages(context: Context, imageUris: List<Uri>): Pages {
         val pages = imageUris.map { uri -> runCatchingCancellable { readPage(context, uri) }.getOrNull() }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- English UI text. Same keys as values/strings.xml. -->
+<!-- Testi dell'interfaccia in inglese, con le stesse chiavi di values/strings.xml. -->
 <resources>
     <string name="library_title">Documents</string>
     <string name="library_subtitle">%1$s · %2$s</string>
@@ -226,7 +226,6 @@
     <string name="msg_exported_in">Exported to %1$s</string>
     <string name="msg_export_failed">External copy failed, document saved in the archive</string>
     <string name="msg_permission_lost">Folder permission no longer valid · saved in the archive</string>
-    <string name="msg_document_deleted">Document deleted</string>
     <string name="msg_page_deleted">Page deleted</string>
     <string name="msg_renamed_to">Renamed to %1$s</string>
     <string name="msg_moved_to">Moved to %1$s</string>
@@ -240,9 +239,10 @@
     </plurals>
     <string name="msg_default_folder">Default folder: %1$s</string>
     <string name="msg_save_failed">Save failed: %1$s</string>
+    <string name="save_error_pages">a page can\'t be read or the PDF can\'t be created</string>
     <string name="msg_change_failed">Change not saved · try again</string>
-    <string name="msg_delete_failed">Couldn\'t delete the document</string>
-    <string name="msg_ocr_failed">Text not read: add the fields by hand</string>
+    <string name="msg_delete_failed">Couldn\'t delete</string>
+    <string name="msg_ocr_failed">Text not read · try again from the document menu</string>
     <string name="msg_folder_permission_failed">Folder access not granted</string>
     <string name="msg_folder_access_lost">Default folder no longer accessible · choose where to save</string>
     <plurals name="scan_count">
@@ -267,9 +267,7 @@
     </plurals>
     <string name="rename_file">Rename file</string>
 
-    <!-- Delete confirmation -->
-    <string name="confirm_delete_document_title">Delete document?</string>
-    <string name="confirm_delete_document_body">“%1$s” and all its pages will be deleted. This can\'t be undone.</string>
+    <!-- Conferma eliminazione -->
     <string name="confirm_delete_folder_title">Delete folder?</string>
     <string name="confirm_delete_folder_body_empty">The folder “%1$s” is empty and will be deleted.</string>
     <plurals name="confirm_delete_folder_body">
@@ -279,4 +277,60 @@
     <string name="confirm_purge_title">Remove damaged files?</string>
     <string name="confirm_purge_body">They will be permanently deleted. If you think you can recover them from a phone backup, cancel.</string>
     <string name="confirm_purge_action">Remove</string>
+
+    <!-- Selezione di più documenti -->
+    <string name="select">Select</string>
+    <string name="clear_selection">Clear selection</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="msg_some_pdf_unavailable">Some PDFs are not available</string>
+
+    <!-- Cestino -->
+    <string name="trash">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_hint">Documents stay here for %1$d days, then they are deleted forever.</string>
+    <string name="empty_trash">Empty</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete forever</string>
+    <plurals name="trash_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <plurals name="msg_trashed">
+        <item quantity="one">Document moved to the trash</item>
+        <item quantity="other">%1$d documents moved to the trash</item>
+    </plurals>
+    <string name="msg_restored_to">Restored to %1$s</string>
+    <plurals name="msg_deleted_forever">
+        <item quantity="one">Document deleted forever</item>
+        <item quantity="other">%1$d documents deleted forever</item>
+    </plurals>
+    <plurals name="confirm_trash_title">
+        <item quantity="one">Delete document?</item>
+        <item quantity="other">Delete %1$d documents?</item>
+    </plurals>
+    <plurals name="confirm_trash_body">
+        <item quantity="one">“%1$s” goes to the trash. You can restore it within %2$d days.</item>
+        <item quantity="other">They go to the trash. You can restore them within %2$d days.</item>
+    </plurals>
+    <plurals name="confirm_forever_title">
+        <item quantity="one">Delete forever?</item>
+        <item quantity="other">Delete %1$d documents forever?</item>
+    </plurals>
+    <plurals name="confirm_forever_body">
+        <item quantity="one">“%1$s” and all its pages will be deleted. This can\'t be undone.</item>
+        <item quantity="other">They will be deleted with all their pages. This can\'t be undone.</item>
+    </plurals>
+
+    <!-- Importazione da altre app -->
+    <string name="importing">Preparing the pages…</string>
+    <string name="msg_import_failed">File unreadable or password protected</string>
+    <string name="msg_import_busy">Save or close your open work first, then share again</string>
+    <plurals name="msg_import_skipped">
+        <item quantity="one">%d file not imported</item>
+        <item quantity="other">%d files not imported</item>
+    </plurals>
+    <string name="msg_import_truncated">Only the first %1$d pages were imported</string>
 </resources>

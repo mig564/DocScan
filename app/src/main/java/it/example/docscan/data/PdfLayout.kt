@@ -12,12 +12,11 @@ import kotlin.math.min
 /**
  * Dove vanno immagini e testo nelle pagine del PDF con testo selezionabile.
  *
- * Le regole sono quelle del PDF disegnato da Android ([PdfBuilder] e
- * [A4Composer]): stessa pagina A4, stesse posizioni, stessa scala. Cambia solo
- * come si scrive il file, quindi i due metodi danno pagine identiche alla
- * vista.
+ * Segue le stesse regole del PDF disegnato da Android ([PdfBuilder] e
+ * [A4Composer]) per pagina, posizioni e scala. Cambia solo il modo di
+ * scrivere il file, quindi a vista i due metodi danno pagine identiche.
  *
- * Solo calcoli: si prova sulla JVM.
+ * Contiene solo calcoli, e i test girano sulla JVM.
  */
 object PdfLayout {
 
@@ -26,8 +25,9 @@ object PdfLayout {
     const val A4_LONG = 842f
 
     /**
-     * Quanto sale la linea di base sopra il lato basso del riquadro letto, in
-     * frazioni della sua altezza: lì finiscono le discendenti di g, p, q.
+     * Altezza della linea di base sopra il lato basso del riquadro letto, in
+     * frazioni dell'altezza del riquadro. Sotto la linea di base scendono le
+     * gambe di g, p, q.
      */
     private const val BASELINE_RISE = 0.2f
 
@@ -35,12 +35,13 @@ object PdfLayout {
     private const val WHOLE_LINE_MAX_ANGLE = 1f
 
     /**
-     * Fino a questa inclinazione una riga si scrive una parola alla volta,
+     * Fino a questa inclinazione una riga si scrive una parola alla volta, con
      * ogni parola dritta e messa lungo la riga. Molti programmi che estraggono
-     * il testo (Poppler, quindi anche molti lettori Linux e le ricerche nei
-     * file) spezzano in lettere sparse il testo inclinato di qualche grado,
-     * mentre parole dritte e vicine le ricompongono in una riga. Oltre, la
-     * pagina è ruotata davvero e la riga si scrive intera con il suo angolo.
+     * il testo (Poppler, e quindi molti lettori su Linux e molte ricerche nei
+     * file) spezzano in lettere sparse un testo inclinato di pochi gradi,
+     * mentre ricompongono in una riga parole dritte e vicine. Oltre questa
+     * soglia la pagina è proprio ruotata, e la riga si scrive intera con il
+     * suo angolo.
      */
     private const val WORD_BY_WORD_MAX_ANGLE = 20f
 
@@ -51,9 +52,15 @@ object PdfLayout {
     data class PageFrame(val width: Float, val height: Float, val frame: Frame)
 
     /**
-     * La pagina A4 di un documento: segue l'orientamento dell'immagine, che
-     * entra intera e centrata. Forzare una scansione orizzontale in un A4
+     * La pagina A4 di un documento. Segue l'orientamento dell'immagine, che
+     * entra intera e centrata: una scansione orizzontale dentro un A4
      * verticale sprecherebbe mezzo foglio.
+     *
+     * La scala è la più piccola fra quella che riempie la larghezza e quella che
+     * riempie l'altezza. Una foto di 3000 × 2000 pixel va su una pagina di 842 ×
+     * 595 punti e occupa 842 × 561, con 17 punti bianchi sopra e sotto.
+     *
+     * @return dimensioni della pagina e rettangolo dell'immagine, in punti
      */
     fun documentPage(imageWidth: Int, imageHeight: Int): PageFrame {
         val landscape = imageWidth > imageHeight
@@ -73,8 +80,10 @@ object PdfLayout {
      * FILL: l'immagine copre tutto il riquadro e si ritaglia al centro; la scala
      * non è più garantita.
      *
-     * @param sides dimensioni in pixel di fronte e retro; le facciate oltre la
-     *   seconda non hanno posto sul foglio
+     * @param sides dimensioni in pixel di fronte e retro; dalla terza facciata
+     *   in poi non c'è posto sul foglio
+     * @return un riquadro per ogni facciata, in punti; con FILL anche il
+     *   rettangolo di ritaglio
      */
     fun cardSheet(format: CardFormat, fitMode: FitMode, sides: List<Pair<Int, Int>>): List<Frame> =
         CardSheet.slots(format).zip(sides) { slot, (w, h) ->
@@ -98,6 +107,12 @@ object PdfLayout {
      * Le righe di [text] come testo invisibile sopra l'immagine disegnata in
      * [frame], nel punto e con l'inclinazione da cui sono state lette. Una riga
      * vuota si salta, come una riga che cade fuori dal ritaglio.
+     *
+     * Le coordinate passano dai pixel ai punti e la y si capovolge, perché
+     * l'immagine ha l'origine in alto e il PDF in basso. Il testo si alza un poco
+     * dal lato basso della riga ([BASELINE_RISE]), dove poggiano le lettere.
+     *
+     * @return le righe da scrivere; una riga poco inclinata ne dà una per parola
      */
     fun textRuns(text: PageText, frame: Frame): List<TextRun> {
         if (text.imageWidth <= 0 || text.imageHeight <= 0) return emptyList()
@@ -117,7 +132,7 @@ object PdfLayout {
             if (length <= 0f || height <= 0f) return@mapNotNull null
             if (frame.clip != null && !frame.clip.contains((x0 + x1) / 2f, (y0 + y1) / 2f)) return@mapNotNull null
 
-            // Direzione della riga e, perpendicolare, il suo verso l'alto.
+            // Direzione della riga, e la perpendicolare che punta verso l'alto.
             val ux = (x1 - x0) / length
             val uy = (y1 - y0) / length
             val baseX = x0 - uy * height * BASELINE_RISE
@@ -132,9 +147,18 @@ object PdfLayout {
     }
 
     /**
-     * Una riga inclinata scritta una parola alla volta: ogni parola dritta,
-     * nel punto della riga in cui cade. La posizione di ogni parola segue la
+     * Una riga inclinata scritta una parola alla volta, ognuna dritta e nel
+     * punto della riga in cui cade. La posizione di ogni parola segue la
      * larghezza dei caratteri che la precedono, scalata sulla lunghezza letta.
+     *
+     * @param line il testo della riga
+     * @param baseX inizio della linea di base, in punti
+     * @param baseY inizio della linea di base, in punti
+     * @param ux direzione della riga in orizzontale, da -1 a 1
+     * @param uy direzione della riga in verticale, da -1 a 1
+     * @param length lunghezza della riga, in punti
+     * @param size corpo del carattere, in punti
+     * @return un elemento per parola, tutti con inclinazione zero
      */
     private fun wordByWord(
         line: String,
@@ -148,6 +172,7 @@ object PdfLayout {
         val natural = PdfWriter.helveticaWidth(PdfWriter.winAnsi(line)).toFloat()
         if (natural <= 0f) return emptyList()
         return Regex("""\S+""").findAll(line).map { word ->
+            // Larghezza del testo prima della parola, riportata alla lunghezza vera.
             val start = PdfWriter.helveticaWidth(PdfWriter.winAnsi(line.substring(0, word.range.first))) / natural * length
             val width = PdfWriter.helveticaWidth(PdfWriter.winAnsi(word.value)) / natural * length
             TextRun(word.value, baseX + ux * start, baseY + uy * start, 0f, width, size)

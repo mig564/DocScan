@@ -6,13 +6,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 
 /**
- * Le proprietà calcolate del modello.
+ * Proprietà calcolate del modello e contenuto dei metadati su disco.
  *
- * Decidono se un documento si conta in pagine o in fogli, e cosa finisce
- * nei metadati su disco.
+ * Decidono se un documento si conta in pagine o in fogli, e quali dati
+ * vengono salvati.
  */
 class DocumentRecordTest {
 
@@ -30,8 +31,8 @@ class DocumentRecordTest {
 
     @Test
     fun `una tessera a due facciate e un foglio solo`() {
-        // Fronte e retro sono due immagini ma un A4 stampato: chiamarle
-        // "2 pagine" descriverebbe la scansione invece del risultato.
+        // Fronte e retro sono due foto ma si stampano su un solo A4: "2 pagine"
+        // descriverebbe la scansione e non il foglio che ne esce.
         val tessera = record(
             scanMode = ScanMode.CARD,
             pageFiles = listOf("a.p0.enc", "a.p1.enc"),
@@ -48,15 +49,15 @@ class DocumentRecordTest {
 
     @Test
     fun `il nome del file dei metadati deriva dall'id`() {
-        // Serve a purgeUnreadable, che ricava i blob collegati dal prefisso:
-        // cambiare questo schema lascerebbe file orfani non cancellabili.
+        // purgeUnreadable trova i file di un documento dal prefisso dell'id.
+        // Con un altro schema resterebbero file orfani che nessuno cancella.
         assertEquals("abc-123.meta.enc", record(id = "abc-123").metaFile)
     }
 
     @Test
     fun `solo le modalita a due facciate compongono un A4`() {
-        // isSheet si appoggia qui: se una modalità prendesse un formato per
-        // sbaglio, i suoi PDF cambierebbero geometria senza altri sintomi.
+        // isSheet dipende da questo. Una modalità con un formato assegnato per
+        // sbaglio produrrebbe PDF con un'altra geometria, senza altri segnali.
         assertNull(ScanMode.DOCUMENT.format)
         assertEquals(CardFormat.ID_1, ScanMode.CARD.format)
         assertEquals(CardFormat.ID_3, ScanMode.PASSPORT.format)
@@ -78,14 +79,27 @@ class DocumentRecordTest {
 
     // ------------------------------------------------- Metadati su disco
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json { encodeDefaults = true }
 
     @Test
-    fun `i metadati con i campi estratti si leggono ancora`() {
-        val old = """{"id":"a","title":"Bolletta","folderId":"f","createdAtEpochMs":1,""" +
-            """"fields":[{"label":"field_total","value":"€ 84,20"},{"label":"field_iban","value":"IT60"}]}"""
-        val record = json.decodeFromString<DocumentRecord>(old)
-        assertEquals("Bolletta", record.title)
-        assertFalse(json.encodeToString(record).contains("field_total"))
+    fun `un documento salvato prima del cestino si legge e non è nel cestino`() {
+        val old = """{"id":"1","title":"Bolletta","folderId":"documenti","createdAtEpochMs":0}"""
+        assertNull(json.decodeFromString<DocumentRecord>(old).deletedAtEpochMs)
+    }
+
+    @Test
+    fun `nei metadati su disco non finiscono i campi estratti`() {
+        // Codice fiscale, IBAN e totali trovati dall'OCR restano in memoria.
+        // Chi aggiunge un campo ai metadati deve aggiornare questo elenco, e
+        // decidere apposta che cosa si salva.
+        val keys = json.parseToJsonElement(json.encodeToString(record())).jsonObject.keys
+        assertEquals(
+            setOf(
+                "id", "title", "folderId", "createdAtEpochMs", "kind", "pageFiles", "pdfFile",
+                "searchText", "scanMode", "fitMode", "textRead", "modifiedAtEpochMs", "pdfHasText",
+                "deletedAtEpochMs",
+            ),
+            keys,
+        )
     }
 }

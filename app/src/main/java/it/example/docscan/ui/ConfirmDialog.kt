@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.example.docscan.R
+import it.example.docscan.data.ArchiveRules
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerContainer
 import it.example.docscan.ui.theme.DangerText
@@ -33,8 +34,8 @@ import it.example.docscan.ui.theme.TextSubtitle
  * Dialogo di conferma per un'azione distruttiva.
  *
  * Il pulsante di conferma usa il rosso dell'eliminazione, l'unico rosso
- * dell'interfaccia, e sta a destra come la conferma negli altri dialoghi. Toccare
- * fuori o premere indietro annulla: nel dubbio non si cancella nulla.
+ * dell'interfaccia, e sta a destra come negli altri dialoghi. Un tocco fuori o
+ * il tasto indietro annullano, così nel dubbio non si cancella nulla.
  */
 @Composable
 fun ConfirmDialog(
@@ -85,9 +86,19 @@ fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val (title, message, confirm) = when (request) {
-        is DeleteRequest.Document -> Triple(
-            stringResource(R.string.confirm_delete_document_title),
-            stringResource(R.string.confirm_delete_document_body, request.record.title),
+        is DeleteRequest.Documents -> Triple(
+            pluralStringResource(R.plurals.confirm_trash_title, request.records.size, request.records.size),
+            pluralStringResource(
+                R.plurals.confirm_trash_body,
+                request.records.size,
+                request.records.first().title,
+                ArchiveRules.TRASH_DAYS,
+            ),
+            stringResource(R.string.delete),
+        )
+        is DeleteRequest.Forever -> Triple(
+            pluralStringResource(R.plurals.confirm_forever_title, request.records.size, request.records.size),
+            pluralStringResource(R.plurals.confirm_forever_body, request.records.size, request.records.first().title),
             stringResource(R.string.delete),
         )
         is DeleteRequest.Folder -> Triple(

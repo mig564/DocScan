@@ -11,9 +11,9 @@ enum class Recovery { KEEP_NEW_DELETE_OLD, KEEP_OLD_DELETE_NEW }
  * Diario di una modifica pagine in corso, scritto cifrato in
  * `<id>.modifica.enc` prima di toccare l'archivio e cancellato alla fine.
  *
- * Se l'app si ferma a metà, all'avvio successivo dice quali file sono nati
- * con la modifica e quali andavano sostituiti: i metadati del documento
- * decidono quale delle due versioni è quella vera.
+ * Se l'app si ferma a metà, al riavvio il diario dice quali file ha creato la
+ * modifica e quali doveva sostituire. Quale dei due gruppi tenere lo
+ * decidono i metadati del documento.
  *
  * @param newFiles pagine e PDF scritti dalla modifica: mai vuoto, perché il
  *   PDF è sempre nuovo, e senza file in comune con [oldFiles]
@@ -32,13 +32,17 @@ data class EditJournal(
     }
 
     /**
-     * Versione da tenere, dati i file citati ora dai metadati (pagine e PDF).
-     * Basta un file nuovo citato: i metadati nuovi sono stati scritti.
+     * Quale gruppo di file tenere, dati i file che i metadati citano adesso
+     * (pagine e PDF). Se ne citano anche uno solo nuovo, i metadati nuovi sono
+     * già stati scritti.
+     *
+     * @return quale gruppo tenere e quale cancellare
      */
     fun recovery(currentFiles: List<String>): Recovery =
         if (newFiles.any { it in currentFiles }) Recovery.KEEP_NEW_DELETE_OLD
         else Recovery.KEEP_OLD_DELETE_NEW
 
+    /** Il diario in JSON, da cifrare e salvare. */
     fun encode(): ByteArray = json.encodeToString(this).toByteArray()
 
     companion object {

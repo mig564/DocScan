@@ -23,8 +23,10 @@ import it.example.docscan.data.ThemeMode
 /**
  * Schema Material per l'accento scelto, chiaro o scuro.
  *
- * Si costruisce al volo invece di tenere otto costanti (quattro accenti per
- * due temi): l'utente cambia colore di rado, non a ogni fotogramma.
+ * Si costruisce quando serve invece di tenere otto costanti (quattro accenti
+ * per due temi), perché l'utente cambia colore di rado.
+ *
+ * @return i colori che usano i componenti Material
  */
 private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
     val t = tonesFor(accent, dark)
@@ -69,9 +71,8 @@ private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
     }
 }
 
-// Roboto è il font di sistema Android, non serve impacchettarlo. Il monospazio
-// (FontFamily.Monospace, anche lui di sistema) si usa solo per i valori che sono
-// codici: codice fiscale, IBAN, partita IVA, numero documento.
+// Il carattere è Roboto, quello di sistema di Android, quindi non va incluso
+// nell'APK. Qui si fissano solo i corpi e i pesi.
 private val DocScanTypography = Typography(
     headlineMedium = TextStyle(fontSize = TextDisplay, fontWeight = FontWeight.Normal),
     titleLarge = TextStyle(fontSize = TextTitle, fontWeight = FontWeight.Normal),
@@ -102,8 +103,8 @@ fun DocScanTheme(
     }
 
     // Senza questo, in tema scuro le icone di sistema restano scure su fondo
-    // scuro (e viceversa): l'ora e la batteria spariscono. Va impostato in modo
-    // dinamico, perché il tema può cambiare senza riavviare l'Activity.
+    // scuro (e viceversa), e ora e batteria non si vedono. Si imposta a ogni
+    // cambio di tema, perché il tema può cambiare senza riavviare l'Activity.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

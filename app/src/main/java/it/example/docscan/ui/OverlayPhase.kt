@@ -10,20 +10,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 
 /**
- * Apertura e chiusura animate per un sovrapposto che il chiamante mostra con un
- * `if`.
+ * Apertura e chiusura animate per un pannello o dialogo che il chiamante
+ * mostra con un `if`.
  *
- * Il problema che risolve è sempre lo stesso: chi ci mette nella composizione lo
- * fa con una condizione, e quando quella condizione si spegne il sovrapposto
- * sparisce all'istante. Avvisare il chiamante appena si tocca "chiudi"
- * significa quindi non avere il tempo di animare l'uscita.
+ * Il chiamante mette il pannello nella composizione con una condizione, e
+ * quando la condizione diventa falsa il pannello sparisce all'istante. Se lo
+ * si avvisasse appena l'utente tocca "chiudi", non ci sarebbe tempo per
+ * animare l'uscita.
  *
- * Qui la chiusura è in due tempi: [close] spegne l'animazione, e solo quando è
- * finita davvero si avvisa il chiamante, che a quel punto può togliere tutto
- * dalla composizione senza che si veda un salto.
+ * Per questo la chiusura avviene in due tempi: [close] avvia l'animazione di
+ * uscita, e solo quando è finita si avvisa il chiamante, che può togliere
+ * tutto dalla composizione senza salti.
  *
- * [state] va passato a un `AnimatedVisibility(visibleState = ...)`, che è quello
- * che fa sapere alla fase quando l'animazione è conclusa.
+ * [state] va passato a un `AnimatedVisibility(visibleState = ...)`, che
+ * segnala quando l'animazione è conclusa.
  */
 class OverlayPhase internal constructor(val state: MutableTransitionState<Boolean>) {
     /** Avvia l'uscita. Il chiamante viene avvisato quando è finita. */
@@ -40,20 +40,20 @@ class OverlayPhase internal constructor(val state: MutableTransitionState<Boolea
 fun rememberOverlayPhase(onClosed: () -> Unit): OverlayPhase {
     val phase = remember { OverlayPhase(MutableTransitionState(false)) }
 
-    // Al primo fotogramma siamo già nella composizione, quindi l'entrata parte
-    // da chiuso e si accende subito dopo: senza questo non ci sarebbe niente da
-    // animare, perché lo stato sarebbe già quello finale.
+    // Al primo fotogramma il pannello è già nella composizione. Lo stato parte
+    // da chiuso e si apre subito dopo, altrimenti sarebbe già quello finale e
+    // non ci sarebbe niente da animare.
     LaunchedEffect(Unit) { phase.state.targetState = true }
 
-    // Il chiamante può cambiare fra una composizione e l'altra; ci serve quello
-    // buono al momento in cui l'uscita finisce, non quello di quando la fase è
-    // stata creata.
+    // La callback può cambiare fra una composizione e l'altra. Serve quella
+    // valida quando l'uscita finisce, che può essere diversa da quella
+    // ricevuta alla creazione.
     val notify by rememberUpdatedState(onClosed)
 
-    // L'avviso va dato solo dopo che il sovrapposto è stato visto almeno una
+    // L'avviso si dà solo dopo che il pannello è stato visibile almeno una
     // volta. Al primo fotogramma stato corrente e obiettivo sono entrambi
-    // falsi, che è indistinguibile da "uscita conclusa": senza questa guardia
-    // il sovrapposto si chiuderebbe da solo appena aperto.
+    // falsi, proprio come a uscita conclusa: senza questo controllo il
+    // pannello si chiuderebbe da solo appena aperto.
     var everShown by remember { mutableStateOf(false) }
     LaunchedEffect(phase.state.currentState) {
         if (phase.state.currentState) everShown = true

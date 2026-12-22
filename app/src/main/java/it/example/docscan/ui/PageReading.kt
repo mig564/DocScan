@@ -7,7 +7,7 @@ import it.example.docscan.ocr.PageText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Larghezza a cui si rilegge una pagina salvata: abbondante per l'OCR, leggera in memoria. */
+/** Larghezza a cui si rilegge una pagina salvata: sufficiente per l'OCR e leggera in memoria. */
 private const val OCR_WIDTH = 2000
 
 /**

@@ -66,14 +66,14 @@ internal fun ExportSheet(
     BottomSheet(
         onDismiss = onDismiss,
         dismissible = stage != ExportStage.BUSY,
-        // Dalla scelta della cartella il back torna alle destinazioni invece di
-        // chiudere: è un passo dentro il pannello, non un'uscita, e infatti non
-        // ha bisogno di animazione perché il pannello resta dov'è.
+        // Dalla scelta della cartella il tasto indietro torna alle
+        // destinazioni senza chiudere il pannello. È un passo interno, quindi
+        // non serve animazione: il pannello resta dov'è.
         onBack = if (stage == ExportStage.FOLDERS) onBackToDestinations else null,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
-        // Altezza minima comune alle tre fasi, così il pannello non salta
-        // passando da "dove salvo" a "quale cartella" a "sto salvando".
+        // Le tre fasi hanno la stessa altezza minima, così il pannello non salta
+        // passando dalla destinazione alla cartella al salvataggio.
         Column(Modifier.heightIn(min = 248.dp)) {
             when (stage) {
                 ExportStage.DESTINATIONS -> {

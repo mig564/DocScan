@@ -12,9 +12,9 @@ import kotlin.math.min
 /**
  * Costruisce il PDF dalle pagine acquisite.
  *
- * ML Kit ne fornisce già uno, ma descrive la sessione com'era: appena l'utente
- * elimina o aggiunge pagine non corrisponde più. Generarlo al salvataggio evita
- * che i due divergano.
+ * ML Kit restituisce anche un suo PDF, ma rispecchia la sessione di
+ * scansione e non tiene conto delle pagine tolte o aggiunte dopo. Per questo
+ * il PDF si genera al salvataggio, dalle pagine definitive.
  */
 object PdfBuilder {
 
@@ -28,12 +28,13 @@ object PdfBuilder {
     /**
      * Genera il PDF, una pagina per immagine.
      *
-     * Ogni pagina prende le dimensioni della propria immagine: un documento con
-     * pagine ruotate in modo diverso resta corretto senza doverle uniformare.
+     * Ogni pagina prende le dimensioni della propria immagine, così un
+     * documento con pagine orientate in modo diverso resta corretto.
      * Le immagini si decodificano ridotte una alla volta e si liberano subito,
      * perché dieci pagine a piena risoluzione non starebbero in memoria insieme.
      *
-     * @return i byte del PDF, o null se nessuna pagina è leggibile
+     * @return i byte del PDF, o null se non ci sono pagine o se anche una sola
+     *   non si legge: un PDF con una pagina in meno sembrerebbe completo
      */
     suspend fun build(context: Context, pageUris: List<Uri>): ByteArray? =
         withContext(Dispatchers.IO) {
@@ -42,11 +43,10 @@ object PdfBuilder {
             try {
                 var pageNumber = 1
                 for (uri in pageUris) {
-                    val bmp = Images.decodeSampled(context, uri, RENDER_WIDTH) ?: continue
+                    val bmp = Images.decodeSampled(context, uri, RENDER_WIDTH) ?: return@withContext null
 
-                    // La pagina segue l'orientamento dell'immagine: forzare una
-                    // scansione orizzontale in un A4 verticale sprecherebbe
-                    // mezzo foglio.
+                    // La pagina segue l'orientamento dell'immagine. Una scansione
+                    // orizzontale dentro un A4 verticale sprecherebbe mezzo foglio.
                     val landscape = bmp.width > bmp.height
                     val pw = if (landscape) A4_LONG else A4_SHORT
                     val ph = if (landscape) A4_SHORT else A4_LONG
@@ -65,7 +65,6 @@ object PdfBuilder {
                     bmp.recycle()
                     pageNumber++
                 }
-                if (pageNumber == 1) return@withContext null
                 ByteArrayOutputStream().use { out ->
                     doc.writeTo(out)
                     out.toByteArray()

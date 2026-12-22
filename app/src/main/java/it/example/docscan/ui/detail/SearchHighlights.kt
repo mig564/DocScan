@@ -16,11 +16,13 @@ data class PageHighlights(val imageWidth: Int, val quads: List<Quad>, val curren
 /**
  * I riquadri dei risultati di ricerca, raggruppati per pagina.
  *
- * Un risultato su una pagina o una riga che non c'è si salta; l'indice del
- * risultato attuale si calcola sui riquadri davvero disegnati, così resta
- * quello giusto.
+ * Un risultato su una pagina o una riga inesistente si salta. L'indice del
+ * risultato attuale si calcola sui riquadri disegnati, così resta giusto.
  *
  * @param current indice in [hits] del risultato attuale
+ * @param texts il testo delle pagine, o null se il documento non ha le posizioni
+ * @return i riquadri per numero di pagina, da 0; una pagina senza risultati non
+ *   compare
  */
 fun searchHighlights(texts: List<PageText?>?, hits: List<SearchHit>, current: Int): Map<Int, PageHighlights> {
     if (texts == null) return emptyMap()

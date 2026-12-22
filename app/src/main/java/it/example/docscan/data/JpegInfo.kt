@@ -7,11 +7,11 @@ package it.example.docscan.data
  * Legge solo l'intestazione, senza decodificare l'immagine.
  *
  * @property components 1 per il grigio, 3 per il colore, 4 per il CMYK
- * @property pdfCompatible vero se il PDF lo può contenere senza ricomprimerlo:
- *   compressione di base, estesa o progressiva (le sole che il filtro DCTDecode
- *   conosce), in grigio o a colori
- * @property orientation il valore EXIF: 1 è dritto, gli altri chiedono una
- *   rotazione che il PDF non applicherebbe
+ * @property pdfCompatible vero se il PDF lo può contenere senza ricomprimerlo,
+ *   cioè se è in grigio o a colori con compressione di base, estesa o
+ *   progressiva (le sole che il filtro DCTDecode conosce)
+ * @property orientation il valore EXIF; 1 vuol dire dritto, gli altri chiedono
+ *   una rotazione che il PDF non applicherebbe
  */
 data class JpegInfo(
     val width: Int,
@@ -24,6 +24,14 @@ data class JpegInfo(
         /** L'intestazione di [bytes], o null se non è un JPEG leggibile. */
         fun read(bytes: ByteArray): JpegInfo? = runCatching { parse(bytes) }.getOrNull()
 
+        /**
+         * Scorre i segmenti del JPEG uno dopo l'altro. Dal segmento EXIF prende
+         * l'orientamento, dal primo SOF dimensioni e canali, e lì si ferma perché
+         * il resto non serve.
+         *
+         * @return le informazioni, o null se i segmenti non sono in ordine o
+         *   manca il SOF
+         */
         private fun parse(bytes: ByteArray): JpegInfo? {
             if (bytes.size < 4 || u8(bytes, 0) != 0xFF || u8(bytes, 1) != 0xD8) return null
             var orientation = 1
@@ -63,10 +71,22 @@ data class JpegInfo(
             return null
         }
 
-        /** I marcatori SOF: da C0 a CF, tranne le tabelle (C4, CC) e il riservato C8. */
+        /**
+         * Vero se [marker] apre un SOF, il segmento con le dimensioni
+         * dell'immagine. Sono i codici da C0 a CF, tranne le tabelle (C4, CC) e
+         * il riservato C8.
+         */
         private fun isStartOfFrame(marker: Int) = marker in 0xC0..0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC
 
-        /** Il tag Orientation dal primo IFD di un segmento APP1 "Exif", se c'è. */
+        /**
+         * Cerca l'orientamento in un segmento EXIF. Controlla la firma "Exif",
+         * legge in che ordine sono scritti i byte e scorre le voci della prima
+         * tabella fino al tag 0x0112.
+         *
+         * @param start inizio del segmento in [bytes]
+         * @param length lunghezza del segmento
+         * @return il valore del tag, di norma da 1 a 8, o null se non c'è
+         */
         private fun exifOrientation(bytes: ByteArray, start: Int, length: Int): Int? {
             val end = start + length
             if (length < 14) return null
@@ -89,11 +109,21 @@ data class JpegInfo(
             return null
         }
 
+        /** Il byte in posizione [i] come numero da 0 a 255. */
         private fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
 
+        /**
+         * Il numero di due byte che comincia in [i].
+         *
+         * @param bigEndian vero se il byte più significativo viene per primo
+         */
         private fun u16(b: ByteArray, i: Int, bigEndian: Boolean) =
             if (bigEndian) (u8(b, i) shl 8) or u8(b, i + 1) else (u8(b, i + 1) shl 8) or u8(b, i)
 
+        /**
+         * Il numero di quattro byte che comincia in [i], con lo stesso ordine di
+         * [u16].
+         */
         private fun u32(b: ByteArray, i: Int, bigEndian: Boolean) =
             if (bigEndian) (u16(b, i, true) shl 16) or u16(b, i + 2, true)
             else (u16(b, i + 2, false) shl 16) or u16(b, i, false)

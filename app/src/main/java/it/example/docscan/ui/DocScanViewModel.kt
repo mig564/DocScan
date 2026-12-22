@@ -3,6 +3,7 @@ package it.example.docscan.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import it.example.docscan.data.DocumentImporter
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.SettingsStore
@@ -36,7 +37,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsController(ctx, SettingsStore(app))
     val library = LibraryController(ctx)
     val documents = DocumentController(ctx, library, ocr)
-    val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir), settings::clearDefaultFolder)
+    val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir), DocumentImporter(app), settings::clearDefaultFolder)
     val pages = PageEditController(ctx, library, ocr, ScanCache(app.cacheDir))
 
     init {
@@ -52,13 +53,13 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     private val lockPolicy = LockPolicy()
 
-    /** Sta per aprirsi una schermata di sistema chiesta dall'app: vedi [LockPolicy]. */
+    /** Sta per aprirsi una schermata di sistema chiesta dall'app (vedi [LockPolicy]). */
     fun expectExternalReturn() = lockPolicy.expectExternalReturn()
 
     /** L'app è passata in background. [now] in millisecondi monotoni. */
     fun onAppHidden(now: Long) = lockPolicy.onLeave(now)
 
-    /** L'app è di nuovo attiva: vedi [LockPolicy.onResume]. */
+    /** L'app è di nuovo attiva (vedi [LockPolicy.onResume]). */
     fun onAppResumed() = lockPolicy.onResume()
 
     /** L'app è tornata in primo piano: si blocca se la regola lo chiede. */
@@ -71,27 +72,29 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Tasto indietro: chiude prima il livello più interno. Il pannello di
-     * salvataggio torna indietro un passo alla volta e durante il salvataggio
-     * non si chiude; la ricerca si azzera prima di lasciare la libreria; da un
+     * salvataggio torna indietro di un passo alla volta e non si chiude mentre
+     * salva. La selezione si annulla prima di lasciare la schermata. La ricerca si azzera prima di uscire dalla libreria. Da un
      * documento aperto in una cartella si torna alla cartella.
      */
     fun goBack() {
         val s = _state.value
         val d = s.dialogs
         when {
+            s.scan.importing -> scan.cancelImport()
             s.pageEdit?.confirmDiscard == true -> pages.cancelDiscard()
             s.screen == Screen.PAGE_EDIT -> pages.close()
             d.confirmingDelete != null -> cancelDelete()
             d.renaming != null -> documents.cancelRename()
             d.renamingFolder != null -> library.cancelFolderRename()
             d.creatingFolder -> library.cancelFolderCreate()
-            d.movingDoc != null -> documents.cancelMove()
+            d.moving.isNotEmpty() -> documents.cancelMove()
             d.actionsFor != null -> documents.hideActions()
             d.showSettings -> settings.closeSettings()
             s.scan.exportStage == ExportStage.BUSY -> Unit
             s.scan.exportStage == ExportStage.FOLDERS -> scan.backToDestinations()
             s.scan.exportStage != ExportStage.CLOSED -> scan.closeExport()
             s.scan.showModes -> scan.closeScanModes()
+            s.library.selected.isNotEmpty() -> library.clearSelection()
             s.screen == Screen.LIBRARY && s.library.query.isNotBlank() -> library.setQuery("")
             s.screen == Screen.DETAIL && s.library.openFolder != null -> _state.update {
                 it.copy(screen = Screen.FOLDER, library = it.library.copy(openDoc = null))
@@ -103,7 +106,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Torna alla libreria chiudendo cartella e documento. Una scansione in
-     * revisione si scarta, con le sue pagine; durante il salvataggio non
+     * revisione si scarta con le sue pagine. Durante il salvataggio non
      * succede nulla, perché il salvataggio sta ancora leggendo quelle pagine.
      */
     fun backToLibrary() {
@@ -114,6 +117,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Chiude il dialogo di conferma senza eliminare nulla. */
     fun cancelDelete() = ctx.updateDialogs { copy(confirmingDelete = null) }
 
     /** Esegue l'eliminazione confermata nel dialogo. */
@@ -121,23 +125,31 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         val request = _state.value.dialogs.confirmingDelete ?: return
         cancelDelete()
         when (request) {
-            is DeleteRequest.Document -> documents.deleteDocument(request.record)
+            is DeleteRequest.Documents -> documents.trashDocuments(request.records)
+            is DeleteRequest.Forever -> documents.deleteForever(request.records)
             is DeleteRequest.Folder -> library.deleteFolder(request.folder)
             is DeleteRequest.Unreadable -> library.purgeUnreadable(request.files)
         }
     }
 
+    /** Toglie il messaggio dallo stato, dopo che è stato mostrato. */
     fun consumeToast() = _state.update { it.copy(toast = null) }
 
-    fun consumeShare() = _state.update { it.copy(pendingShareUri = null) }
+    /**
+     * Toglie le Uri da condividere, così il selettore non si riapre a ogni
+     * ricomposizione.
+     */
+    fun consumeShare() = _state.update { it.copy(pendingShareUris = emptyList()) }
 
+    /** Come [consumeShare], per "Apri con…". */
     fun consumeOpen() = _state.update { it.copy(pendingOpenUri = null) }
 
     /**
      * Cancella i PDF decifrati per condividere o aprire con un'altra app.
-     * L'Activity la chiama all'avvio, cambiando schermata o documento e quando
-     * l'app si blocca. Non al rientro: chi condivide o firma passa spesso
-     * avanti e indietro, e l'altra app può leggere il file anche più tardi.
+     * L'Activity la chiama all'avvio, quando cambia schermata o documento e
+     * quando l'app si blocca. Al rientro in primo piano no: chi condivide o
+     * firma passa spesso da un'app all'altra, e l'altra app può leggere il
+     * file anche più tardi.
      */
     fun clearShareCache() = ctx.repo.clearShareCache()
 
