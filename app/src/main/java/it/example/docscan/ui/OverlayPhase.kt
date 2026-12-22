@@ -10,32 +10,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 
 /**
- * Apertura e chiusura animate per un pannello o dialogo che il chiamante
- * mostra con un `if`.
+ * Apertura e chiusura animate per un pannello che il chiamante mostra con un `if`.
+ * [close] avvia l'uscita e il chiamante viene avvisato quando è finita, altrimenti
+ * il pannello sparirebbe di colpo.
  *
- * Il chiamante mette il pannello nella composizione con una condizione, e
- * quando la condizione diventa falsa il pannello sparisce all'istante. Se lo
- * si avvisasse appena l'utente tocca "chiudi", non ci sarebbe tempo per
- * animare l'uscita.
- *
- * Per questo la chiusura avviene in due tempi: [close] avvia l'animazione di
- * uscita, e solo quando è finita si avvisa il chiamante, che può togliere
- * tutto dalla composizione senza salti.
- *
- * [state] va passato a un `AnimatedVisibility(visibleState = ...)`, che
- * segnala quando l'animazione è conclusa.
+ * [state] va passato a un `AnimatedVisibility(visibleState = ...)`.
  */
 class OverlayPhase internal constructor(val state: MutableTransitionState<Boolean>) {
-    /** Avvia l'uscita. Il chiamante viene avvisato quando è finita. */
     fun close() {
         state.targetState = false
     }
 }
 
-/**
- * Crea una [OverlayPhase] che si apre al primo fotogramma e chiama [onClosed]
- * quando l'uscita è terminata.
- */
+/** [onClosed] si chiama a uscita terminata. */
 @Composable
 fun rememberOverlayPhase(onClosed: () -> Unit): OverlayPhase {
     val phase = remember { OverlayPhase(MutableTransitionState(false)) }
@@ -45,9 +32,7 @@ fun rememberOverlayPhase(onClosed: () -> Unit): OverlayPhase {
     // non ci sarebbe niente da animare.
     LaunchedEffect(Unit) { phase.state.targetState = true }
 
-    // La callback può cambiare fra una composizione e l'altra. Serve quella
-    // valida quando l'uscita finisce, che può essere diversa da quella
-    // ricevuta alla creazione.
+    // La callback può cambiare fra una composizione e l'altra: serve l'ultima.
     val notify by rememberUpdatedState(onClosed)
 
     // L'avviso si dà solo dopo che il pannello è stato visibile almeno una

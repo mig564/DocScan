@@ -11,19 +11,8 @@ import it.example.docscan.data.withLanguage
 /**
  * Applica la lingua scelta a tutto ciò che sta dentro.
  *
- * Costruisce un Context con la lingua richiesta e lo mette al posto di quello
- * corrente. `stringResource` legge da lì, quindi ogni testo cambia lingua
- * senza che le schermate debbano saperlo.
- *
- * Con [AppLanguage.SYSTEM] fornisce il Context di partenza, quindi non cambia
- * niente, ma passa dallo stesso punto del codice.
- *
- * `content()` si chiama in un solo punto per tutte le lingue. Con due
- * chiamate (una dentro il provider e una fuori per "Sistema") Compose le
- * tratterebbe come due posizioni diverse nell'albero: al cambio di lingua
- * ricostruirebbe tutto il sottoalbero e perderebbe ogni `remember`
- * (scorrimento, testo nella ricerca, animazioni). Così cambia solo il valore
- * fornito.
+ * `content()` si chiama in un solo punto per tutte le lingue: con due chiamate, al
+ * cambio di lingua Compose ricostruirebbe tutto e perderebbe ogni `remember`.
  */
 @Composable
 fun WithLanguage(language: AppLanguage, content: @Composable () -> Unit) {

@@ -3,14 +3,9 @@ package it.example.docscan.data
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Come `runCatching`, ma lascia passare l'annullamento delle coroutine.
- *
- * `runCatching` cattura anche `CancellationException`: dentro una coroutine
- * annullata il lavoro proseguirebbe come se niente fosse. Va usata al posto di
- * `runCatching` ogni volta che il blocco chiama funzioni sospese.
- *
- * @return il risultato di [block], o l'eccezione che ha sollevato
- * @throws CancellationException se la coroutine è stata annullata
+ * Come `runCatching`, ma lascia passare l'annullamento delle coroutine. Va usata
+ * quando il blocco chiama funzioni sospese: con `runCatching` una coroutine
+ * annullata proseguirebbe come se niente fosse.
  */
 inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
     try {

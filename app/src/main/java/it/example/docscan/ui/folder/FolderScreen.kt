@@ -64,11 +64,6 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
-/**
- * Contenuto di una cartella, una riga per documento. Nella libreria le carte
- * scorrono in orizzontale per una vista d'insieme; qui l'elenco serve a
- * scorrere e confrontare.
- */
 @Composable
 fun FolderScreen(
     folder: DocFolder,
@@ -80,7 +75,6 @@ fun FolderScreen(
     onToggleDirection: () -> Unit,
     onOpenDocument: (DocumentRecord) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
-    /** Id dei documenti selezionati; nessuno fuori dalla selezione. */
     selected: Set<String>,
     onToggleSelected: (DocumentRecord) -> Unit,
     selectionActions: SelectionActions,
@@ -125,9 +119,6 @@ fun FolderScreen(
     }
 }
 
-// ------------------------------------------------------------------- Parti
-
-/** Barra con nome della cartella e numero di documenti. */
 @Composable
 private fun TopBar(folder: DocFolder, count: Int, onBack: () -> Unit) {
     Row(
@@ -155,7 +146,6 @@ private fun TopBar(folder: DocFolder, count: Int, onBack: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
 }
 
-/** Criterio di ordinamento e verso. */
 @Composable
 private fun SortBar(
     field: SortField,
@@ -175,8 +165,6 @@ private fun SortBar(
 
         Spacer(Modifier.weight(1f))
 
-        // Una sola freccia che si inverte mostra insieme il verso attuale e
-        // l'azione successiva, nella metà dello spazio di due pulsanti.
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -197,7 +185,6 @@ private fun SortBar(
     }
 }
 
-/** Pillola selezionabile del criterio. */
 @Composable
 private fun SortPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
@@ -221,12 +208,7 @@ private fun SortPill(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Una riga: miniatura, titolo, data e menu. Durante la selezione al posto del
- * menu c'è il segno di spunta.
- *
- * @param selected se è selezionato, o null fuori dalla selezione
- */
+/** [selected] è null fuori dalla selezione. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DocumentRow(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {

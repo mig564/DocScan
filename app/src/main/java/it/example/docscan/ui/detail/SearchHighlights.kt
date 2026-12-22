@@ -6,23 +6,14 @@ import it.example.docscan.ocr.Quad
 import it.example.docscan.ocr.SearchHit
 
 /**
- * Riquadri da evidenziare su una pagina, nelle coordinate dell'immagine letta.
- *
- * @param imageWidth larghezza dell'immagine a cui si riferiscono i riquadri
- * @param current indice in [quads] del risultato attuale, disegnato più marcato
+ * [quads] sono nelle coordinate dell'immagine letta, larga [imageWidth]; [current]
+ * è l'indice del risultato attuale.
  */
 data class PageHighlights(val imageWidth: Int, val quads: List<Quad>, val current: Int?)
 
 /**
- * I riquadri dei risultati di ricerca, raggruppati per pagina.
- *
- * Un risultato su una pagina o una riga inesistente si salta. L'indice del
- * risultato attuale si calcola sui riquadri disegnati, così resta giusto.
- *
- * @param current indice in [hits] del risultato attuale
- * @param texts il testo delle pagine, o null se il documento non ha le posizioni
- * @return i riquadri per numero di pagina, da 0; una pagina senza risultati non
- *   compare
+ * I riquadri dei risultati, raggruppati per pagina. Un risultato su una pagina o
+ * una riga inesistente si salta.
  */
 fun searchHighlights(texts: List<PageText?>?, hits: List<SearchHit>, current: Int): Map<Int, PageHighlights> {
     if (texts == null) return emptyMap()

@@ -31,7 +31,6 @@ import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceStrong
-import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextBody
@@ -61,12 +60,6 @@ fun LockScreen(onUnlock: () -> Unit) {
             fontSize = TextSubtitle,
             fontWeight = FontWeight.Medium,
             color = OnSurface,
-        )
-        Text(
-            stringResource(R.string.lock_body),
-            Modifier.padding(top = 6.dp),
-            fontSize = TextBody,
-            color = OnSurfaceVariant,
         )
         Box(
             modifier = Modifier

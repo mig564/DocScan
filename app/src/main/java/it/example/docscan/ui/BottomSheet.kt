@@ -50,29 +50,15 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * Pannello a scomparsa dal basso, unico per tutta l'app.
- *
- * Il pannello consuma i tocchi, perché in Compose un elemento non cliccabile
- * li lascia passare allo scrim sotto, che lo chiuderebbe. Si chiude solo
- * toccando fuori o trascinando la maniglia verso il basso. L'area di presa è
- * alta 30 dp, perché una maniglia di 4 dp col pollice non si prende.
+ * Pannello dal basso, unico per tutta l'app. Si chiude toccando fuori o trascinando
+ * la maniglia.
  */
 @Composable
 fun BottomSheet(
     onDismiss: () -> Unit,
-    /**
-     * Falso durante un'operazione che non si può interrompere. Chiudendo il
-     * pannello a salvataggio in corso, l'utente non saprebbe se è andato a
-     * buon fine.
-     */
+    /** Falso durante un'operazione che non si può interrompere, come il salvataggio. */
     dismissible: Boolean = true,
-    /**
-     * Cosa fa il tasto indietro di sistema, se non chiudere.
-     *
-     * Serve ai pannelli a più passi, dove il tasto indietro torna al passo
-     * prima invece di chiudere tutto. Se è null, il tasto indietro chiude il
-     * pannello con l'animazione, come un tocco fuori.
-     */
+    /** Cosa fa il tasto indietro nei pannelli a più passi. Se è null chiude il pannello. */
     onBack: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     content: @Composable ColumnScope.() -> Unit,
@@ -83,23 +69,14 @@ fun BottomSheet(
     val scrimSource = remember { MutableInteractionSource() }
     val sheetSource = remember { MutableInteractionSource() }
 
-    // La logica di apertura e chiusura animate sta in rememberOverlayPhase,
-    // che usa anche la schermata impostazioni: è delicata e conviene averne
-    // una copia sola.
     val phase = rememberOverlayPhase(onClosed = onDismiss)
 
-    /**
-     * Avvia la chiusura animata, se in questo momento il pannello si può
-     * chiudere.
-     */
     fun requestDismiss() {
         if (dismissible) phase.close()
     }
 
-    // Il tasto indietro lo intercetta il pannello. Se passasse dal ViewModel,
-    // il pannello uscirebbe subito dalla composizione e l'animazione non
-    // partirebbe. Questo BackHandler si registra dopo quello dell'Activity,
-    // quindi ha la precedenza finché il pannello è aperto.
+    // Il tasto indietro lo intercetta il pannello: dal ViewModel uscirebbe subito
+    // dalla composizione, senza animazione.
     BackHandler(enabled = dismissible) {
         if (onBack != null) onBack() else requestDismiss()
     }
@@ -115,7 +92,6 @@ fun BottomSheet(
         exit = ExitTransition.None,
     ) {
         Box(Modifier.fillMaxSize()) {
-            // Questa è l'area fuori dal pannello, l'unica in cui un tocco lo chiude.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -135,10 +111,8 @@ fun BottomSheet(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    // Entra rallentando ed esce accelerando, così scendendo
-                    // sembra cadere. Scorre senza dissolvenza, perché un
-                    // foglio pieno che sbiadisce mentre si muove sembra un
-                    // errore di disegno.
+                    // Scorre senza dissolvenza: un foglio pieno che sbiadisce
+                    // mentre si muove sembra un errore.
                     .animateEnterExit(
                         enter = slideInVertically(tween(EnterMillis, easing = FastOutSlowInEasing)) { it },
                         exit = slideOutVertically(tween(ExitMillis, easing = FastOutLinearInEasing)) { it },
@@ -174,10 +148,6 @@ fun BottomSheet(
                                 if (dragOffset.value > dismissThresholdPx) {
                                     requestDismiss()
                                 } else {
-                                    // Torna su con una molla, così un
-                                    // trascinamento che non arriva alla soglia
-                                    // rimbalza indietro invece di fermarsi di
-                                    // colpo.
                                     dragOffset.animateTo(
                                         targetValue = 0f,
                                         animationSpec = spring(
@@ -204,17 +174,11 @@ fun BottomSheet(
     }
 }
 
-/** Salita del pannello. */
 private const val EnterMillis = 280
 
-/** Discesa, più rapida della salita perché chiudere non deve far aspettare. */
 private const val ExitMillis = 200
 
-/**
- * Sposta in verticale senza rimisurare il layout.
- *
- * @param offset spostamento in pixel, letto quando si posiziona l'elemento
- */
+/** Sposta in verticale senza rimisurare il layout. */
 private fun Modifier.offsetY(offset: () -> Int): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     layout(placeable.width, placeable.height) {

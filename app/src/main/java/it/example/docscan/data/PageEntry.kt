@@ -10,11 +10,7 @@ sealed interface PageEntry {
     /** Da dove si legge la pagina: nome nell'archivio o percorso nella cache. */
     val source: String
 
-    /**
-     * La stessa pagina girata di un altro quarto di giro in senso orario.
-     *
-     * Dopo tre quarti di giro torna a zero.
-     */
+    /** Girata di un altro quarto di giro in senso orario. */
     fun rotated(): PageEntry
 
     /** Pagina dell'archivio, con la rotazione da applicare in quarti di giro orari. */
@@ -25,7 +21,6 @@ sealed interface PageEntry {
 
         override val source: String get() = file
 
-        /** Vero se la pagina resta com'è: stesso file, niente da riscrivere né rileggere. */
         val isUntouched: Boolean get() = quarterTurns == 0
 
         override fun rotated() = copy(quarterTurns = (quarterTurns + 1) % 4)

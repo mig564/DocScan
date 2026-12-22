@@ -42,16 +42,12 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
-/**
- * Dialogo per un nome, uguale per documenti e cartelle. È uno solo perché due
- * copie si separerebbero alla prima modifica.
- */
+/** Dialogo per un nome, uguale per documenti e cartelle. */
 @Composable
 fun NameDialog(
     title: String,
     initial: String,
     confirmLabel: String = stringResource(R.string.save),
-    /** Messaggio d'errore, oppure null se il nome va bene. */
     validate: (String) -> String? = { null },
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -62,11 +58,6 @@ fun NameDialog(
     var error by remember(initial) { mutableStateOf<String?>(null) }
 
     AnimatedDialog(onDismiss = onDismiss) { dialog ->
-        /**
-         * Azione del pulsante di conferma e del tasto invio. Se il nome non va
-         * bene mostra l'errore, altrimenti chiude il dialogo e la rinomina parte
-         * a uscita finita.
-         */
         fun submit() {
             val problem = validate(draft)
             if (problem != null) error = problem else dialog.confirm { onConfirm(draft) }
@@ -134,12 +125,7 @@ fun NameDialog(
     }
 }
 
-/**
- * Dialogo per rinominare un documento, con il titolo attuale già scritto. Rifiuta
- * solo un nome vuoto: un nome già usato lo numera il repository.
- *
- * @param onConfirm riceve il testo digitato
- */
+/** Rifiuta solo un nome vuoto: uno già usato lo numera il repository. */
 @Composable
 fun RenameDialog(record: DocumentRecord, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     // Il testo si legge qui perché `validate` è una lambda normale e non può

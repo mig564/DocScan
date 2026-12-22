@@ -46,8 +46,6 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -70,17 +68,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import it.example.docscan.R
 import it.example.docscan.data.AccentColor
 import it.example.docscan.data.AppLanguage
 import it.example.docscan.data.AppSettings
 import it.example.docscan.data.CardStyle
 import it.example.docscan.data.PageScroll
-import it.example.docscan.data.PdfMethod
 import it.example.docscan.data.ThemeMode
 import it.example.docscan.ui.BackButton
-import it.example.docscan.ui.ConfirmDialog
 import it.example.docscan.ui.rememberOverlayPhase
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
@@ -106,13 +101,8 @@ import it.example.docscan.ui.theme.TextSubtitle
 import it.example.docscan.ui.theme.accentPreview
 
 /**
- * Schermata impostazioni, a schermo intero. Con tante voci, un pannello dal
- * basso non avrebbe posto per il titolo e il suo scorrimento si
- * confonderebbe con il trascinamento della maniglia.
- *
- * Copre la schermata sotto con un fondo pieno e non lascia passare i tocchi.
- * Entra ed esce scorrendo da destra, e intercetta il tasto indietro per
- * animare l'uscita prima di avvisare il ViewModel.
+ * Copre tutto lo schermo e intercetta il tasto indietro, per animare l'uscita prima
+ * di avvisare il ViewModel.
  */
 @Composable
 fun SettingsScreen(
@@ -122,44 +112,23 @@ fun SettingsScreen(
     onCardStyleChange: (CardStyle) -> Unit,
     onPageScrollChange: (PageScroll) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
-    onReadTextChange: (Boolean) -> Unit,
-    onPdfMethodChange: (PdfMethod) -> Unit,
     onPickFolder: () -> Unit,
     onClearFolder: () -> Unit,
     onAppLockChange: (Boolean) -> Unit,
     onHideScreensChange: (Boolean) -> Unit,
-    onResetSettings: () -> Unit,
     appVersion: String,
     onBack: () -> Unit,
 ) {
-    // Come per i pannelli, la chiusura è in due tempi: il chiamante mostra la
-    // schermata con un `if` e la toglierebbe dalla composizione prima che
-    // l'uscita si veda.
     val phase = rememberOverlayPhase(onClosed = onBack)
 
-    // La categoria aperta, o null per l'elenco delle categorie. Si riparte
-    // sempre dall'elenco quando le impostazioni si riaprono.
     var category by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
 
-    // Indietro: da una categoria all'elenco, dall'elenco fuori dalle impostazioni.
     val back: () -> Unit = { if (category != null) category = null else phase.close() }
 
-    // Il ripristino chiede conferma, perché un tocco sbagliato cancellerebbe
-    // tutte le scelte fatte.
-    var confirmReset by remember { mutableStateOf(false) }
-
-    // Il tasto indietro si intercetta qui, come nei pannelli: passando dal
-    // ViewModel l'animazione salterebbe. Questo BackHandler si registra dopo
-    // quello dell'Activity, quindi ha la precedenza finché le impostazioni
-    // sono aperte.
     BackHandler { back() }
 
     AnimatedVisibility(
         visibleState = phase.state,
-        // Entra ed esce da destra, come una schermata spinta sopra la libreria,
-        // in accordo con la freccia in alto a sinistra che riporta indietro.
-        // Dura 200 ms in entrata e 160 in uscita: come nel resto dell'app,
-        // chiudere è più rapido che aprire.
         enter = slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it },
         exit = slideOutHorizontally(tween(160, easing = FastOutLinearInEasing)) { it },
     ) {
@@ -180,9 +149,6 @@ fun SettingsScreen(
                     onClick = {},
                 ),
         ) {
-            // Stesse misure della barra di Revisione e di Cartella (altezza 60dp,
-            // rientro 8dp, titolo a 17sp, filetto sotto), così passando da una
-            // schermata all'altra la freccia resta ferma.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -201,8 +167,6 @@ fun SettingsScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
 
-            // Elenco delle categorie, o le impostazioni di quella aperta. Una
-            // categoria entra da destra; tornando, l'elenco rientra da sinistra.
             AnimatedContent(
                 targetState = category,
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -222,7 +186,6 @@ fun SettingsScreen(
                     when (current) {
                         null -> CategoryList(onOpen = { category = it })
                         SettingsCategory.APPEARANCE -> {
-                            // ------------------------------------------------------- Tema
                             SectionLabel(stringResource(R.string.theme))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
@@ -253,7 +216,6 @@ fun SettingsScreen(
 
                             Spacer(Modifier.height(22.dp))
 
-                            // ------------------------------------------------------- Colore
                             SectionLabel(stringResource(R.string.accent_color))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp).selectableGroup(),
@@ -270,7 +232,6 @@ fun SettingsScreen(
 
                             Spacer(Modifier.height(22.dp))
 
-                            // -------------------------------------------------------- Schede
                             SectionLabel(stringResource(R.string.card_style))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
@@ -294,7 +255,6 @@ fun SettingsScreen(
 
                             Spacer(Modifier.height(22.dp))
 
-                            // ----------------------------------------------- Scorrimento pagine
                             SectionLabel(stringResource(R.string.page_scroll))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
@@ -308,7 +268,6 @@ fun SettingsScreen(
 
                             Spacer(Modifier.height(22.dp))
 
-                            // ------------------------------------------------------- Lingua
                             SectionLabel(stringResource(R.string.language))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
@@ -322,36 +281,7 @@ fun SettingsScreen(
                                     { onLanguageChange(AppLanguage.ENGLISH) }, Modifier.weight(1f))
                             }
                         }
-                        SettingsCategory.SCANNING -> {
-                            SwitchRow(
-                                title = stringResource(R.string.read_text_switch),
-                                hint = stringResource(R.string.read_text_switch_hint),
-                                checked = settings.readText,
-                                onCheckedChange = onReadTextChange,
-                            )
-                        }
-                        SettingsCategory.PDF -> {
-                            // ---------------------------------------------------------- PDF
-                            SectionLabel(stringResource(R.string.settings_pdf))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ChoicePill(stringResource(R.string.pdf_method_searchable), settings.pdfMethod == PdfMethod.SEARCHABLE,
-                                    { onPdfMethodChange(PdfMethod.SEARCHABLE) }, Modifier.weight(1f))
-                                ChoicePill(stringResource(R.string.pdf_method_classic), settings.pdfMethod == PdfMethod.CLASSIC,
-                                    { onPdfMethodChange(PdfMethod.CLASSIC) }, Modifier.weight(1f))
-                            }
-                            Hint(
-                                stringResource(
-                                    if (settings.pdfMethod == PdfMethod.SEARCHABLE) R.string.pdf_method_searchable_hint
-                                    else R.string.pdf_method_classic_hint,
-                                ),
-                            )
-
-                            Spacer(Modifier.height(22.dp))
-
-                            // -------------------------------------------- Cartella predefinita
+                        SettingsCategory.EXPORT -> {
                             SectionLabel(stringResource(R.string.export_folder))
                             Row(
                                 modifier = Modifier
@@ -428,61 +358,25 @@ fun SettingsScreen(
                                 color = OnSurface,
                             )
                             Hint(stringResource(R.string.about_components))
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 16.dp)
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .clip(CornerMedium)
-                                    .border(1.dp, OutlineControl, CornerMedium)
-                                    .clickable { confirmReset = true },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(stringResource(R.string.reset_settings), fontSize = TextBody, color = OnSurfaceStrong)
-                            }
-                            Hint(stringResource(R.string.reset_settings_hint))
                         }
                     }
                 }
             }
         }
     }
-
-    // Il dialogo viene dopo la schermata, così le sta sopra e il suo tasto
-    // indietro ha la precedenza su quello delle impostazioni.
-    if (confirmReset) {
-        ConfirmDialog(
-            title = stringResource(R.string.confirm_reset_title),
-            message = stringResource(R.string.confirm_reset_body),
-            confirmLabel = stringResource(R.string.confirm_reset_action),
-            onConfirm = {
-                confirmReset = false
-                onResetSettings()
-            },
-            onDismiss = { confirmReset = false },
-        )
-    }
 }
 
-// ------------------------------------------------------------------ Parti
-
-/** Le categorie delle impostazioni, ognuna con la sua pagina. */
 private enum class SettingsCategory(
     @StringRes val title: Int,
     @StringRes val summary: Int,
     val icon: ImageVector,
 ) {
     APPEARANCE(R.string.group_appearance, R.string.category_appearance_summary, Icons.Default.Palette),
-    SCANNING(R.string.group_scanning, R.string.category_scanning_summary, Icons.Default.TextFields),
-    PDF(R.string.group_pdf, R.string.category_pdf_summary, Icons.Default.PictureAsPdf),
+    EXPORT(R.string.group_export, R.string.export_folder, Icons.Default.Folder),
     PRIVACY(R.string.group_privacy, R.string.category_privacy_summary, Icons.Default.Lock),
     ABOUT(R.string.group_about, R.string.category_about_summary, Icons.Default.Info),
 }
 
-/**
- * Un pulsante per categoria: icona, nome e cosa contiene, così si sa dove
- * cercare prima di entrare.
- */
 @Composable
 private fun CategoryList(onOpen: (SettingsCategory) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -508,19 +402,12 @@ private fun CategoryList(onOpen: (SettingsCategory) -> Unit) {
     }
 }
 
-/**
- * Titoletto di una sezione, in maiuscolo. Si distingue dalla spiegazione sotto
- * per peso, spaziatura e un grigio più scuro, oltre che per la grandezza.
- */
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, fontSize = TextLabel, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, color = OnSurfaceMid)
+    Text(text, fontSize = TextLabel, fontWeight = FontWeight.Medium, color = OnSurfaceMid)
 }
 
-/**
- * Un'impostazione sì/no: titolo e spiegazione a sinistra, interruttore a
- * destra. Si tocca tutta la riga, e TalkBack la legge come un interruttore.
- */
+/** Si tocca tutta la riga, e TalkBack la legge come un interruttore. */
 @Composable
 private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
@@ -554,13 +441,11 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedCh
     }
 }
 
-/** Riga di spiegazione sotto una scelta. */
 @Composable
 private fun Hint(text: String) {
     Text(text, Modifier.padding(top = 6.dp), fontSize = TextLabel, color = OnSurfaceVariant)
 }
 
-/** Riquadro di scelta del tema. */
 @Composable
 private fun ThemeOption(
     icon: ImageVector,
@@ -610,7 +495,6 @@ private fun ThemeOption(
     }
 }
 
-/** Pillola di scelta a testo fra più opzioni, come quelle del tema ma senza icona. */
 @Composable
 private fun ChoicePill(
     label: String,
@@ -638,14 +522,7 @@ private fun ChoicePill(
     }
 }
 
-/**
- * Pastiglia di scelta del colore.
- *
- * Mostra la tinta del tema attivo, così chi sceglie il blu in tema scuro vede
- * il blu che avrà in tema scuro. Fra l'anello di selezione e il cerchio c'è
- * un alone del colore di sfondo, altrimenti su un accento scuro l'anello non
- * si distinguerebbe dal cerchio.
- */
+/** Mostra la tinta del tema attivo. L'alone separa l'anello di selezione dagli accenti scuri. */
 @Composable
 private fun AccentSwatch(accent: AccentColor, selected: Boolean, onClick: () -> Unit) {
     val tone = accentPreview(accent)
@@ -677,7 +554,6 @@ private fun AccentSwatch(accent: AccentColor, selected: Boolean, onClick: () -> 
     }
 }
 
-/** Riquadro di scelta dello stile delle carte, con un fac-simile dentro. */
 @Composable
 private fun CardStyleOption(
     label: String,
@@ -700,8 +576,6 @@ private fun CardStyleOption(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Fac-simile della carta: un foglio e, nello stile sottolineato, il
-        // filetto che lo chiude. La forma si capisce prima del nome.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = if (rounded) {

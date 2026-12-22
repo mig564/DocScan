@@ -3,38 +3,19 @@ package it.example.docscan.ocr
 import java.util.Calendar
 
 /**
- * Estrazione dai documenti d'identità italiani.
+ * Legge codice fiscale e MRZ dai documenti italiani. I caratteri di controllo
+ * scoprono quasi tutti gli errori dell'OCR (O/0, I/1, S/5, B/8).
  *
- * Ogni valore letto dall'OCR passa da una verifica matematica. Codice fiscale
- * e MRZ hanno caratteri di controllo che eliminano quasi tutti gli errori
- * dovuti a caratteri simili (O/0, I/1, S/5, B/8).
- *
- * Un campo che non supera il checksum non si scarta: esce con confidenza
- * bassa e può ancora servire a proporre un nome.
- *
- * Gli algoritmi sono provati contro valori di riferimento pubblicati: il
- * codice fiscale RSSMRA85T10A562S e le cifre di controllo ICAO 9303.
+ * Un campo che non supera il controllo esce con confidenza bassa: può ancora
+ * servire a proporre un nome.
  */
 object ItalianDocumentParser {
 
-    /**
-     * Un valore letto dal documento.
-     *
-     * @property value il testo letto
-     * @property checksumValid vero se la sua cifra di controllo torna
-     */
     data class Field(val value: String, val checksumValid: Boolean)
 
     /**
-     * I dati della MRZ, la zona a caratteri fissi in fondo ai documenti
-     * d'identità.
-     *
-     * @property birthDate data di nascita com'è scritta, AAMMGG
-     * @property expiryDate data di scadenza com'è scritta, AAMMGG
-     * @property sex M, F oppure `<` se non è indicato
-     * @property nationality codice del Paese di tre lettere, per esempio ITA
-     * @property allChecksumsValid vero se tornano le cifre di controllo di
-     *   numero, nascita e scadenza
+     * I dati della MRZ, la zona a caratteri fissi in fondo ai documenti d'identità.
+     * Le date sono nel formato AAMMGG.
      */
     data class Mrz(
         val documentNumber: Field,
@@ -47,20 +28,11 @@ object ItalianDocumentParser {
         val allChecksumsValid: Boolean,
     )
 
-    // ------------------------------------------------------ Codice fiscale
-
     private val CF_REGEX = Regex("[A-Z]{6}\\d{2}[ABCDEHLMPRST]\\d{2}[A-Z]\\d{3}[A-Z]")
 
     /**
-     * Cerca un codice fiscale nel testo.
-     *
-     * Se ne trova più di uno sceglie quello con il carattere di controllo
-     * giusto: su una tessera sanitaria il codice compare più volte, e può
-     * darsi che solo una copia sia letta bene. Se nessuno è giusto restituisce
-     * il primo, segnato come non verificato.
-     *
-     * @param text testo della pagina; spazi e minuscole non contano
-     * @return il codice trovato, o null se il testo non ne contiene
+     * Se trova più codici sceglie quello con il controllo giusto, altrimenti il
+     * primo, segnato come non verificato.
      */
     fun findCodiceFiscale(text: String): Field? {
         val flat = text.uppercase().replace(" ", "")
@@ -81,22 +53,15 @@ object ItalianDocumentParser {
         'U' to 16, 'V' to 10, 'W' to 22, 'X' to 25, 'Y' to 24, 'Z' to 23,
     )
 
-    /**
-     * Valore di un carattere nelle posizioni pari: le cifre valgono sé stesse, le
-     * lettere la posizione nell'alfabeto da A = 0 a Z = 25.
-     */
+    /** Nelle posizioni pari le cifre valgono sé stesse e le lettere da A = 0 a Z = 25. */
     private fun evenValue(c: Char): Int = if (c.isDigit()) c - '0' else c - 'A'
 
     /**
-     * Controlla formato e carattere finale di controllo.
+     * Somma i primi quindici caratteri con due tabelle, secondo la posizione: il
+     * resto della divisione per 26 dà la lettera finale. Un codice giusto è stato
+     * letto bene, ma potrebbe non esistere.
      *
-     * Somma i quindici caratteri con due tabelle diverse a seconda della
-     * posizione, e il resto della divisione per 26 dà la lettera attesa. Un
-     * codice inventato passa per caso una volta su ventisei, quindi la verifica
-     * non dice che il codice esiste: dice solo che non è stato letto male.
-     *
-     * @param cf sedici caratteri maiuscoli, senza spazi
-     * @return vero se formato e ultimo carattere sono giusti
+     * @param cf sedici caratteri maiuscoli
      */
     fun isCodiceFiscaleValid(cf: String): Boolean {
         if (cf.length != 16 || !CF_REGEX.matches(cf)) return false
@@ -110,16 +75,9 @@ object ItalianDocumentParser {
         return cf[15] == 'A' + (sum % 26)
     }
 
-    // ------------------------------------------------------------------- MRZ
-
     /**
-     * Ripulisce una riga MRZ.
-     *
-     * L'OCR legge spesso il riempitivo `<` come `«`, `≤` o `‹`, e tutti vanno
-     * riportati a `<` prima di contare le posizioni. Ogni altro carattere che
-     * non sia lettera, cifra o riempitivo si scarta.
-     *
-     * @return la riga in maiuscolo, con sole lettere, cifre e `<`
+     * L'OCR legge spesso il riempitivo `<` come `«`, `≤` o `‹`: qui tornano `<`.
+     * Gli altri simboli si scartano.
      */
     private fun normalizeMrzLine(line: String): String =
         line.uppercase()
@@ -129,17 +87,9 @@ object ItalianDocumentParser {
             .filter { it.isLetterOrDigit() || it == '<' }
 
     /**
-     * Cerca la MRZ nel testo della pagina.
-     *
-     * La carta d'identità elettronica usa il formato TD1 (3 righe da 30
-     * caratteri), il passaporto il TD3 (2 righe da 44). Prima si tengono solo le
-     * righe lunghe almeno 28 caratteri con almeno due `<`, poi si cercano tre
-     * righe di seguito per il TD1 e, se non ci sono, due per il TD3.
-     *
-     * L'OCR sbaglia spesso la lunghezza, quindi si tollerano due caratteri in più
-     * o in meno: la riga si taglia o si completa con `<` prima di leggerla.
-     *
-     * @return i dati letti, o null se nel testo non c'è una MRZ
+     * Cerca la MRZ: formato TD1 per la carta d'identità (3 righe da 30), TD3 per il
+     * passaporto (2 righe da 44). Si tollerano due caratteri in più o in meno,
+     * perché l'OCR sbaglia spesso la lunghezza.
      */
     fun findMrz(text: String): Mrz? {
         val lines = text.lines()
@@ -162,16 +112,8 @@ object ItalianDocumentParser {
     }
 
     /**
-     * Legge una MRZ in formato TD1, tre righe da trenta caratteri: la carta
-     * d'identità elettronica.
-     *
-     * I campi si leggono per posizione. Numero documento, data di nascita e
-     * scadenza hanno ciascuno la propria cifra di controllo, verificata a
-     * parte, così si sa quale campo è stato letto male.
-     *
-     * @param l le tre righe, ognuna di 30 caratteri esatti
-     * @return i dati della carta; i campi con il controllo sbagliato ci sono lo
-     *   stesso, segnati come non validi
+     * Carta d'identità elettronica. I campi con il controllo sbagliato ci sono lo
+     * stesso, segnati come non validi.
      */
     private fun parseTd1(l: List<String>): Mrz {
         // Prima riga: numero documento nelle posizioni 5-13, il suo controllo in 14.
@@ -198,13 +140,7 @@ object ItalianDocumentParser {
         )
     }
 
-    /**
-     * Legge una MRZ in formato TD3, due righe da quarantaquattro caratteri: il
-     * passaporto. Stesse verifiche del TD1, posizioni diverse.
-     *
-     * @param l le due righe, ognuna di 44 caratteri esatti
-     * @return i dati del passaporto, con le stesse regole di [parseTd1]
-     */
+    /** Passaporto, con le stesse regole di [parseTd1]. */
     private fun parseTd3(l: List<String>): Mrz {
         // Prima riga: cognome e nomi dalla posizione 5, separati da "<<".
         // Seconda: numero 0-8, nazionalità 10-12, nascita 13-18, sesso 20,
@@ -231,14 +167,9 @@ object ItalianDocumentParser {
     }
 
     /**
-     * Calcola la cifra di controllo ICAO 9303 di un campo della MRZ.
-     *
-     * Le cifre valgono sé stesse, le lettere da A = 10 a Z = 35, il riempitivo
-     * `<` zero. Ogni valore si moltiplica per un peso (7, 3, 1, poi di nuovo 7) e
-     * i prodotti si sommano: il risultato è l'ultima cifra della somma. Per la
-     * data 740812 la somma è 122, quindi la cifra è 2.
-     *
-     * @return la cifra attesa, da '0' a '9'
+     * Cifra di controllo ICAO 9303: ogni carattere si moltiplica per 7, 3, 1 e così
+     * via, e il risultato è l'ultima cifra della somma. Per 740812 la somma è 122,
+     * quindi la cifra è 2.
      */
     fun checkDigit(field: String): Char {
         val weights = intArrayOf(7, 3, 1)
@@ -254,20 +185,9 @@ object ItalianDocumentParser {
         return '0' + (sum % 10)
     }
 
-    /** Tipo di data, che decide in quale secolo cade l'anno a due cifre. */
     enum class MrzDate { BIRTH, EXPIRY }
 
-    /**
-     * Da YYMMDD della MRZ a data leggibile.
-     *
-     * Il secolo non si ricava da un limite fisso. Una nascita sta sempre nel
-     * passato, quindi "30" è il 1930. Una scadenza sta vicino a oggi, di solito
-     * nel futuro, quindi "31" è il 2031.
-     *
-     * @param currentYear iniettabile per i test
-     * @param yymmdd le sei cifre della MRZ, per esempio "740812"
-     * @return la data come "12/08/1974", o [yymmdd] com'è se non sono sei cifre
-     */
+    /** Da AAMMGG a una data leggibile: "740812" diventa "12/08/1974". */
     fun formatMrzDate(
         yymmdd: String,
         kind: MrzDate,
@@ -279,24 +199,14 @@ object ItalianDocumentParser {
     }
 
     /**
-     * Ricava l'anno completo dalle due cifre [yy].
-     *
-     * Prova prima il secolo corrente. Per una nascita, un anno nel futuro scende
-     * di un secolo. Per una scadenza, un anno lontano più di cinquant'anni da
-     * oggi si sposta di un secolo verso oggi. Nel 2026, "30" dà 1930 per una
-     * nascita e 2030 per una scadenza.
-     *
-     * @param yy le ultime due cifre dell'anno, da 0 a 99
-     * @return l'anno di quattro cifre
+     * Una nascita sta sempre nel passato, una scadenza entro cinquant'anni da oggi:
+     * nel 2026 "30" dà 1930 per una nascita e 2030 per una scadenza.
      */
     fun mrzYear(yy: Int, kind: MrzDate, currentYear: Int): Int {
         val century = currentYear / 100 * 100
         val candidate = century + yy
         return when (kind) {
-            // Mai nel futuro.
             MrzDate.BIRTH -> if (candidate > currentYear) candidate - 100 else candidate
-            // Entro cinquant'anni da oggi, in avanti o all'indietro, così vanno
-            // bene sia i documenti validi sia quelli scaduti da tempo.
             MrzDate.EXPIRY -> when {
                 candidate > currentYear + 50 -> candidate - 100
                 candidate < currentYear - 50 -> candidate + 100

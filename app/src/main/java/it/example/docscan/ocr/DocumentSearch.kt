@@ -6,12 +6,10 @@ import kotlin.math.hypot
 /** Un'occorrenza: pagina, riga e caratteri [start, end) nel testo originale della riga. */
 data class SearchHit(val page: Int, val line: Int, val start: Int, val end: Int)
 
-/** Esito della ricerca in un documento. */
 sealed interface SearchResult {
     /** Il documento non ha le posizioni del testo e va riletto per cercarci dentro. */
     data object NotAvailable : SearchResult
 
-    /** Le occorrenze, in ordine di pagina e di riga; vuoto se non ce ne sono. */
     data class Hits(val hits: List<SearchHit>) : SearchResult
 }
 
@@ -28,25 +26,14 @@ data class Quad(
 )
 
 /**
- * Ricerca dentro un documento aperto.
- *
- * Il confronto ignora maiuscole, accenti e spazi ripetuti, come si aspetta
- * chi cerca. Le posizioni restituite si riferiscono al testo originale della
- * riga, così l'evidenziazione cade sulle lettere giuste.
+ * Ricerca dentro un documento aperto, senza distinguere maiuscole, accenti e spazi
+ * ripetuti. Le posizioni si riferiscono al testo originale della riga.
  */
 object DocumentSearch {
 
     /**
-     * Cerca [query] in tutte le pagine.
-     *
-     * Pagina per pagina e riga per riga trova ogni occorrenza, senza
-     * sovrapposizioni: in "aaaa" la ricerca di "aa" dà due risultati. Un testo
-     * spezzato fra due righe non si trova.
-     *
-     * @param pages il testo delle pagine, o null se il documento non ha le
-     *   posizioni
-     * @return i risultati con gli indici sul testo originale; elenco vuoto se
-     *   [query] è vuota, [SearchResult.NotAvailable] se [pages] è null
+     * Cerca [query] riga per riga, senza sovrapposizioni. Un testo spezzato fra due
+     * righe non si trova.
      */
     fun find(pages: List<PageText?>?, query: String): SearchResult {
         if (pages == null) return SearchResult.NotAvailable
@@ -68,14 +55,8 @@ object DocumentSearch {
     }
 
     /**
-     * Il riquadro dei caratteri [start, end) di [line]. Si prende la porzione
-     * della linea di base che corrisponde a quei caratteri, in proporzione, e
-     * la si alza dell'altezza della riga, perpendicolarmente alla sua
-     * inclinazione.
-     *
-     * @param start primo carattere da evidenziare
-     * @param end il carattere dopo l'ultimo
-     * @return i quattro vertici, in pixel dell'immagine letta
+     * Il riquadro dei caratteri [start, end) di [line], in proporzione alla
+     * lunghezza della riga e con la sua inclinazione.
      */
     fun highlight(line: TextLine, start: Int, end: Int): Quad {
         val length = line.text.length.coerceAtLeast(1).toFloat()
@@ -101,18 +82,12 @@ object DocumentSearch {
 
     private val MARKS = Regex("\\p{Mn}+")
 
-    /**
-     * Prepara [raw] per il confronto: minuscole, niente accenti, un solo spazio
-     * al posto di più spazi. "Perché NO" diventa "perche no".
-     *
-     * @return il testo preparato, con la posizione di ogni carattere in [raw]
-     */
+    /** Minuscole, niente accenti, un solo spazio: "Perché NO" diventa "perche no". */
     private fun normalize(raw: String): Normalized {
         val out = StringBuilder()
         val origin = ArrayList<Int>(raw.length)
         raw.forEachIndexed { i, c ->
             if (c.isWhitespace()) {
-                // Gli spazi di seguito contano come uno.
                 if (out.lastOrNull() != ' ') {
                     out.append(' ')
                     origin += i

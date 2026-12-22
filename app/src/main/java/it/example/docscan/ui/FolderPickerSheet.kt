@@ -40,10 +40,7 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextTitle
 
-/**
- * Selettore di cartella, per spostare un documento già salvato.
- * La cartella attuale è segnata e non cliccabile.
- */
+/** La cartella attuale è segnata e non cliccabile. */
 @Composable
 fun FolderPickerSheet(
     title: String,

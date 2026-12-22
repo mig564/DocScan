@@ -44,14 +44,11 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Il testo letto, in un pannello dal basso: diviso per pagina, selezionabile
- * tenendo premuto, con "Copia tutto".
+ * Il testo letto, diviso per pagina. Se il file con le posizioni manca resta solo
+ * il testo in blocco, con l'invito a rileggere il documento.
  *
- * Se il file con le posizioni manca o non si legge, resta solo il testo in
- * blocco, che si mostra così con l'invito a rileggere il documento.
- *
- * @param pages testo per pagina, o null se c'è solo il testo in blocco
- * @param loaded falso finché [pages] si sta ancora caricando
+ * @param pages null se c'è solo il testo in blocco
+ * @param loaded falso finché [pages] si sta caricando
  */
 @Composable
 fun TextSheet(
@@ -103,7 +100,6 @@ fun TextSheet(
                                     stringResource(R.string.page_header, index + 1),
                                     fontSize = TextLabel,
                                     fontWeight = FontWeight.Medium,
-                                    letterSpacing = 0.6.sp,
                                     color = OnSurfaceMid,
                                 )
                                 Text(text, fontSize = TextBody, lineHeight = 22.sp, color = OnSurface)
@@ -134,7 +130,6 @@ fun TextSheet(
     }
 }
 
-/** Pulsante contornato alto 48dp, a tutta larghezza. */
 @Composable
 internal fun OutlinedAction(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(

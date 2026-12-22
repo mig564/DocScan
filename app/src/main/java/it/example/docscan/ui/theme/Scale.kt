@@ -4,15 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Le due scale del progetto: cinque raggi degli angoli e sei corpi del testo.
- *
- * Ogni raggio e ogni corpo del testo dell'interfaccia viene da qui, perché
- * riquadri arrotondati in modo appena diverso sembrano messi insieme a caso.
- * Quando sembra servire un valore nuovo, quasi sempre va bene uno di questi.
- */
-
-// ---------------------------------------------------------------- Raggi
+/** Raggi degli angoli e corpi del testo: ogni valore dell'interfaccia viene da qui. */
 
 /** Dentro le carte: miniature, quadratini, pastiglie piccole. */
 val CornerSmall = RoundedCornerShape(4.dp)
@@ -20,28 +12,13 @@ val CornerSmall = RoundedCornerShape(4.dp)
 /** Contenitori veri: campi, carte, fogli, riquadri di scelta. */
 val CornerMedium = RoundedCornerShape(12.dp)
 
-/**
- * Superfici che coprono la schermata: i riquadri di dialogo.
- *
- * Va usato dove l'altezza non è fissa. Un riquadro alto arrotondato con
- * [CornerRound] diventa un ovale, e le curve tagliano il contenuto agli
- * angoli, a partire dal titolo in cima.
- */
+/** Riquadri di dialogo e altre superfici alte: con [CornerRound] diventerebbero ovali. */
 val CornerLarge = RoundedCornerShape(20.dp)
 
-/**
- * Tondo pieno, per i pulsanti circolari e le pastiglie.
- *
- * È una percentuale pari a metà del lato più corto. Su un quadrato di 44dp
- * dà un cerchio, su una fascia alta 38dp una pastiglia. Su un elemento alto e
- * senza misura fissa darebbe un ovale: lì va usato [CornerLarge].
- */
+/** Tondo pieno, per pulsanti circolari e pastiglie. */
 val CornerRound = RoundedCornerShape(50)
 
-/** Il bordo alto dei fogli che salgono dal basso. */
 val CornerSheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-
-// ---------------------------------------------------------------- Corpi
 
 /** Titolo di schermata. L'unico corpo grande dell'app. */
 val TextDisplay = 26.sp

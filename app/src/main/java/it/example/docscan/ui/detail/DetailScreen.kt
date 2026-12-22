@@ -54,14 +54,6 @@ import it.example.docscan.ui.theme.ToastAccent
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
 
-/**
- * Documento aperto, con la pagina a tutto schermo. In alto ci sono il nome,
- * la lente per cercare nel testo e il menu ⋮ con gli altri comandi. Testo e
- * informazioni si aprono in pannelli dal basso.
- *
- * @param loadTexts testo per pagina con le posizioni, o null se non c'è
- * @param folderName nome della cartella del documento, già tradotto
- */
 @Composable
 fun DetailScreen(
     record: DocumentRecord,
@@ -96,7 +88,6 @@ fun DetailScreen(
     var openTextWhenRead by remember(record.id) { mutableStateOf(false) }
     LaunchedEffect(readingText, record) {
         if (openTextWhenRead && !readingText) {
-            // A lettura finita il pannello si apre solo se è riuscita.
             openTextWhenRead = false
             if (record.textRead) textOpen = true
         }
@@ -215,7 +206,6 @@ fun DetailScreen(
     }
 }
 
-/** Barra con indietro, nome del documento, lente e menu ⋮. */
 @Composable
 private fun DetailTopBar(
     record: DocumentRecord,
@@ -251,7 +241,6 @@ private fun DetailTopBar(
             )
         }
         BarIcon(Icons.Default.Search, stringResource(R.string.search_in_document), true, onSearch)
-        // Il menu si ancora a questo riquadro, così si apre sotto il pulsante ⋮.
         Box {
             BarIcon(Icons.Default.MoreVert, stringResource(R.string.more_actions), true) { onMenu(!menuOpen) }
             menu()
@@ -259,7 +248,6 @@ private fun DetailTopBar(
     }
 }
 
-/** Riga in fondo durante la ricerca, quando nel documento non si può cercare. */
 @Composable
 private fun SearchNote(text: String, action: String, reading: Boolean, onRead: () -> Unit) {
     Column(
@@ -278,7 +266,6 @@ private fun SearchNote(text: String, action: String, reading: Boolean, onRead: (
     }
 }
 
-/** Messaggio temporaneo in fondo allo schermo. */
 @Composable
 internal fun Toast(message: String, modifier: Modifier = Modifier) {
     Row(

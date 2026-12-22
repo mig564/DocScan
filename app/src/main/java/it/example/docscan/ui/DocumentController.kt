@@ -15,12 +15,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Azioni su un documento già in archivio: apertura, menu, rinomina,
- * spostamento, condivisione, "Apri con…", lettura del testo ed eliminazione.
- *
- * Ogni modifica parte dal documento com'è su disco, letto sotto il lock del
- * repository, e non dalla copia mostrata a schermo. Così due tocchi
- * ravvicinati si applicano uno dopo l'altro.
+ * Azioni su un documento in archivio. Ogni modifica parte dal documento com'è su
+ * disco e non dalla copia a schermo, così due tocchi ravvicinati si applicano uno
+ * dopo l'altro.
  */
 class DocumentController(
     private val ctx: ControllerContext,
@@ -28,35 +25,23 @@ class DocumentController(
     private val ocr: Ocr,
 ) {
 
-    /** La rilettura in corso. Ce n'è al massimo una alla volta. */
     private var readJob: Job? = null
 
     private val repo get() = ctx.repo
     private val strings get() = ctx.strings
 
-    /** Mostra [record] nella schermata di dettaglio. */
     fun openDocument(record: DocumentRecord) = ctx.state.update {
         it.copy(screen = Screen.DETAIL, library = it.library.copy(openDoc = record))
     }
 
-    /** Apre il menu delle azioni di [record], quello della pressione prolungata. */
     fun showActions(record: DocumentRecord) = ctx.updateDialogs { copy(actionsFor = record) }
 
-    /** Chiude il menu delle azioni. */
     fun hideActions() = ctx.updateDialogs { copy(actionsFor = null) }
 
-    // ----------------------------------------------------------------- Rinomina
-
-    /** Apre il dialogo del nome al posto del menu delle azioni. */
     fun startRename(record: DocumentRecord) = ctx.updateDialogs { copy(actionsFor = null, renaming = record) }
 
-    /** Chiude il dialogo del nome. */
     fun cancelRename() = ctx.updateDialogs { copy(renaming = null) }
 
-    /**
-     * Rinomina un documento. Il repository ripulisce il nome e lo numera se
-     * nella cartella è già usato, quindi riceve il testo digitato così com'è.
-     */
     fun renameDocument(record: DocumentRecord, newTitle: String) {
         if (ArchiveRules.cleanTitle(newTitle).isBlank()) {
             cancelRename()
@@ -70,18 +55,13 @@ class DocumentController(
         }
     }
 
-    // ------------------------------------------------------------- Spostamento
-
-    /** Apre la scelta della cartella per [records], al posto del menu delle azioni. */
     fun startMove(records: List<DocumentRecord>) = ctx.updateDialogs { copy(actionsFor = null, moving = records) }
 
-    /** Chiude la scelta della cartella. */
     fun cancelMove() = ctx.updateDialogs { copy(moving = emptyList()) }
 
     /**
-     * Sposta [records] in un'altra cartella e annulla la selezione. Cambiano solo
-     * i metadati. Se si interrompe a metà, l'archivio si ricarica comunque, così
-     * lo schermo mostra dove sono davvero i documenti.
+     * Se si interrompe a metà l'archivio si ricarica comunque, così lo schermo
+     * mostra dove sono davvero i documenti.
      */
     fun moveDocuments(records: List<DocumentRecord>, folder: Folder) {
         cancelMove()
@@ -98,7 +78,6 @@ class DocumentController(
         }
     }
 
-    /** Ricarica l'archivio e, se [updated] è il documento aperto, ne mostra la nuova versione. */
     private suspend fun showUpdated(updated: DocumentRecord, message: String) {
         library.reloadRecords()
         ctx.state.update {
@@ -110,30 +89,13 @@ class DocumentController(
         }
     }
 
-    // ------------------------------------------------------ Pagine e contenuto
-
-    /**
-     * Una pagina decifrata, o null se manca o è illeggibile.
-     *
-     * @param index posizione della pagina, da 0
-     */
     suspend fun pageBitmap(record: DocumentRecord, index: Int): Bitmap? = repo.pageBitmap(record, index)
 
-    /** Testo per pagina con le posizioni, o null se il documento non l'ha. */
     suspend fun pageTexts(record: DocumentRecord): List<PageText?>? = repo.pageTexts(record)
 
-    /**
-     * Dimensione del PDF del documento, per le informazioni.
-     *
-     * @return la dimensione in byte, o null se il PDF manca
-     */
     suspend fun pdfSize(record: DocumentRecord): Long? = repo.pdfSize(record)
 
-    /**
-     * Prepara il PDF da aprire in sola lettura in un'altra app. La Uri passa
-     * dallo stato e l'Activity apre il selettore. È la stessa copia in chiaro
-     * della condivisione, che DocScanViewModel.clearShareCache cancella.
-     */
+    /** La Uri passa dallo stato e l'Activity apre il selettore. */
     fun openWith(record: DocumentRecord) {
         ctx.scope.launch {
             val uri = repo.pdfForSharing(record) ?: return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
@@ -141,11 +103,7 @@ class DocumentController(
         }
     }
 
-    /**
-     * Prepara i PDF di [records] per la condivisione e annulla la selezione. Le
-     * Uri passano dallo stato e l'Activity apre il selettore di sistema. Se
-     * manca qualche PDF si condividono gli altri, con un avviso.
-     */
+    /** Se manca qualche PDF si condividono gli altri, con un avviso. */
     fun shareDocuments(records: List<DocumentRecord>) {
         ctx.scope.launch {
             val uris = repo.pdfsForSharing(records)
@@ -161,22 +119,13 @@ class DocumentController(
         }
     }
 
-    // --------------------------------------------------------- Lettura del testo
-
-    /**
-     * Legge il testo di un documento già salvato, dalle sue pagine decifrate
-     * in memoria, e rifà il PDF con il testo selezionabile.
-     *
-     * Legge sempre, qualunque sia l'impostazione, perché chi lo chiede a mano
-     * vuole il testo. Il salvataggio lo fa DocumentRepository.applyReading.
-     */
+    /** Legge il testo di un documento già salvato e rifà il PDF con il testo selezionabile. */
     fun readText(record: DocumentRecord) {
         if (readJob?.isActive == true) return
         ctx.updateDialogs { copy(actionsFor = null) }
         ctx.updateLibrary { copy(readingTextOf = record.id) }
         readJob = ctx.launchSafely(failure = R.string.msg_read_text_failed) {
             try {
-                val settings = ctx.state.value.settings
                 val pages = record.pageFiles.indices.map { index ->
                     repo.pageBytes(record, index)?.let { readJpegText(ocr, it) }
                 }
@@ -190,7 +139,6 @@ class DocumentController(
                     pageText = pages,
                     searchText = result.searchableText,
                     kind = result.kind,
-                    pdfMethod = settings.pdfMethod,
                 ) ?: run {
                     // Il documento è stato eliminato o le pagine sono cambiate durante la lettura.
                     ctx.toast(strings.get(R.string.msg_text_read_changed))
@@ -208,18 +156,14 @@ class DocumentController(
         }
     }
 
-    // ------------------------------------------------------------ Eliminazione
-
-    /** Chiede conferma; il dialogo prende il posto del menu delle azioni. */
     fun askDelete(records: List<DocumentRecord>) {
         if (records.isEmpty()) return
         ctx.updateDialogs { copy(actionsFor = null, confirmingDelete = DeleteRequest.Documents(records)) }
     }
 
     /**
-     * Mette [records] nel cestino, dopo la conferma, e torna all'elenco. Quelli
-     * che non ci riescono restano al loro posto, e se non ci riesce nessuno il
-     * documento aperto resta aperto.
+     * Quelli che non finiscono nel cestino restano al loro posto; se non ci riesce
+     * nessuno, il documento aperto resta aperto.
      */
     fun trashDocuments(records: List<DocumentRecord>) {
         ctx.launchSafely(failure = R.string.msg_delete_failed) {
@@ -236,9 +180,6 @@ class DocumentController(
         }
     }
 
-    // --------------------------------------------------------------- Cestino
-
-    /** Rimette [record] nella sua cartella e dice quale. */
     fun restoreDocument(record: DocumentRecord) {
         ctx.launchSafely {
             val restored = repo.restoreRecord(record.id)
@@ -250,13 +191,11 @@ class DocumentController(
         }
     }
 
-    /** Chiede conferma prima di cancellare per sempre [records]. */
     fun askDeleteForever(records: List<DocumentRecord>) {
         if (records.isEmpty()) return
         ctx.updateDialogs { copy(confirmingDelete = DeleteRequest.Forever(records)) }
     }
 
-    /** Cancella per sempre [records], quelli contati nel dialogo di conferma. */
     fun deleteForever(records: List<DocumentRecord>) {
         ctx.launchSafely(failure = R.string.msg_delete_failed) {
             val deleted = repo.deleteForever(records.map { it.id })

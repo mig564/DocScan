@@ -24,15 +24,9 @@ object Images {
     private const val IMPORT_LONG_SIDE = 3508
 
     /**
-     * Decodifica l'immagine puntata da [uri] riducendola a circa [reqWidth]
-     * pixel di larghezza.
-     *
-     * Lavora in due passaggi: il primo legge solo le dimensioni, senza allocare
-     * i pixel, e il secondo decodifica già in scala ridotta. `inSampleSize` accetta solo
-     * potenze di due, quindi la larghezza finale non è esatta, ma non scende mai
-     * sotto l'obiettivo.
-     *
-     * @return null se l'immagine non è leggibile
+     * Decodifica [uri] a circa [reqWidth] pixel di larghezza, mai sotto. Un primo
+     * passaggio legge solo le dimensioni, il secondo decodifica già ridotto. Null
+     * se l'immagine non è leggibile.
      */
     suspend fun decodeSampled(context: Context, uri: Uri, reqWidth: Int): Bitmap? =
         withContext(Dispatchers.IO) {
@@ -53,14 +47,9 @@ object Images {
         }
 
     /**
-     * Come la funzione sopra, ma da byte già in memoria: le pagine
-     * dell'archivio arrivano decifrate in un ByteArray, mai da un file in chiaro.
-     *
-     * Con le sole potenze di due di `inSampleSize` l'immagine può restare
-     * larga fino al doppio dell'obiettivo, troppo per lo schermo. Se supera
+     * Come la funzione sopra, da byte in memoria. `inSampleSize` accetta solo
+     * potenze di due e l'immagine può restare larga il doppio: se supera
      * l'obiettivo di più di un quarto, si riduce alla misura esatta.
-     *
-     * @return null se i byte non sono un'immagine leggibile
      */
     fun decodeSampled(bytes: ByteArray, reqWidth: Int): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -81,15 +70,12 @@ object Images {
     }.getOrNull()
 
     /**
-     * Converte un'immagine di un'altra app in un JPEG adatto all'archivio.
+     * Converte un'immagine di un'altra app in un JPEG adatto all'archivio: la
+     * raddrizza, mette il bianco dietro le parti trasparenti e riduce le foto molto
+     * grandi.
      *
-     * La raddrizza secondo l'orientamento EXIF, mette il bianco dietro le parti
-     * trasparenti e riduce le foto molto grandi. Ricomprime sempre, anche un
-     * JPEG già dritto, perché così spariscono i dati nascosti nella foto, come
-     * il luogo dello scatto, che altrimenti finirebbero nel PDF condiviso.
-     *
-     * @return i byte del JPEG
-     * @throws IllegalArgumentException se i byte non sono un'immagine leggibile
+     * Ricomprime sempre, perché così spariscono i dati nascosti nella foto, come il
+     * luogo dello scatto, che altrimenti finirebbero nel PDF condiviso.
      */
     fun importJpeg(bytes: ByteArray): ByteArray {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -115,11 +101,6 @@ object Images {
         }
     }
 
-    /**
-     * Comprime [bitmap] in JPEG.
-     *
-     * @param quality qualità JPEG, da 0 a 100
-     */
     fun toJpeg(bitmap: Bitmap, quality: Int = 92): ByteArray = ByteArrayOutputStream().use { out ->
         check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) { "JPEG not written" }
         out.toByteArray()
@@ -139,15 +120,8 @@ object Images {
     }
 
     /**
-     * Di quanto ridurre un'immagine mentre la si decodifica. Raddoppia il
-     * divisore finché la larghezza ridotta resta almeno pari all'obiettivo. Da
-     * 4000 pixel con obiettivo 1200 restituisce 2, cioè un'immagine di 2000: con
-     * 4 scenderebbe a 1000, sotto l'obiettivo.
-     *
-     * @param sourceWidth larghezza originale, in pixel
-     * @param reqWidth larghezza minima voluta, in pixel; zero o meno vuol dire
-     *   nessuna riduzione
-     * @return una potenza di due: 1 lascia l'immagine intera, 2 la dimezza
+     * Di quanto ridurre la decodifica: la più grande potenza di due che non scende
+     * sotto [reqWidth]. Da 4000 pixel con obiettivo 1200 restituisce 2.
      */
     fun sampleSizeFor(sourceWidth: Int, reqWidth: Int): Int {
         var sample = 1
@@ -158,13 +132,8 @@ object Images {
     }
 
     /**
-     * Il JPEG ruotato di [quarterTurns] quarti di giro in senso orario e
-     * ricompresso. Senza rotazione restituisce i byte com'erano.
-     *
-     * @param quarterTurns quarti di giro; -1 e 3 danno lo stesso risultato
-     * @param quality qualità JPEG, da 0 a 100
-     * @return i byte del nuovo JPEG
-     * @throws IllegalArgumentException se i byte non sono un'immagine leggibile
+     * Il JPEG ruotato di [quarterTurns] quarti di giro in senso orario; -1 e 3
+     * danno lo stesso risultato.
      */
     fun rotateJpeg(bytes: ByteArray, quarterTurns: Int, quality: Int = 92): ByteArray {
         val turns = Math.floorMod(quarterTurns, 4)

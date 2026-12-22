@@ -53,9 +53,8 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
 /**
- * Il cestino: i documenti eliminati negli ultimi [ArchiveRules.TRASH_DAYS]
- * giorni, con il tempo che resta. Da qui si ripristinano o si cancellano per
- * sempre, ma non si aprono.
+ * I documenti eliminati negli ultimi [ArchiveRules.TRASH_DAYS] giorni. Si
+ * ripristinano o si cancellano, ma non si aprono.
  */
 @Composable
 fun TrashScreen(
@@ -126,7 +125,6 @@ fun TrashScreen(
     }
 }
 
-/** Una riga: miniatura, titolo, giorni che restano e i due pulsanti. */
 @Composable
 private fun TrashRow(doc: DocumentRecord, onRestore: () -> Unit, onDelete: () -> Unit) {
     val days = ArchiveRules.trashDaysLeft(doc.deletedAtEpochMs ?: 0L, System.currentTimeMillis())
@@ -157,7 +155,6 @@ private fun TrashRow(doc: DocumentRecord, onRestore: () -> Unit, onDelete: () ->
     Box(Modifier.padding(start = 70.dp).fillMaxWidth().height(1.dp).background(OutlineFaint))
 }
 
-/** Pulsante tondo di una riga, solo icona. */
 @Composable
 private fun RowButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
     Box(

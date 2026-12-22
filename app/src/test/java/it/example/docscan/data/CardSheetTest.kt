@@ -8,7 +8,7 @@ import org.junit.Test
  * La geometria del foglio è l'unica cosa che rende utile questa funzione: se la
  * carta non finisce dove deve, o non ci sta, il PDF è carta straccia.
  */
-class A4ComposerTest {
+class CardSheetTest {
 
     private val a4WidthMm = 210f
     private val a4HeightMm = 297f
@@ -16,7 +16,7 @@ class A4ComposerTest {
     @Test
     fun `entrambi i formati stanno nel foglio`() {
         for (format in CardFormat.entries) {
-            val slots = A4Composer.slots(format)
+            val slots = CardSheet.slots(format)
             assertEquals(2, slots.size)
             val last = slots.last()
             assertTrue(
@@ -32,13 +32,13 @@ class A4ComposerTest {
 
     @Test
     fun `il margine superiore concordato e 40 mm`() {
-        assertEquals(40f, A4Composer.slots(CardFormat.ID_1).first().yMm, 0.01f)
+        assertEquals(40f, CardSheet.slots(CardFormat.ID_1).first().yMm, 0.01f)
     }
 
     @Test
     fun `le facciate sono centrate in orizzontale`() {
         for (format in CardFormat.entries) {
-            val slot = A4Composer.slots(format).first()
+            val slot = CardSheet.slots(format).first()
             val leftMargin = slot.xMm
             val rightMargin = a4WidthMm - (slot.xMm + slot.widthMm)
             assertEquals(leftMargin, rightMargin, 0.01f)
@@ -47,8 +47,8 @@ class A4ComposerTest {
 
     @Test
     fun `le frazioni per l anteprima corrispondono ai millimetri`() {
-        val slot = A4Composer.slots(CardFormat.ID_1).first()
-        val frac = A4Composer.slotFractions(CardFormat.ID_1).first()
+        val slot = CardSheet.slots(CardFormat.ID_1).first()
+        val frac = CardSheet.slotFractions(CardFormat.ID_1).first()
         assertEquals(slot.yMm / a4HeightMm, frac.top, 0.0001f)
         assertEquals(slot.widthMm / a4WidthMm, frac.right - frac.left, 0.0001f)
     }

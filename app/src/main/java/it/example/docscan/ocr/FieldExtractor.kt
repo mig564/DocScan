@@ -23,31 +23,15 @@ object FieldExtractor {
     /** Un campo con confidenza sotto questa soglia si scarta come rumore. */
     private const val CONFIDENCE_FLOOR = 0.5f
 
-    /**
-     * Tutto ciò che si ricava da una scansione.
-     *
-     * @property fields i campi trovati; vuoto se la pagina è generica
-     * @property kind tipo di documento, che decide il segnaposto dell'anteprima
-     * @property suggestedTitle nome da proporre; vuoto se non se ne trova uno
-     */
     data class Result(
         val fields: List<ExtractedField>,
         val kind: DocKind,
         val suggestedTitle: String,
-        /** Testo da salvare per la ricerca, con una riga per ogni riga letta. */
         val searchableText: String = "",
     )
 
-    /**
-     * Il testo da salvare per la ricerca, con una riga per ogni riga letta e
-     * senza righe vuote.
-     *
-     * @return le righe senza spazi ai bordi, separate da un a capo
-     */
     fun searchableText(lines: List<String>): String =
         lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n")
-
-    // ------------------------------------------------------------- Pattern
 
     /**
      * Importo in formato italiano: 2.480,00 oppure 2480,00.
@@ -88,14 +72,9 @@ object FieldExtractor {
     ).map(::keyPattern)
 
     /**
-     * Una parola chiave cercata solo come parola intera, così "iva" non si
-     * trova dentro "privacy" né "totale" dentro "subtotale". Il confine si mette
-     * solo dove la chiave comincia o finisce con una lettera o una cifra, così
-     * "€" può stare attaccato all'importo.
-     *
-     * Le chiavi sono in minuscolo e si cercano nella riga già in minuscolo.
-     *
-     * @return l'espressione regolare che trova [key] come parola intera
+     * Cerca [key] solo come parola intera: "iva" non si trova dentro "privacy". Il
+     * confine si mette solo accanto a lettere e cifre, così "€" può stare attaccato
+     * all'importo.
      */
     private fun keyPattern(key: String): Regex {
         val start = if (key.first().isLetterOrDigit()) """(?<![\p{L}\p{N}])""" else ""
@@ -103,15 +82,6 @@ object FieldExtractor {
         return Regex(start + Regex.escape(key) + end)
     }
 
-    // -------------------------------------------------------------- Etichette
-
-    /**
-     * Un'etichetta da cercare nelle righe del documento.
-     *
-     * @param keys i modi in cui l'etichetta può essere scritta, in minuscolo
-     * @property name chiave del campo che riceve il valore, da [FieldKey]
-     * @property kind che valore aspettarsi accanto all'etichetta
-     */
     private class Label(
         val name: String,
         keys: List<String>,
@@ -120,7 +90,6 @@ object FieldExtractor {
         val patterns: List<Regex> = keys.map(::keyPattern)
     }
 
-    /** Tipo di valore che segue un'etichetta. Decide come lo cerca [valueFrom]. */
     private enum class ValueKind { AMOUNT, DATE, DOC_NUMBER, VAT, IBAN_VALUE }
 
     /**
@@ -152,18 +121,10 @@ object FieldExtractor {
         Label(FieldKey.IBAN, listOf("iban", "coordinate bancarie"), ValueKind.IBAN_VALUE),
     )
 
-    // ----------------------------------------------------------- Entry point
-
     /**
-     * Analizza le righe riconosciute e restituisce i campi trovati.
-     *
-     * Prima cerca un documento d'identità, perché codice fiscale e MRZ si
-     * verificano da soli. Se non lo trova, guarda se la pagina sembra un
-     * documento commerciale; se non lo è, non estrae nulla, perché un campo
-     * inventato è peggio di nessun campo.
-     *
-     * @param lines le righe della pagina nell'ordine in cui compaiono
-     * @return campi, tipo di documento, nome proposto e testo per la ricerca
+     * Cerca prima un documento d'identità, che si verifica da solo, poi un
+     * documento commerciale. Da una pagina generica non estrae campi: uno inventato
+     * è peggio di nessuno.
      */
     fun extract(lines: List<String>): Result {
         val clean = lines.map { it.trim() }.filter { it.isNotBlank() }
@@ -205,18 +166,9 @@ object FieldExtractor {
         )
     }
 
-    // ------------------------------------------------------------ Identità
-
     /**
-     * Campi di un documento d'identità, oppure null se la pagina non ne contiene.
-     *
-     * La confidenza è piena solo per i campi con il checksum giusto. Gli altri
-     * restano intorno al 55-60%, che basta per proporre un nome ma non per
-     * considerarli sicuri.
-     *
-     * @param text le righe della pagina unite da un a capo
-     * @param mrz la MRZ già letta, o null se la pagina non ne ha
-     * @return codice fiscale e campi della MRZ, ognuno con la sua confidenza
+     * Campi di un documento d'identità, o null se la pagina non ne contiene. La
+     * confidenza è piena solo con il checksum giusto.
      */
     private fun identityFields(text: String, mrz: ItalianDocumentParser.Mrz?): List<ExtractedField>? {
         val cf = ItalianDocumentParser.findCodiceFiscale(text)
@@ -249,14 +201,9 @@ object FieldExtractor {
         return fields
     }
 
-    // ---------------------------------------------------------- Commerciale
-
     /**
-     * Decide se la pagina è una fattura, una ricevuta o uno scontrino. Conta
-     * quante parole di [COMMERCIAL_HINTS] compaiono almeno una volta: ne servono
-     * due diverse, così una lista della spesa non passa per scontrino.
-     *
-     * @return vero se le parole trovate sono almeno due
+     * Vero se compaiono almeno due parole diverse di [COMMERCIAL_HINTS], così una
+     * lista della spesa non passa per scontrino.
      */
     private fun looksCommercial(lines: List<String>): Boolean {
         val lower = lines.joinToString(" ").lowercase()
@@ -265,19 +212,8 @@ object FieldExtractor {
     }
 
     /**
-     * Campi di una fattura o ricevuta, cercati riga per riga.
-     *
-     * Ogni riga si confronta con le etichette note. Il valore si prende da ciò
-     * che segue l'etichetta, oppure dalla riga sotto se dopo l'etichetta non
-     * c'è nulla, come succede nei layout a due colonne.
-     *
-     * Alla fine ci sono due ripieghi. Se nessuna riga diceva "totale", si
-     * propone l'importo più alto con bassa confidenza. Un IBAN valido si
-     * accetta anche senza etichetta, perché si verifica da solo.
-     *
-     * @param lines le righe della pagina, senza quelle vuote
-     * @param joined le stesse righe unite, per cercare in tutta la pagina
-     * @return i campi trovati, al massimo uno per etichetta
+     * Campi di una fattura o ricevuta, al massimo uno per etichetta. Il valore sta
+     * dopo l'etichetta o, nei layout a due colonne, nella riga sotto.
      */
     private fun commercialFields(lines: List<String>, joined: String): List<ExtractedField> {
         val found = mutableListOf<ExtractedField>()
@@ -285,7 +221,6 @@ object FieldExtractor {
 
         lines.forEachIndexed { index, line ->
             val lower = line.lowercase()
-            // Vero appena un'etichetta ha preso il suo valore da questa riga.
             var consumed = false
 
             for (label in LABELS) {
@@ -334,16 +269,9 @@ object FieldExtractor {
         return found
     }
 
-    /** Un valore letto accanto a un'etichetta, con la sua confidenza da 0 a 1. */
     private data class Value(val text: String, val confidence: Float)
 
-    /**
-     * Posizione in [fragment] della prima etichetta nota, o la lunghezza di
-     * [fragment] se non ce n'è.
-     *
-     * Per esempio in "2.032,79 IVA 447,21" restituisce 9, il punto in cui
-     * comincia "IVA".
-     */
+    /** Posizione della prima etichetta nota, o la lunghezza di [fragment] se non ce n'è. */
     private fun nextLabelAt(fragment: String): Int {
         val lower = fragment.lowercase()
         val first = LABELS.flatMap { it.patterns }.mapNotNull { it.find(lower)?.range?.first }.minOrNull()
@@ -353,18 +281,12 @@ object FieldExtractor {
     /**
      * Estrae il valore dal pezzo di riga che segue l'etichetta.
      *
-     * Un importo si cerca fino all'etichetta successiva: su "Imponibile
-     * 2.032,79 IVA 447,21" l'imponibile è 2.032,79 e 447,21 è dell'IVA. Fra
-     * più importi prima della prossima etichetta vale l'ultimo ("Totale 3
-     * pezzi 12,00 € 36,00"). Se l'etichetta è seguita subito da un'altra
-     * ("Totale imponibile 100,00"), si prende l'ultimo importo della riga.
+     * Un importo si cerca fino all'etichetta successiva: su "Imponibile 2.032,79
+     * IVA 447,21" l'imponibile è 2.032,79. Fra più importi vale l'ultimo ("Totale 3
+     * pezzi 12,00 € 36,00").
      *
-     * La confidenza dipende da quanto il valore si può controllare. Partita IVA e
-     * IBAN valgono 1 se la cifra di controllo torna; se non torna, 0,45 e 0,5.
-     * Importi e date valgono 0,85, il numero documento 0,8.
-     *
-     * @param fragment il testo dopo l'etichetta, oppure la riga sotto
-     * @return il valore già formattato, o null se in [fragment] non c'è
+     * La confidenza dipende da quanto il valore si può controllare: 1 se la cifra
+     * di controllo torna, circa 0,5 se non torna, 0,8 dove non esiste.
      */
     private fun valueFrom(fragment: String, kind: ValueKind): Value? = when (kind) {
         ValueKind.AMOUNT -> {
@@ -393,18 +315,10 @@ object FieldExtractor {
         }
     }
 
-    // ------------------------------------------------------------ Verifiche
-
     /**
-     * Cifra di controllo della partita IVA italiana (variante di Luhn). Serve
-     * perché in una pagina si trovano facilmente undici cifre qualsiasi.
-     *
-     * Si sommano le prime dieci cifre. Quelle in posizione pari si raddoppiano e,
-     * se superano 9, si toglie 9. L'undicesima cifra deve essere quanto manca
-     * alla decina successiva. Per 12345678903 la somma è 47, quindi l'ultima
-     * cifra è 3.
-     *
-     * @return vero se [piva] ha undici cifre e l'ultima è quella attesa
+     * Cifra di controllo della partita IVA (variante di Luhn): le cifre in
+     * posizione pari si raddoppiano e, se superano 9, si toglie 9. L'ultima è
+     * quanto manca alla decina successiva.
      */
     fun isPartitaIvaValid(piva: String): Boolean {
         if (piva.length != 11 || !piva.all { it.isDigit() }) return false
@@ -418,15 +332,11 @@ object FieldExtractor {
     }
 
     /**
-     * Verifica mod-97 dell'IBAN.
-     *
-     * I primi quattro caratteri si spostano in fondo e ogni lettera diventa un
-     * numero (A = 10, B = 11, fino a Z = 35). Il numero che ne esce, diviso per
-     * 97, deve dare resto 1. Ha troppe cifre per un Long, quindi il resto si
+     * Verifica mod-97: ogni lettera diventa un numero (A = 10, Z = 35) e il resto
+     * deve essere 1. Il numero ha troppe cifre per un Long, quindi il resto si
      * calcola una cifra alla volta.
      *
-     * @param iban l'IBAN senza spazi
-     * @return vero se la lunghezza è fra 15 e 34 e il resto è 1
+     * @param iban senza spazi
      */
     fun isIbanValid(iban: String): Boolean {
         if (iban.length !in 15..34) return false
@@ -439,36 +349,21 @@ object FieldExtractor {
                 c.isLetter() -> (c.uppercaseChar() - 'A' + 10).toString()
                 else -> return false
             }
-            // Resto della divisione per 97, aggiornato a ogni cifra.
             for (d in chunk) remainder = (remainder * 10 + (d - '0')) % 97
         }
         return remainder == 1
     }
 
-    // -------------------------------------------------------------- Utilità
-
-    /**
-     * Converte un importo in formato italiano in numero: "2.480,00" diventa
-     * 2480.0. Serve a trovare l'importo più alto della pagina.
-     *
-     * @return il numero, o zero se [s] non è un importo
-     */
+    /** "2.480,00" diventa 2480.0; zero se [s] non è un importo. */
     private fun parseAmount(s: String): Double =
         s.replace(".", "").replace(" ", "").replace("\u00A0", "")
             .replace(",", ".").toDoubleOrNull() ?: 0.0
 
-    /**
-     * L'IBAN in maiuscolo, diviso in gruppi di quattro caratteri separati da uno
-     * spazio.
-     */
     private fun formatIban(iban: String): String = iban.uppercase().chunked(4).joinToString(" ")
 
     /**
-     * Porta una data trovata da [DATE] nella forma gg/mm/aaaa. Un anno di due
-     * cifre diventa del 2000: "5/3/24" dà "05/03/2024".
-     *
-     * @return la data, o null se è impossibile (giorno oltre 31, mese oltre 12,
-     *   anno fuori da 1900-2100), cosa frequente perché l'OCR confonde le cifre
+     * Porta una data nella forma gg/mm/aaaa: "5/3/24" diventa "05/03/2024". Null se
+     * è impossibile, cosa frequente con gli errori dell'OCR.
      */
     private fun normalizeDate(m: MatchResult): String? {
         val d = m.groupValues[1].toIntOrNull() ?: return null
@@ -479,16 +374,7 @@ object FieldExtractor {
         return "%02d/%02d/%04d".format(d, mo, y)
     }
 
-    // ---------------------------------------------------------------- Titoli
-
-    /**
-     * Titolo proposto per un documento d'identità.
-     *
-     * Per esempio "M. Rossi" da una MRZ intestata a MARIO ROSSI.
-     *
-     * @return iniziale e cognome, o una stringa vuota se manca la MRZ o il
-     *   cognome
-     */
+    /** Per esempio "M. Rossi"; vuoto se manca la MRZ o il cognome. */
     private fun identityTitle(mrz: ItalianDocumentParser.Mrz?): String {
         if (mrz != null && mrz.surname.isNotBlank()) {
             val surname = mrz.surname.lowercase().replaceFirstChar { it.uppercase() }
@@ -499,31 +385,18 @@ object FieldExtractor {
     }
 
     /**
-     * Titolo proposto per una fattura: emittente e numero documento.
-     *
-     * L'emittente si cerca nelle prime tre righe, dove sta l'intestazione. È il
-     * nome che l'utente cercherà nell'elenco, più del numero di protocollo.
-     *
-     * @return per esempio "Enel energia · 2024/118"; una sola delle due parti se
-     *   manca l'altra, vuoto se mancano entrambe
+     * Emittente e numero, per esempio "Enel energia · 2024/118". L'emittente si
+     * cerca nelle prime tre righe.
      */
     private fun commercialTitle(lines: List<String>, fields: List<ExtractedField>): String {
         val number = fields.firstOrNull { it.label == FieldKey.DOCUMENT_NUMBER }?.value
         val issuer = lines.take(3).firstOrNull { it.length in 4..40 && it.any { c -> c.isLetter() } }
-        // Vuoto se non c'è nulla: il nome di ripiego tradotto lo mette il chiamante.
         return listOfNotNull(issuer?.let(::nameCase), number).joinToString(" · ")
     }
 
     /**
-     * Titolo proposto per una pagina qualsiasi: la prima riga di lunghezza
-     * ragionevole che contenga almeno tre lettere. Salta numeri di pagina e
-     * intestazioni fatte di soli simboli.
-     *
-     * Se non c'è nulla di utilizzabile restituisce una stringa vuota. Qui la
-     * lingua dell'app non si conosce, quindi il nome di ripiego lo mette il
-     * chiamante, con la risorsa `scan_default_name`.
-     *
-     * @return la riga scelta, con le maiuscole sistemate da [nameCase]
+     * La prima riga di lunghezza ragionevole con almeno tre lettere, così si
+     * saltano numeri di pagina e simboli.
      */
     private fun genericTitle(lines: List<String>): String =
         lines.firstOrNull { it.length in 4..48 && it.count { c -> c.isLetter() } >= 3 }
@@ -531,14 +404,8 @@ object FieldExtractor {
             ?: ""
 
     /**
-     * Maiuscole del nome proposto. La prima lettera diventa maiuscola, anche
-     * dopo numeri o simboli ("1° Sollecito", "«Verbale»"). Una riga tutta in
-     * maiuscolo, come un'intestazione, prosegue in minuscolo. Una riga con
-     * maiuscole e minuscole miste resta com'è, perché lì le maiuscole sono
-     * volute (sigle, nomi).
-     *
-     * Per esempio "FATTURA ENEL" diventa "Fattura enel", mentre "Enel SpA" resta
-     * com'è.
+     * "FATTURA ENEL" diventa "Fattura enel", mentre "Enel SpA" resta com'è: dove le
+     * maiuscole sono miste, sono volute (sigle, nomi).
      */
     private fun nameCase(text: String): String {
         val letters = text.filter { it.isLetter() }

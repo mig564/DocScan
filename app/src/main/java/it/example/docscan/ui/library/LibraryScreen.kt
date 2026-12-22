@@ -125,7 +125,6 @@ import it.example.docscan.ui.theme.TextMeta
 import it.example.docscan.ui.theme.WarnContainer
 import it.example.docscan.ui.theme.WarnText
 
-/** Schermata principale: ricerca, filtri, mensole e pulsante Scansiona. */
 @Composable
 fun LibraryScreen(
     library: LibraryUi,
@@ -177,7 +176,6 @@ fun LibraryScreen(
     // vuoto: chi lo tocca vuole cercare.
     val searching = imeVisible || library.query.isNotBlank()
 
-    /** Esce dalla ricerca: svuota il testo, toglie il fuoco e chiude la tastiera. */
     fun exitSearch() {
         onQueryChange("")
         focus.clearFocus()      // toglie il cursore lampeggiante
@@ -186,9 +184,6 @@ fun LibraryScreen(
 
     Box(Modifier.fillMaxSize().background(Surface)) {
         Column(Modifier.fillMaxSize()) {
-        // L'intestazione si ritira con un'animazione: 180 ms bastano a vedere
-        // il movimento senza far aspettare. L'uscita è più rapida dell'entrata,
-        // così toccando la barra la risposta sembra immediata.
         AnimatedVisibility(
             visible = !searching,
             enter = expandVertically(tween(180)) + fadeIn(tween(180)),
@@ -242,9 +237,6 @@ fun LibraryScreen(
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                    // Le pastiglie sono già separate dal loro riquadro e possono
-                    // stare strette. Le etichette senza riquadro hanno bisogno
-                    // di più spazio, altrimenti si leggono come una frase sola.
                     horizontalArrangement = Arrangement.spacedBy(
                         if (LocalCardStyle.current == CardStyle.ROUNDED) 8.dp else 16.dp,
                     ),
@@ -280,8 +272,6 @@ fun LibraryScreen(
                         onDocumentActions = if (selecting) onToggleSelected else onDocumentActions,
                         onOpenFolder = { onOpenFolder(folder) },
                         onRename = { onRenameFolder(folder) },
-                        // "Da ordinare" non si elimina perché raccoglie i
-                        // documenti delle cartelle eliminate.
                         onDelete = if (folder.id != DocumentRepository.FOLDER_UNSORTED) {
                             { onDeleteFolder(folder) }
                         } else null,
@@ -302,17 +292,9 @@ fun LibraryScreen(
 
         }
 
-        // La barra in fondo scende quando la tastiera è aperta o c'è una
-        // ricerca in corso. La condizione guarda la tastiera e non il testo,
-        // così la barra scende appena si tocca il campo di ricerca.
-        //
-        // Scorre con gli stessi tempi dell'intestazione sopra: 180 ms per
-        // entrare, 140 per uscire. Le due si muovono insieme, una verso l'alto
-        // e una verso il basso, e la schermata sembra aprirsi per far posto ai
+        // La barra scende appena si tocca la ricerca, con gli stessi tempi
+        // dell'intestazione: la schermata sembra aprirsi per far posto ai
         // risultati.
-        //
-        // Non c'è dissolvenza: è una fascia piena appoggiata al bordo, e un
-        // pieno che sbiadisce mentre si muove sembra un errore.
         AnimatedVisibility(
             visible = !searching && !selecting,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -322,8 +304,6 @@ fun LibraryScreen(
             ScanBar(onScan)
         }
 
-        // Durante la selezione la barra delle azioni prende il posto di Scansiona,
-        // anche in una ricerca.
         AnimatedVisibility(
             visible = selecting,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -335,9 +315,6 @@ fun LibraryScreen(
     }
 }
 
-// ------------------------------------------------------------------ Sezioni
-
-/** Passa fra modalità normale e modifica delle cartelle. */
 @Composable
 private fun EditToggle(editing: Boolean, onClick: () -> Unit) {
     if (editing) {
@@ -366,7 +343,6 @@ private fun EditToggle(editing: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Ingranaggio, spento durante la modifica. */
 @Composable
 private fun SettingsButton(enabled: Boolean, onClick: () -> Unit) {
     Box(
@@ -404,10 +380,7 @@ private fun UnreadableBanner(count: Int, onPurge: () -> Unit) {
             Icon(Icons.Default.Warning, null, Modifier.size(19.dp), WarnText)
             Spacer(Modifier.width(9.dp))
             Text(
-                text = stringResource(
-                    R.string.unreadable_title,
-                    pluralStringResource(R.plurals.unreadable_count, count, count),
-                ),
+                text = pluralStringResource(R.plurals.unreadable_count, count, count),
                 fontSize = TextBody,
                 fontWeight = FontWeight.Medium,
                 color = WarnText,
@@ -435,7 +408,6 @@ private fun UnreadableBanner(count: Int, onPurge: () -> Unit) {
     }
 }
 
-/** Campo di ricerca nel testo delle scansioni. */
 @Composable
 private fun SearchField(
     query: String,
@@ -453,8 +425,6 @@ private fun SearchField(
             .padding(top = if (searching) 10.dp else 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // In ricerca la freccia prende il posto del titolo: è il modo più
-        // diretto per uscire e lascia la parte alta ai risultati.
         AnimatedVisibility(
             visible = searching,
             enter = expandHorizontally(tween(180)) + fadeIn(tween(220)),
@@ -470,12 +440,6 @@ private fun SearchField(
             }
         }
 
-        // Il campo segue l'aspetto scelto per le carte. Con le arrotondate ha
-        // un riquadro pieno. Con le sottolineate non ha contenitore, solo un
-        // filetto sotto, come i filtri e le carte in quello stile.
-        //
-        // Il segnaposto resta visibile in entrambi i casi, perché senza
-        // riquadro è l'unico segno che lì si può scrivere.
         val boxed = LocalCardStyle.current == CardStyle.ROUNDED
         Row(
             modifier = Modifier
@@ -518,7 +482,6 @@ private fun SearchField(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            // La crocetta svuota il campo senza uscire dalla ricerca.
             if (query.isNotEmpty()) {
                 Box(
                     modifier = Modifier
@@ -534,7 +497,6 @@ private fun SearchField(
     }
 }
 
-/** Messaggio quando non c'è nulla da mostrare. */
 @Composable
 private fun EmptyState(searching: Boolean) {
     Column(
@@ -558,13 +520,11 @@ private fun EmptyState(searching: Boolean) {
     }
 }
 
-/** Una cartella con i suoi documenti in orizzontale. */
 @Composable
 private fun ShelfRow(
     folder: DocFolder,
     docs: List<DocumentRecord>,
     editing: Boolean,
-    /** Id dei documenti selezionati; nessuno fuori dalla selezione. */
     selected: Set<String>,
     onOpenDocument: (DocumentRecord) -> Unit,
     onDocumentActions: (DocumentRecord) -> Unit,
@@ -671,7 +631,6 @@ private fun ShelfRow(
     }
 }
 
-/** Pulsante quadrato usato nella modalità modifica. */
 @Composable
 private fun SquareButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -690,21 +649,14 @@ private fun SquareButton(
     }
 }
 
-/**
- * Carta di un documento. Pressione lunga per il menu.
- *
- * @param selected se è selezionato, o null fuori dalla selezione
- */
+/** [selected] è null fuori dalla selezione. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DocCard(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val underlined = LocalCardStyle.current == CardStyle.UNDERLINED
 
-    // I due stili decidono se la carta ha un contenitore. Con le arrotondate
-    // le pagine stanno in un contenitore staccato dal fondo, con il nome
-    // dentro. Con le sottolineate il contenitore non c'è, le pagine sono
-    // squadrate e un filetto chiude l'elemento. La differenza deve vedersi a
-    // colpo d'occhio, altrimenti l'impostazione non avrebbe senso.
+    // Con lo stile arrotondato le pagine stanno in un contenitore; con il
+    // sottolineato c'è solo un filetto sotto.
     Column(
         Modifier
             .width(if (underlined) 104.dp else 118.dp)
@@ -772,7 +724,6 @@ private fun DocCard(doc: DocumentRecord, selected: Boolean?, onClick: () -> Unit
     }
 }
 
-/** Pulsante tratteggiato per creare una cartella. */
 @Composable
 private fun NewFolderButton(onClick: () -> Unit) {
     Row(
@@ -792,7 +743,6 @@ private fun NewFolderButton(onClick: () -> Unit) {
     }
 }
 
-/** Riga in fondo alla libreria che apre il cestino. Compare solo se contiene qualcosa. */
 @Composable
 private fun TrashRow(count: Int, onClick: () -> Unit) {
     Row(
@@ -811,12 +761,9 @@ private fun TrashRow(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** Barra in fondo con il pulsante Scansiona. */
 @Composable
 private fun ScanBar(onScan: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        // La lista continua sotto la barra. La dissolvenza lo fa capire, e senza
-        // l'ultima riga sembrerebbe tagliata di netto.
         Box(Modifier.fillMaxWidth().height(20.dp).background(BottomFade))
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
         Box(

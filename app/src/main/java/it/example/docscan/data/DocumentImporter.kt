@@ -119,12 +119,8 @@ class DocumentImporter(private val context: Context) {
     }
 
     /**
-     * Disegna ogni pagina del PDF [file] su fondo bianco e la aggiunge a [pages].
-     *
-     * @param checkActive si chiama prima di ogni pagina, per fermarsi se il
-     *   lavoro è stato annullato
-     * @return falso se il PDF aveva più pagine di quante ce ne stanno
-     * @throws Exception se il PDF è rovinato o protetto da password
+     * Disegna le pagine del PDF su fondo bianco e le aggiunge a [pages].
+     * Restituisce falso se erano più di quante ce ne stanno.
      */
     private fun renderPdf(file: File, dir: File, pages: MutableList<File>, checkActive: () -> Unit): Boolean {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
@@ -153,7 +149,6 @@ class DocumentImporter(private val context: Context) {
     private fun writePage(dir: File, jpeg: ByteArray): File =
         File(dir, "${UUID.randomUUID()}.jpg").apply { writeBytes(jpeg) }
 
-    /** Il nome del file di [uri] senza estensione, o una stringa vuota se non si conosce. */
     private fun fileName(uri: Uri): String {
         val name = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -175,12 +170,8 @@ class DocumentImporter(private val context: Context) {
         private val PDF_EXTENSION = Regex("""\.pdf$""", RegexOption.IGNORE_CASE)
 
         /**
-         * Misure in pixel di una pagina PDF disegnata a 200 dpi, con il lato
-         * lungo di [MAX_SIDE] pixel al massimo. Un A4 di 595 × 842 punti diventa
-         * 1653 × 2339.
-         *
-         * @param widthPt larghezza in punti
-         * @param heightPt altezza in punti
+         * Misure in pixel a 200 dpi, con il lato lungo di [MAX_SIDE] al massimo: un
+         * A4 diventa 1653 × 2339.
          */
         fun renderSize(widthPt: Int, heightPt: Int): Pair<Int, Int> {
             val scale = min(DPI / 72f, MAX_SIDE / max(widthPt, heightPt).coerceAtLeast(1).toFloat())

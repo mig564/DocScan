@@ -29,16 +29,12 @@ private const val SUGGESTED_TITLE_LENGTH = 60
 /** Età oltre la quale una pagina dello scanner rimasta in cache appartiene a una sessione persa. */
 private const val STALE_SCAN_MS = 60L * 60 * 1000
 
-/** Pagine per sessione dello scanner nelle modalità a una facciata. */
 private const val DOCUMENT_PAGE_LIMIT = 10
 
 /**
- * Sessione di scansione: modalità, pagine in revisione, lettura OCR,
- * condivisione e salvataggio.
- *
- * Lo scanner restituisce le pagine come JPEG in chiaro nella cache dell'app.
- * Si cancellano appena la scansione è salvata cifrata o scartata, e una per
- * una quando l'utente le toglie.
+ * Sessione di scansione: pagine in revisione, lettura, condivisione e salvataggio.
+ * Le pagine sono in chiaro nella cache e si cancellano appena la scansione è
+ * salvata o scartata.
  */
 class ScanController(
     private val ctx: ControllerContext,
@@ -47,7 +43,6 @@ class ScanController(
     private val ocr: Ocr,
     private val scanCache: ScanCache,
     private val importer: DocumentImporter,
-    /** Dimentica la cartella predefinita quando non è più raggiungibile. */
     private val forgetDefaultFolder: () -> Unit,
 ) {
 
@@ -55,10 +50,8 @@ class ScanController(
     private val strings get() = ctx.strings
     private val scan get() = ctx.state.value.scan
 
-    /** Lettura OCR in corso. Ce n'è al massimo una alla volta. */
     private var ocrJob: Job? = null
 
-    /** Importazione in corso. Ce n'è al massimo una alla volta. */
     private var importJob: Job? = null
 
     /**
@@ -67,33 +60,20 @@ class ScanController(
      */
     private val deferredDeletes = mutableListOf<File>()
 
-    /** Cancella le pagine rimaste da sessioni perse. Da chiamare all'avvio. */
     fun sweepStalePages() {
         ctx.scope.launch(Dispatchers.IO) { scanCache.sweepStale(STALE_SCAN_MS) }
     }
 
-    /** Cancella subito le pagine della sessione in corso. Si chiama quando il ViewModel si chiude. */
     fun deletePagesNow() {
         scanCache.delete(localFiles(scan.pending?.pageUris.orEmpty()) + deferredDeletes)
     }
 
-    // ---------------------------------------------------------------- Modalità
-
-    /** Apre il pannello con le modalità di scansione. */
     fun openScanModes() = ctx.updateScan { copy(showModes = true) }
 
-    /** Chiude il pannello delle modalità. */
     fun closeScanModes() = ctx.updateScan { copy(showModes = false) }
 
-    /** Sceglie la modalità della prossima scansione. */
     fun setScanMode(mode: ScanMode) = ctx.updateScan { copy(mode = mode) }
 
-    /**
-     * Testo del pulsante. Nelle modalità a due facciate dice quale facciata si
-     * acquisisce.
-     *
-     * @return il testo già tradotto
-     */
     fun scanButtonLabel(): String = strings.get(
         when {
             !scan.mode.isTwoSided -> R.string.scan
@@ -102,40 +82,21 @@ class ScanController(
         },
     )
 
-    /**
-     * Passo delle modalità a due facciate; null per i documenti, che non ne
-     * hanno.
-     *
-     * @return per esempio il testo del passo 1 di 2, già tradotto
-     */
     fun scanStepLabel(): String? = when {
         !scan.mode.isTwoSided -> null
         scan.pending?.pageUris.isNullOrEmpty() -> strings.get(R.string.step_one_of_two)
         else -> strings.get(R.string.step_two_of_two)
     }
 
-    /**
-     * Pagine per sessione dello scanner. Nelle modalità a due facciate è una,
-     * perché fronte e retro si acquisiscono separatamente, ognuno nel suo riquadro.
-     */
+    /** Una per le tessere: fronte e retro si acquisiscono separatamente. */
     fun pageLimitForMode(): Int = if (scan.mode.isTwoSided) 1 else DOCUMENT_PAGE_LIMIT
 
-    // --------------------------------------------------------- Importazione
-
-    /**
-     * Riceve [uris] da un'altra app. L'importazione vera parte da
-     * [startImport], quando l'Activity vede che l'app è sbloccata.
-     */
+    /** L'importazione vera parte da [startImport], ad app sbloccata. */
     fun requestImport(uris: List<Uri>) = ctx.state.update { it.copy(pendingImport = uris) }
 
     /**
-     * Trasforma i file ricevuti in pagine e apre la revisione, come dopo una
-     * scansione.
-     *
-     * Se c'è già una scansione da salvare, delle pagine in modifica o
-     * un'importazione in corso, i file nuovi non si importano e compare un
-     * messaggio: unirli o sostituire il lavoro aperto lo rovinerebbe senza
-     * chiederlo.
+     * Se c'è già un lavoro aperto i file nuovi non si importano: unirli o
+     * sostituirlo lo rovinerebbe senza chiederlo.
      */
     fun startImport() {
         val uris = ctx.state.value.pendingImport
@@ -157,7 +118,6 @@ class ScanController(
         }
     }
 
-    /** Ferma l'importazione. Le pagine già pronte si cancellano. */
     fun cancelImport() {
         importJob?.cancel()
     }
@@ -167,7 +127,6 @@ class ScanController(
         return s.scan.pending != null || s.scan.importing || s.pageEdit != null
     }
 
-    /** Apre la revisione con le pagine di [result] e dice se manca qualcosa. */
     private fun openImported(result: DocumentImporter.Result) {
         ctx.state.update {
             it.copy(
@@ -176,7 +135,6 @@ class ScanController(
                 scan = it.scan.copy(
                     mode = ScanMode.DOCUMENT,
                     pending = PendingScan(
-                        readText = it.settings.readText,
                         fileName = result.title,
                         fileNameEdited = result.title.isNotBlank(),
                     ),
@@ -199,12 +157,9 @@ class ScanController(
         selectPage(0)
     }
 
-    // ------------------------------------------------------------- Revisione
-
     /**
-     * Pagine restituite dallo scanner. Si accodano a quelle in revisione e
-     * l'OCR riparte sull'insieme, perché la MRZ o il totale possono stare
-     * sulla pagina appena aggiunta.
+     * L'OCR riparte su tutte le pagine, perché la MRZ o il totale possono stare su
+     * quella appena aggiunta.
      */
     fun onScanned(newPages: List<Uri>) {
         if (newPages.isEmpty()) return
@@ -215,7 +170,7 @@ class ScanController(
                 screen = Screen.REVIEW,
                 scan = s.scan.copy(
                     showModes = false,
-                    pending = (existing ?: PendingScan(readText = s.settings.readText)).copy(
+                    pending = (existing ?: PendingScan()).copy(
                         scanMode = s.scan.mode,
                         pageUris = pages,
                         selectedPage = if (existing == null) 0 else pages.lastIndex,
@@ -226,19 +181,12 @@ class ScanController(
         analyzePending()
     }
 
-    /** Mostra in anteprima la pagina [index]; un indice inesistente si ignora. */
     fun selectPage(index: Int) = ctx.updateScan {
         val p = pending
         if (p == null || index !in p.pageUris.indices) this else copy(pending = p.copy(selectedPage = index))
     }
 
-    /**
-     * Accende o spegne la lettura del testo per la scansione in revisione.
-     *
-     * Da accesa legge il testo e propone nome e tipo di documento. Da spenta
-     * ferma una lettura in corso e toglie il testo già letto, così il
-     * documento si salva senza testo, come se la lettura non fosse mai partita.
-     */
+    /** Da spenta ferma una lettura in corso e toglie il testo già letto. */
     fun setReadText(on: Boolean) {
         val pending = scan.pending ?: return
         if (on == pending.readText) return
@@ -259,24 +207,16 @@ class ScanController(
         analyzePending()
     }
 
-    /**
-     * Cambia il nome e segna che l'ha scritto l'utente: da qui in poi la lettura
-     * non lo sostituisce.
-     */
+    /** Da qui in poi la lettura non propone più il nome. */
     fun setFileName(name: String) = ctx.updateScan {
         copy(pending = pending?.copy(fileName = name, fileNameEdited = true))
     }
 
-    /**
-     * Adattamento dell'immagine sul foglio A4, per le modalità a due facciate.
-     * Il PDF si compone al salvataggio, quindi si può cambiare fino ad allora.
-     */
     fun setFitMode(mode: FitMode) = ctx.updateScan { copy(pending = pending?.copy(fitMode = mode)) }
 
     /**
-     * Toglie una pagina e rilegge le rimanenti, così nome proposto, tipo e
-     * testo non vengono da una pagina che non c'è più. Togliere l'ultima
-     * pagina scarta la scansione.
+     * Rilegge le pagine rimaste, così nome e testo non vengono da una tolta.
+     * Togliere l'ultima scarta la scansione.
      */
     fun removePage(index: Int) {
         val pending = scan.pending ?: return
@@ -301,11 +241,7 @@ class ScanController(
         analyzePending()
     }
 
-    /**
-     * Scarta la scansione in revisione con le sue pagine. Durante il
-     * salvataggio non fa nulla, perché il salvataggio sta ancora leggendo le
-     * pagine.
-     */
+    /** Durante il salvataggio non fa nulla, perché le pagine si stanno ancora leggendo. */
     fun discardScan() {
         if (scan.exportStage == ExportStage.BUSY) return
         ocrJob?.cancel()
@@ -320,14 +256,9 @@ class ScanController(
     }
 
     /**
-     * Legge le pagine in revisione, se la lettura del testo è accesa.
-     *
-     * Annulla la lettura precedente. Il risultato aggiorna testo, posizioni e
-     * tipo solo se le pagine sono ancora quelle lette. Il nome si propone solo
-     * se l'utente non l'ha scritto e nessuna lettura l'ha già proposto. Se
-     * nessuna pagina si legge, compare un avviso: senza, sembrerebbe una
-     * pagina senza testo, e il documento finirebbe in archivio senza niente
-     * da cercare.
+     * Legge le pagine in revisione, annullando la lettura precedente. Il nome si
+     * propone solo se l'utente non l'ha scritto. Se nessuna pagina si legge compare
+     * un avviso, altrimenti sembrerebbe una scansione senza testo.
      */
     private fun analyzePending() {
         val pages = scan.pending?.pageUris ?: return
@@ -350,9 +281,7 @@ class ScanController(
         }
         ctx.updateScan { copy(reading = true) }
         ocrJob = ctx.scope.launch {
-            // L'estrattore lavora per righe, perché cerca etichetta e valore sulla stessa riga.
             val read = withContext(Dispatchers.Default) { ocr.readPages(appContext, pages) }
-            // Da qui vengono nome proposto, tipo di documento e testo per la ricerca.
             val result = FieldExtractor.extract(read.pages.allLines())
             ctx.updateScan {
                 val current = pending
@@ -383,23 +312,11 @@ class ScanController(
         }
     }
 
-    /**
-     * Ripulisce e accorcia il nome proposto dalla lettura.
-     *
-     * @param raw il titolo trovato nella pagina, anche vuoto
-     * @return un nome mai vuoto: se non resta nulla, quello predefinito tradotto
-     */
     private fun suggestedFileName(raw: String): String =
         ArchiveRules.cleanTitle(raw, maxLength = SUGGESTED_TITLE_LENGTH)
             .ifBlank { strings.get(R.string.scan_default_name) }
 
-    // ---------------------------------------------------------- Condivisione
-
-    /**
-     * Condivide la scansione senza salvarla: genera il PDF e resta in
-     * revisione. Se nel frattempo la scansione è stata scartata, il selettore
-     * di condivisione non si apre.
-     */
+    /** Se intanto la scansione è stata scartata, il selettore non si apre. */
     fun shareScan() {
         val pending = scan.pending ?: return
         ctx.scope.launch {
@@ -411,7 +328,6 @@ class ScanController(
                     fitMode = pending.fitMode,
                     fileName = pending.fileName,
                     pageText = pending.textForPdf,
-                    pdfMethod = ctx.state.value.settings.pdfMethod,
                 )
             } finally {
                 ctx.updateScan { copy(sharing = false) }
@@ -427,32 +343,19 @@ class ScanController(
         }
     }
 
-    // ----------------------------------------------------------- Salvataggio
-
-    /** Apre il pannello di salvataggio, dalla scelta della destinazione. */
     fun openExport() = ctx.updateScan { copy(exportStage = ExportStage.DESTINATIONS) }
 
-    /** Chiude il pannello di salvataggio e torna alla revisione. */
     fun closeExport() = ctx.updateScan { copy(exportStage = ExportStage.CLOSED) }
 
-    /** Passa alla scelta della cartella dell'archivio. */
     fun showFolderPicker() = ctx.updateScan { copy(exportStage = ExportStage.FOLDERS) }
 
-    /** Dalla scelta della cartella torna a quella della destinazione. */
     fun backToDestinations() = ctx.updateScan { copy(exportStage = ExportStage.DESTINATIONS) }
 
-    /** Salva nell'archivio cifrato, nella cartella scelta. */
-    fun saveToFolder(folder: Folder) = savePending(folder.id) { record ->
-        val res = strings.resources
-        strings.get(R.string.msg_saved_in, folderName(res, folder), record.pageLabel(res))
+    fun saveToFolder(folder: Folder) = savePending(folder.id) {
+        strings.get(R.string.msg_saved_in, folderName(strings.resources, folder))
     }
 
-    /**
-     * Prepara l'esportazione con il selettore di sistema. Il nome proposto è
-     * quello che il documento avrà in archivio, già ripulito e numerato. Se
-     * intanto la scansione è stata scartata o il pannello chiuso, il selettore
-     * non si apre.
-     */
+    /** Il nome proposto è quello che il documento avrà in archivio, già ripulito e numerato. */
     fun requestExternalExport() {
         val pending = scan.pending ?: return
         ctx.launchSafely {
@@ -464,36 +367,23 @@ class ScanController(
         }
     }
 
-    /**
-     * Toglie il nome proposto dallo stato, dopo che l'Activity ha aperto il
-     * selettore.
-     */
     fun consumeExportName() = ctx.updateScan { copy(pendingExportName = null) }
 
-    /**
-     * Salva in archivio e copia il PDF dove l'utente ha scelto col selettore.
-     * Il selettore ha già creato il file, che si cancella se il salvataggio
-     * fallisce.
-     */
+    /** Il selettore ha già creato il file, che si cancella se il salvataggio fallisce. */
     fun onExternalDestinationChosen(destination: Uri) = savePending(
         folderId = unsortedFolderId(),
         onSaveFailed = { repo.discardIfEmpty(destination) },
     ) { record ->
         if (repo.exportPdfTo(record, destination)) {
-            strings.get(R.string.msg_exported, record.pageLabel(strings.resources))
+            strings.get(R.string.msg_exported)
         } else {
             strings.get(R.string.msg_export_failed)
         }
     }
 
     /**
-     * Salva in archivio e copia il PDF nella cartella fissa delle impostazioni.
-     * Il file prende il nome del documento in archivio.
-     *
-     * Se prima di salvare il permesso sulla cartella non c'è più, la cartella
-     * si dimentica e si apre il selettore, così l'utente sceglie dove mettere
-     * questo documento e i prossimi. Se la cartella si perde durante la copia,
-     * il documento resta in archivio e la cartella si dimentica comunque.
+     * Se il permesso sulla cartella non c'è più, la cartella si dimentica e si apre
+     * il selettore. Se si perde durante la copia, il documento resta in archivio.
      */
     fun exportToDefaultFolder(treeUri: Uri) {
         if (!canWriteTo(treeUri)) {
@@ -515,19 +405,13 @@ class ScanController(
         }
     }
 
-    /** Vero se l'app ha ancora il permesso persistente di scrivere in [treeUri]. */
     private fun canWriteTo(treeUri: Uri): Boolean =
         appContext.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
 
     /**
-     * Salva la scansione in revisione nella cartella [folderId], poi esegue
-     * [afterSave] (per esempio una copia esterna) e chiude la sessione aprendo
-     * il documento salvato con il messaggio restituito da [afterSave]. Se il
-     * salvataggio fallisce, la revisione resta aperta ed esegue [onSaveFailed].
-     *
-     * @param onSaveFailed cosa fare se il salvataggio in archivio fallisce
-     * @param afterSave cosa fare con il documento salvato; restituisce il
-     *   messaggio da mostrare
+     * Salva la scansione nella cartella [folderId] e apre il documento con il
+     * messaggio di [afterSave]. Se il salvataggio fallisce la revisione resta
+     * aperta.
      */
     private fun savePending(
         folderId: String,
@@ -547,7 +431,6 @@ class ScanController(
                     scanMode = pending.scanMode,
                     fitMode = pending.fitMode,
                     pageText = pending.textForPdf,
-                    pdfMethod = ctx.state.value.settings.pdfMethod,
                     textRead = pending.readText,
                 )
             } catch (e: CancellationException) {
@@ -575,13 +458,7 @@ class ScanController(
         }
     }
 
-    /**
-     * Cartella in cui finiscono i documenti esportati fuori dall'archivio: "Da
-     * ordinare".
-     *
-     * @return l'id di "Da ordinare"; se non è nell'elenco, quello della prima
-     *   cartella
-     */
+    /** "Da ordinare" o, se manca, la prima cartella. */
     private fun unsortedFolderId(): String {
         val folders = ctx.state.value.library.folders
         return folders.firstOrNull { it.id == DocumentRepository.FOLDER_UNSORTED }?.id
@@ -589,9 +466,7 @@ class ScanController(
             ?: DocumentRepository.FOLDER_UNSORTED
     }
 
-    // ------------------------------------------------- Pagine in chiaro
-
-    /** Cancella le pagine dello scanner. Se è in corso una condivisione, aspetta che finisca. */
+    /** Se è in corso una condivisione, aspetta che finisca. */
     private fun deletePages(uris: List<Uri>) {
         val files = localFiles(uris)
         if (files.isEmpty()) return
@@ -602,10 +477,6 @@ class ScanController(
         ctx.scope.launch(Dispatchers.IO) { scanCache.delete(files) }
     }
 
-    /**
-     * Cancella i file messi da parte durante una condivisione. Si chiama quando
-     * la preparazione del PDF è finita, anche se non è riuscita.
-     */
     private fun flushDeferredDeletes() {
         if (deferredDeletes.isEmpty()) return
         val files = deferredDeletes.toList()

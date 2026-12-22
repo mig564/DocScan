@@ -6,54 +6,25 @@ import androidx.core.content.edit
 import it.example.docscan.R
 import java.util.Locale
 
-/** Tema dell'app: chiaro, scuro o come il telefono. */
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
-/**
- * Colore d'accento scelto dall'utente.
- *
- * Sono quattro tinte pensate per reggere come inchiostro sul tema chiaro, non
- * come pastelli: ognuna ha una versione schiarita per il tema scuro, dove una
- * tinta scura sparirebbe. Nessuna è vicina al rosso dell'eliminazione, che deve
- * restare l'unico rosso dell'interfaccia.
- */
+/** Colore d'accento. Nessuno è vicino al rosso, che resta solo per l'eliminazione. */
 enum class AccentColor { RUST, BLUE, PLUM, GREEN }
 
 /**
- * Aspetto delle carte dei documenti.
- *
- * [ROUNDED] è la carta con angoli tondi su fondo pieno. [UNDERLINED] toglie il
- * contenitore e separa gli elementi con un filetto, lasciando che sia la pagina
- * scansionata l'unica forma piena della schermata.
+ * Aspetto delle carte: con angoli tondi su fondo pieno, o senza contenitore e
+ * separate da un filetto.
  */
 enum class CardStyle { ROUNDED, UNDERLINED }
 
-/**
- * Lingua dell'interfaccia.
- *
- * [SYSTEM] segue la lingua del telefono, ed è il valore al primo avvio: un'app
- * che parte in una lingua che non hai scelto è già un errore.
- *
- * Riguarda solo i testi mostrati. Le parole che l'estrattore cerca dentro i
- * documenti restano italiane: servono a riconoscere fatture e tessere italiane,
- * non a parlare con l'utente.
- */
+/** Lingua dell'interfaccia. Le parole che l'estrattore cerca nei documenti restano italiane. */
 enum class AppLanguage(val tag: String?) {
     SYSTEM(null),
     ITALIAN("it"),
     ENGLISH("en"),
 }
 
-/**
- * Questo Context nella lingua [language]. Lo usano WithLanguage per le
- * composizioni e, fuori da Compose, controller, repository e Toast
- * dell'Activity. È l'unico punto in cui si costruisce.
- *
- * Con [AppLanguage.SYSTEM] restituisce il Context com'è.
- *
- * @param base configurazione di partenza; in Compose è quella della composizione
- * @return un Context i cui testi sono in [language]
- */
+/** Questo Context con i testi in [language]; con [AppLanguage.SYSTEM] resta com'è. */
 fun Context.withLanguage(
     language: AppLanguage,
     base: Configuration = resources.configuration,
@@ -67,23 +38,11 @@ fun Context.withLanguage(
     return createConfigurationContext(config)
 }
 
-/**
- * Come si crea il PDF.
- *
- * SEARCHABLE: le foto entrano come JPEG e sopra c'è il testo letto, invisibile
- * ma selezionabile, come in Adobe Scan; il file è leggero e si crea subito.
- * CLASSIC: Android ridisegna ogni pagina; niente testo, file più pesanti e più
- * lenti da creare. Si sceglie nelle impostazioni.
- */
-enum class PdfMethod { SEARCHABLE, CLASSIC }
+enum class PageScroll { HORIZONTAL, VERTICAL }
 
 /**
- * Impostazioni dell'app.
- *
- * [defaultFolderUri] non è un percorso: da Android 10 lo storage è isolato e un
- * percorso non sarebbe scrivibile. È un URI SAF su cui l'utente ha concesso un
- * permesso persistente scegliendo la cartella una volta.
- * [defaultFolderLabel] è la versione leggibile da mostrare.
+ * [defaultFolderUri] è un URI SAF con un permesso permanente, [defaultFolderLabel]
+ * il suo nome leggibile.
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -93,13 +52,6 @@ data class AppSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val defaultFolderUri: String? = null,
     val defaultFolderLabel: String? = null,
-    /**
-     * Vero: le nuove scansioni partono con la lettura del testo accesa, che
-     * serve alla ricerca, al PDF selezionabile e al nome proposto. In
-     * revisione si cambia per la sola scansione in corso.
-     */
-    val readText: Boolean = true,
-    val pdfMethod: PdfMethod = PdfMethod.SEARCHABLE,
     /** Chiede impronta, volto o PIN del telefono all'apertura: vedi LockPolicy. */
     val appLock: Boolean = false,
     /**
@@ -111,9 +63,8 @@ data class AppSettings(
 )
 
 /**
- * Le impostazioni stanno in SharedPreferences, non nell'archivio cifrato: non
- * sono contenuto dei documenti, e il tema va letto in modo sincrono prima della
- * prima composizione, altrimenti l'app lampeggia in chiaro per un frame.
+ * Le impostazioni stanno in SharedPreferences e non nell'archivio cifrato, perché
+ * il tema va letto subito: altrimenti l'app lampeggia in chiaro all'avvio.
  */
 class SettingsStore(private val context: Context) {
 
@@ -127,22 +78,10 @@ class SettingsStore(private val context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_FOLDER_URI = "default_folder_uri"
         private const val KEY_FOLDER_LABEL = "default_folder_label"
-        private const val KEY_TEXT_READING = "text_reading"
-        private const val KEY_PDF_METHOD = "pdf_method"
         private const val KEY_APP_LOCK = "app_lock"
         private const val KEY_HIDE_SCREENS = "hide_screens"
     }
 
-    /**
-     * Legge le impostazioni salvate, con i valori predefiniti dove mancano.
-     *
-     * Sincrona di proposito: il tema serve prima del primo frame. Se un valore
-     * salvato non corrisponde più a nessuna costante, per esempio dopo un
-     * aggiornamento che ne ha rinominata una, si torna al predefinito invece di
-     * far crashare l'avvio.
-     *
-     * @return le impostazioni complete, senza valori mancanti
-     */
     fun load(): AppSettings = AppSettings(
         themeMode = enumPref(KEY_THEME, ThemeMode.SYSTEM),
         accent = enumPref(KEY_ACCENT, AccentColor.RUST),
@@ -151,8 +90,6 @@ class SettingsStore(private val context: Context) {
         language = enumPref(KEY_LANGUAGE, AppLanguage.SYSTEM),
         defaultFolderUri = prefs.getString(KEY_FOLDER_URI, null),
         defaultFolderLabel = prefs.getString(KEY_FOLDER_LABEL, null),
-        readText = parseReadText(prefs.getString(KEY_TEXT_READING, null)),
-        pdfMethod = enumPref(KEY_PDF_METHOD, PdfMethod.SEARCHABLE),
         appLock = prefs.getBoolean(KEY_APP_LOCK, false),
         hideScreens = prefs.getBoolean(KEY_HIDE_SCREENS, true),
     )
@@ -163,7 +100,6 @@ class SettingsStore(private val context: Context) {
             ?.let { name -> enumValues<E>().firstOrNull { it.name == name } }
             ?: default
 
-    /** Salva tutte le impostazioni, anche quelle non cambiate. */
     fun save(settings: AppSettings) {
         prefs.edit {
             putString(KEY_THEME, settings.themeMode.name)
@@ -173,20 +109,14 @@ class SettingsStore(private val context: Context) {
             putString(KEY_LANGUAGE, settings.language.name)
             putString(KEY_FOLDER_URI, settings.defaultFolderUri)
             putString(KEY_FOLDER_LABEL, settings.defaultFolderLabel)
-            putString(KEY_TEXT_READING, readTextPref(settings.readText))
-            putString(KEY_PDF_METHOD, settings.pdfMethod.name)
             putBoolean(KEY_APP_LOCK, settings.appLock)
             putBoolean(KEY_HIDE_SCREENS, settings.hideScreens)
         }
     }
 
     /**
-     * Rende leggibile l'id di una cartella scelta con SAF:
-     * "primary:Download/Scansioni" diventa "Download › Scansioni".
-     *
-     * @param treeDocumentId l'id restituito dal selettore, o null
-     * @return il percorso; "nessuna cartella" se l'id manca, "memoria interna" se
-     *   indica la radice
+     * Rende leggibile l'id di una cartella SAF: "primary:Download/Scansioni"
+     * diventa "Download › Scansioni".
      */
     fun prettyLabel(treeDocumentId: String?): String {
         if (treeDocumentId.isNullOrBlank()) return context.getString(R.string.no_folder_chosen)

@@ -26,11 +26,9 @@ object PageTextFile {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Il testo delle pagine in JSON, da cifrare e salvare. */
     fun encode(pages: List<PageText?>): ByteArray =
         json.encodeToString(Contents(VERSION, pages)).toByteArray()
 
-    /** Le pagine lette, o null se il formato è sconosciuto o il file non si legge. */
     fun decode(bytes: ByteArray): List<PageText?>? =
         runCatching { json.decodeFromString<Contents>(bytes.decodeToString()) }
             .getOrNull()

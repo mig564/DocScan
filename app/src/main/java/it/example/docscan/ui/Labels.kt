@@ -17,26 +17,21 @@ import java.util.Locale
 // Etichette per le schermate Compose. Le stesse etichette per il codice fuori
 // da Compose sono in ResourceLabels.kt.
 
-/** "3 pagine", oppure "1 foglio A4 · fronte e retro" per una tessera. */
+/** "3 pagine", oppure "1 foglio A4" per una tessera. */
 @Composable
 fun DocumentRecord.pageLabel(): String = pendingPageLabel(pageCount, isSheet)
 
-/** Numero di pagine di una scansione ancora in revisione. */
 @Composable
 fun pendingPageLabel(pageCount: Int, isSheet: Boolean): String =
     if (isSheet) stringResource(R.string.one_a4_sheet)
     else pluralStringResource(R.plurals.pages, pageCount, pageCount)
 
-/** Nome tradotto di una cartella predefinita o mensola, o il nome scritto dall'utente. */
 @Composable
 fun folderName(folder: Folder): String = folderNameRes(folder.nameKey)?.let { stringResource(it) } ?: folder.name
 
 /**
- * Data nella lingua dell'app.
- *
- * [skeleton] dice quali parti mostrare ("dMMM", "dMMMyyyy", "ddMMyyjjmm").
- * Ordine e separatori li decide la lingua, e con "j" anche la scelta fra 24
- * ore e AM/PM.
+ * Data nella lingua dell'app. [skeleton] dice quali parti mostrare ("dMMMyyyy");
+ * ordine e separatori li decide la lingua.
  */
 @Composable
 fun formatDate(epochMs: Long, skeleton: String): String {

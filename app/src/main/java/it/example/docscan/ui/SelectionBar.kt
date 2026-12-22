@@ -43,7 +43,6 @@ import it.example.docscan.ui.theme.OutlineSoft
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextBody
 
-/** Cosa si può fare con i documenti selezionati. */
 class SelectionActions(
     val onClear: () -> Unit,
     val onMove: () -> Unit,
@@ -51,7 +50,6 @@ class SelectionActions(
     val onDelete: () -> Unit,
 )
 
-/** Barra in fondo con il numero di documenti selezionati e le azioni su tutti. */
 @Composable
 fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
@@ -82,7 +80,6 @@ fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Mod
     }
 }
 
-/** Pulsante tondo della barra, solo icona. */
 @Composable
 private fun BarButton(icon: ImageVector, description: String, tint: Color, onClick: () -> Unit) {
     Box(
@@ -93,10 +90,6 @@ private fun BarButton(icon: ImageVector, description: String, tint: Color, onCli
     }
 }
 
-/**
- * Segno di spunta di un documento durante la selezione: pieno se è selezionato,
- * un cerchio vuoto se non lo è.
- */
 @Composable
 fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(26.dp).clip(CornerRound).background(Surface), contentAlignment = Alignment.Center) {

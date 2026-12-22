@@ -150,10 +150,8 @@ class MainActivity : FragmentActivity() {
         vm.scan.onScanned(pages)
     }
 
-    /** Richiesta di "Modifica pagine" per cui è aperto lo scanner. */
     private var pageScanFor: PageScanRequest? = null
 
-    /** Scanner aperto da "Modifica pagine": aggiunge pagine o ne rifà una. */
     private val pageScanLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { activityResult ->
@@ -164,11 +162,7 @@ class MainActivity : FragmentActivity() {
         vm.pages.onScanned(request, scan.pages.orEmpty().mapNotNull { it.imageUri })
     }
 
-    /**
-     * Esportazione fuori dalla sandbox tramite SAF.
-     * Il selettore di sistema copre Download, scheda SD e qualsiasi provider
-     * installato, senza richiedere alcun permesso runtime.
-     */
+    /** Esportazione con il selettore di sistema (SAF), che non richiede permessi. */
     private val exportLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri ->
@@ -177,10 +171,8 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Selettore di cartella SAF. Serve takePersistableUriPermission, altrimenti
-     * il permesso scade alla chiusura dell'app. Se il sistema non lo concede,
-     * la cartella non diventa predefinita, perché al prossimo avvio ogni
-     * esportazione fallirebbe.
+     * Il permesso sulla cartella va reso permanente, altrimenti scade alla chiusura
+     * dell'app. Se il sistema non lo concede, la cartella non diventa predefinita.
      */
     private val folderLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
@@ -206,14 +198,9 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Tiene la schermata di avvio di sistema finché la libreria non è caricata,
-     * al massimo [FIRST_FRAME_MAX_WAIT_MS]. Senza, il primo disegno mostra una
-     * libreria vuota e i documenti compaiono un attimo dopo.
-     *
-     * È lo schema che Android consiglia per la schermata di avvio: finché
-     * onPreDraw restituisce false, il disegno si rimanda al fotogramma
-     * successivo. Il limite di tempo evita che un archivio lento lasci lo
-     * schermo fermo.
+     * Tiene la schermata di avvio finché la libreria non è caricata, al massimo
+     * [FIRST_FRAME_MAX_WAIT_MS], altrimenti si vedrebbe per un attimo una libreria
+     * vuota. Finché onPreDraw restituisce false, il disegno si rimanda.
      */
     private fun holdFirstFrameUntilLoaded() {
         // Il ViewModel si crea qui, prima della prima composizione, così il
@@ -233,7 +220,6 @@ class MainActivity : FragmentActivity() {
         )
     }
 
-    /** Costruisce l'interfaccia e collega gli overlay alle schermate. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -269,7 +255,6 @@ class MainActivity : FragmentActivity() {
                     cardStyle = state.settings.cardStyle,
                 ) {
 
-                    // I messaggi in fondo allo schermo spariscono da soli.
                     LaunchedEffect(state.toast) {
                         if (state.toast != null) {
                             delay(4.seconds)
@@ -321,11 +306,9 @@ class MainActivity : FragmentActivity() {
 
                     BackHandler(enabled = state.canGoBack && !state.locked) { vm.goBack() }
 
-                    // La Surface riempie tutta la finestra, quindi il colore del
-                    // tema arriva anche dietro la barra di stato e in alto non
-                    // resta una banda bianca. L'inset si applica solo al contenuto.
-                    // Ad app bloccata non si compone nulla dell'archivio, né
-                    // documenti né miniature, nemmeno dietro la schermata di sblocco.
+                    // La Surface riempie tutta la finestra, così il colore del tema
+                    // arriva dietro la barra di stato. Ad app bloccata non si
+                    // compone nulla dell'archivio.
                     val selectionActions = SelectionActions(
                         onClear = vm.library::clearSelection,
                         onMove = { vm.documents.startMove(state.library.selectedRecords) },
@@ -521,7 +504,6 @@ class MainActivity : FragmentActivity() {
                                 subtitle = docs.singleOrNull()?.title
                                     ?: pluralStringResource(R.plurals.document_count, docs.size, docs.size),
                                 folders = state.library.folders,
-                                // Segnata solo se è la stessa per tutti.
                                 currentFolderId = docs.map { it.folderId }.distinct().singleOrNull(),
                                 onPick = { vm.documents.moveDocuments(docs, it) },
                                 onDismiss = vm.documents::cancelMove,
@@ -575,8 +557,6 @@ class MainActivity : FragmentActivity() {
                                 onCardStyleChange = vm.settings::setCardStyle,
                                 onPageScrollChange = vm.settings::setPageScroll,
                                 onLanguageChange = vm.settings::setLanguage,
-                                onReadTextChange = vm.settings::setReadText,
-                                onPdfMethodChange = vm.settings::setPdfMethod,
                                 onPickFolder = {
                                     vm.expectExternalReturn()
                                     folderLauncher.launch(null)
@@ -586,7 +566,6 @@ class MainActivity : FragmentActivity() {
                                     if (on) authenticate { vm.settings.setAppLock(true) } else vm.settings.setAppLock(false)
                                 },
                                 onHideScreensChange = vm.settings::setHideScreens,
-                                onResetSettings = vm.settings::resetToDefaults,
                                 appVersion = appVersion,
                                 onBack = vm.settings::closeSettings,
                             )
@@ -620,7 +599,6 @@ class MainActivity : FragmentActivity() {
         vm.onAppResumed()
     }
 
-    /** Ritorno in primo piano. Se bloccare lo decide il ViewModel (vedi LockPolicy). */
     override fun onStart() {
         super.onStart()
         vm.onAppShown(SystemClock.elapsedRealtime())
@@ -632,7 +610,6 @@ class MainActivity : FragmentActivity() {
         if (!isChangingConfigurations) vm.onAppHidden(SystemClock.elapsedRealtime())
     }
 
-    /** Niente screenshot e anteprima vuota nelle app recenti, se l'impostazione lo chiede. */
     private fun applyHideScreens(hide: Boolean) {
         if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -753,20 +730,14 @@ class MainActivity : FragmentActivity() {
             }
     }
 
-    /** Scanner per "Modifica pagine": una pagina sola per rifarne una, altrimenti come per un documento. */
     private fun startPageScan(request: PageScanRequest) {
         val limit = if (request is PageScanRequest.Retake) 1 else PAGE_EDIT_SCAN_LIMIT
         launchScanner(limit, pageScanLauncher) { pageScanFor = request }
     }
 
-    /** Avvia lo scanner di ML Kit con il limite di pagine della modalità attiva. */
     private fun startScan() = launchScanner(vm.scan.pageLimitForMode(), scanLauncher)
 
-    /**
-     * Apre lo scanner di ML Kit con al massimo [limit] pagine, e il risultato
-     * arriva a [launcher]. [beforeLaunch] gira quando lo scanner è pronto,
-     * subito prima dell'apertura.
-     */
+    /** [beforeLaunch] gira quando lo scanner è pronto, subito prima dell'apertura. */
     private fun launchScanner(
         limit: Int,
         launcher: ActivityResultLauncher<IntentSenderRequest>,

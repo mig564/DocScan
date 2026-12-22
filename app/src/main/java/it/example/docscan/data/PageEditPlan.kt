@@ -25,17 +25,12 @@ data class PageEditPlan(
 ) {
     companion object {
         /**
-         * @param readAll vero se manca il file con le posizioni del testo; in
-         *
          * Confronta le pagine di [before] con quelle volute e decide i nomi dei
-         * file.
+         * file. Qui non si scrive niente.
          *
-         * @param readAll vero se manca il file con le posizioni del testo; in
-         *   quel caso si rileggono tutte le pagine
-         * @param entries le pagine nell'ordine finale
-         * @param stamp istante della modifica in millisecondi, usato nei nomi dei
-         *   file nuovi
-         * @return il piano; qui non si scrive e non si cancella niente
+         * @param readAll vero se manca il file con le posizioni del testo: si
+         *   rileggono tutte
+         * @param stamp istante della modifica, usato nei nomi dei file nuovi
          */
         fun of(before: DocumentRecord, entries: List<PageEntry>, stamp: Long, readAll: Boolean): PageEditPlan {
             val id = before.id

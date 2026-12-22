@@ -13,12 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Stato dell'app e punto d'accesso dell'interfaccia.
- *
- * Il lavoro sta nei controller: [scan] per la sessione di scansione,
- * [library] per libreria e cartelle, [documents] per i documenti in archivio,
- * [settings] per le impostazioni. Qui restano la navigazione con il tasto
- * indietro e ciò che coinvolge più controller insieme.
+ * Stato dell'app. Il lavoro sta nei controller; qui restano la navigazione e ciò
+ * che ne coinvolge più d'uno.
  */
 class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -49,32 +45,24 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         scan.sweepStalePages()
     }
 
-    // ------------------------------------------------------------------ Blocco
-
     private val lockPolicy = LockPolicy()
 
-    /** Sta per aprirsi una schermata di sistema chiesta dall'app (vedi [LockPolicy]). */
     fun expectExternalReturn() = lockPolicy.expectExternalReturn()
 
-    /** L'app è passata in background. [now] in millisecondi monotoni. */
+    /** [now] in millisecondi monotoni. */
     fun onAppHidden(now: Long) = lockPolicy.onLeave(now)
 
-    /** L'app è di nuovo attiva (vedi [LockPolicy.onResume]). */
     fun onAppResumed() = lockPolicy.onResume()
 
-    /** L'app è tornata in primo piano: si blocca se la regola lo chiede. */
     fun onAppShown(now: Long) {
         if (lockPolicy.onReturn(now, _state.value.settings.appLock)) _state.update { it.copy(locked = true) }
     }
 
-    /** Identità verificata dall'Activity. */
     fun unlock() = _state.update { it.copy(locked = false) }
 
     /**
-     * Tasto indietro: chiude prima il livello più interno. Il pannello di
-     * salvataggio torna indietro di un passo alla volta e non si chiude mentre
-     * salva. La selezione si annulla prima di lasciare la schermata. La ricerca si azzera prima di uscire dalla libreria. Da un
-     * documento aperto in una cartella si torna alla cartella.
+     * Chiude prima il livello più interno: un passo del salvataggio, la selezione,
+     * la ricerca, poi la schermata. Mentre salva non si chiude nulla.
      */
     fun goBack() {
         val s = _state.value
@@ -117,10 +105,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Chiude il dialogo di conferma senza eliminare nulla. */
     fun cancelDelete() = ctx.updateDialogs { copy(confirmingDelete = null) }
 
-    /** Esegue l'eliminazione confermata nel dialogo. */
     fun confirmDelete() {
         val request = _state.value.dialogs.confirmingDelete ?: return
         cancelDelete()
@@ -132,7 +118,6 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Toglie il messaggio dallo stato, dopo che è stato mostrato. */
     fun consumeToast() = _state.update { it.copy(toast = null) }
 
     /**
@@ -141,7 +126,6 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun consumeShare() = _state.update { it.copy(pendingShareUris = emptyList()) }
 
-    /** Come [consumeShare], per "Apri con…". */
     fun consumeOpen() = _state.update { it.copy(pendingOpenUri = null) }
 
     /**

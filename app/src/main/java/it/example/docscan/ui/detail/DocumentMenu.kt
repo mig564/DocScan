@@ -31,11 +31,8 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 
 /**
- * Il menu ⋮ del documento aperto: tutti i comandi, nell'ordine in cui si
- * usano. "Leggi testo" diventa "Testo" quando il documento è già stato
- * letto, anche se non c'era nulla da leggere.
- *
- * @param textAvailable vero se il testo del documento è già stato letto
+ * "Leggi testo" diventa "Testo" quando il documento è già stato letto, anche se non
+ * c'era nulla da leggere.
  */
 @Composable
 fun DocumentMenu(
@@ -57,7 +54,6 @@ fun DocumentMenu(
         shape = CornerMedium,
         containerColor = Surface,
     ) {
-        /** Azione di una voce: prima chiude il menu, poi esegue [action]. */
         fun pick(action: () -> Unit): () -> Unit = {
             onDismiss()
             action()
@@ -80,7 +76,6 @@ fun DocumentMenu(
     }
 }
 
-/** Una voce del menu, con icona, testo e una riga di spiegazione facoltativa. */
 @Composable
 private fun Item(
     icon: ImageVector,

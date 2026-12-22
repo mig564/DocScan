@@ -39,10 +39,6 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextSubtitle
 
-/**
- * Menu che compare tenendo premuto su un documento. È un pannello dal basso
- * perché sul telefono il pollice sta in basso.
- */
 @Composable
 fun DocumentActionsSheet(
     record: DocumentRecord,
@@ -67,7 +63,7 @@ fun DocumentActionsSheet(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.document_pdf, record.pageLabel()),
+                text = record.pageLabel(),
                 fontSize = TextLabel,
                 color = OnSurfaceVariant,
                 modifier = Modifier.padding(bottom = 14.dp),
@@ -85,7 +81,6 @@ fun DocumentActionsSheet(
     }
 }
 
-/** Riga del menu: icona, testo e azione. */
 @Composable
 private fun ActionRow(icon: ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Row(

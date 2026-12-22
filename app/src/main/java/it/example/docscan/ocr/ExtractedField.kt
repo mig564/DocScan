@@ -1,13 +1,8 @@
 package it.example.docscan.ocr
 
 /**
- * Un campo letto dal documento scansionato.
- *
- * Resta in memoria e serve solo a proporre nome e tipo di documento: non si
- * mostra e non si salva. [confidence] dice quanto il valore è verificato
- * (checksum del codice fiscale, cifra di controllo MRZ, IBAN mod-97).
- *
- * @param label una delle chiavi di [FieldKey]
+ * Un campo letto dal documento, usato solo per proporre nome e tipo: non si mostra
+ * e non si salva. [confidence] dice quanto il valore è verificato.
  */
 data class ExtractedField(
     val label: String,
@@ -15,7 +10,6 @@ data class ExtractedField(
     val confidence: Float = 1f,
 )
 
-/** Chiavi dei campi estratti dall'OCR. Esistono solo in memoria. */
 object FieldKey {
     const val TAX_CODE = "field_tax_code"
     const val SURNAME = "field_surname"

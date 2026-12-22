@@ -92,12 +92,8 @@ import kotlin.math.roundToInt
 private const val COLUMNS = 3
 
 /**
- * "Modifica pagine": griglia di miniature da selezionare, ruotare, rifare,
- * spostare ed eliminare, con la casella "Aggiungi" in fondo. Tenendo premuta
- * una miniatura la si trascina in un altro posto. Non si scrive niente finché
- * non si preme "Fatto".
- *
- * Per le carte la griglia mostra fronte e retro, e si può solo rifarli.
+ * Griglia di miniature da selezionare; tenendone premuta una la si trascina. Non si
+ * scrive niente finché non si preme "Fatto".
  */
 @Composable
 fun PageEditorScreen(
@@ -121,7 +117,6 @@ fun PageEditorScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Surface)) {
-            // ------------------------------------------------------------ Barra
             Row(
                 modifier = Modifier.fillMaxWidth().height(60.dp).padding(start = 8.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -157,7 +152,6 @@ fun PageEditorScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
 
-            // ----------------------------------------------------------- Griglia
             Column(
                 Modifier
                     .weight(1f)
@@ -173,7 +167,6 @@ fun PageEditorScreen(
                 PageGrid(ui, loadThumb, onToggle, onMoveTo, onAdd)
             }
 
-            // ------------------------------------------------------- Comandi
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -214,7 +207,6 @@ fun PageEditorScreen(
                 }
             }
         }
-        // Sopra la barra dei comandi, che resta visibile.
         if (toast != null) Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
     }
 
@@ -250,7 +242,6 @@ private fun PageGrid(
         val density = LocalDensity.current
         val cellWidth = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
         val cellWidthPx = with(density) { (cellWidth + gap).toPx() }
-        // Miniatura A4 più etichetta sotto.
         val cellHeightPx = with(density) { (cellWidth / A4_RATIO + 26.dp + gap).toPx() }
 
         val cells = edit.entries.size + if (edit.isCard) 0 else 1
@@ -328,12 +319,6 @@ private fun PageGrid(
     }
 }
 
-/**
- * Miniatura di una pagina nella griglia; toccandola si seleziona.
- *
- * @param label testo che identifica la pagina
- * @param loadThumb legge l'immagine ridotta, null se non si riesce
- */
 @Composable
 private fun Thumbnail(
     entry: PageEntry,
@@ -410,7 +395,6 @@ private fun Thumbnail(
     }
 }
 
-/** Ultima casella: apre lo scanner per aggiungere pagine in fondo. */
 @Composable
 private fun AddCell(enabled: Boolean, onAdd: () -> Unit) {
     Column(
@@ -435,7 +419,6 @@ private fun AddCell(enabled: Boolean, onAdd: () -> Unit) {
     }
 }
 
-/** Comando della barra in basso: icona sopra, etichetta sotto, 76dp di altezza. */
 @Composable
 private fun BottomAction(
     icon: ImageVector,

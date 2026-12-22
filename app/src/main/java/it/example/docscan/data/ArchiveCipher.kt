@@ -7,28 +7,19 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Formato dei file dell'archivio, cifrati con la chiave dell'archivio.
+ * Formato dei file dell'archivio.
  *
- * Segue lo schema di Signal per gli allegati. La chiave dell'archivio è
- * protetta dal Keystore e si sblocca una volta per processo; ogni file ha una
- * chiave propria, ricavata con HMAC-SHA256 da quella dell'archivio e da 32
- * byte casuali scritti in testa al file. La cifratura è AES-256-GCM, che
- * rileva qualunque byte alterato.
+ * Ogni file è cifrato con AES-256-GCM e una chiave propria, ricavata con
+ * HMAC-SHA256 da quella dell'archivio e da 32 byte casuali scritti in testa al
+ * file.
  *
- * Il nome del file fa parte dei dati autenticati. Un file copiato o rinominato
- * al posto di un altro non si decifra, quindi chi scambia i metadati di due
- * documenti viene scoperto.
+ * Il nome fa parte dei dati autenticati: un file rinominato o messo al posto di un
+ * altro non si decifra.
  *
- * Su disco: [MAGIC], 32 byte di sale, 12 byte di IV, poi il testo cifrato con
- * il tag GCM in coda.
- *
- * Usa solo javax.crypto e nessuna API Android, quindi i test girano sulla JVM.
- * Le operazioni avvengono nel processo dell'app, con le istruzioni AES del
- * processore, senza passare dal Keystore.
+ * Su disco: [MAGIC], 32 byte di sale, 12 byte di IV, testo cifrato, tag GCM.
  */
 object ArchiveCipher {
 
-    /** Lunghezza della chiave dell'archivio e delle chiavi dei file: AES-256. */
     const val KEY_SIZE = 32
 
     /** Primi byte di ogni file: "DSA2". Sono scritti nei file esistenti e non si cambiano. */
@@ -48,11 +39,6 @@ object ArchiveCipher {
 
     private val random = SecureRandom()
 
-    /**
-     * Una nuova chiave dell'archivio, casuale.
-     *
-     * @return [KEY_SIZE] byte casuali
-     */
     fun newArchiveKey(): ByteArray = ByteArray(KEY_SIZE).also(random::nextBytes)
 
     /** Vero se [data] è lungo abbastanza e comincia con [MAGIC]. Non garantisce che si decifri. */
@@ -60,14 +46,8 @@ object ArchiveCipher {
         data.size >= HEADER_SIZE + TAG_SIZE && MAGIC.indices.all { data[it] == MAGIC[it] }
 
     /**
-     * Cifra [plain] come contenuto del file [fileName], con sale e IV nuovi a
-     * ogni chiamata.
-     *
-     * @param archiveKey la chiave dell'archivio, da cui si ricava quella del file
-     * @param fileName il nome con cui il file sarà salvato: con un altro nome non
-     *   si decifra
-     * @return il file completo: [MAGIC], sale, IV, testo cifrato e tag. Sono 64
-     *   byte in più di [plain]
+     * Cifra [plain] per il file [fileName]: con un altro nome non si decifra. Sale
+     * e IV sono nuovi a ogni chiamata.
      */
     fun encrypt(archiveKey: ByteArray, fileName: String, plain: ByteArray): ByteArray {
         val salt = ByteArray(SALT_SIZE).also(random::nextBytes)
@@ -100,11 +80,8 @@ object ArchiveCipher {
     }
 
     /**
-     * Prepara AES-256-GCM con la chiave del singolo file e lega al cifrato
-     * [MAGIC] e il nome del file.
-     *
-     * @param mode [Cipher.ENCRYPT_MODE] o [Cipher.DECRYPT_MODE]
-     * @return il cifrario pronto: resta da chiamare doFinal
+     * Prepara AES-256-GCM con la chiave del singolo file e lega al cifrato [MAGIC]
+     * e il nome del file.
      */
     private fun cipher(mode: Int, archiveKey: ByteArray, salt: ByteArray, iv: ByteArray, fileName: String): Cipher {
         require(archiveKey.size == KEY_SIZE) { "Archive key must be $KEY_SIZE bytes" }
@@ -114,13 +91,7 @@ object ArchiveCipher {
         }
     }
 
-    /**
-     * Chiave del singolo file: HMAC-SHA256(chiave dell'archivio, KEY_INFO ‖
-     * sale).
-     *
-     * @param salt i 32 byte casuali scritti in testa al file
-     * @return 32 byte, diversi per ogni sale
-     */
+    /** HMAC-SHA256(chiave dell'archivio, KEY_INFO ‖ sale). */
     private fun fileKey(archiveKey: ByteArray, salt: ByteArray): ByteArray =
         Mac.getInstance("HmacSHA256").run {
             init(SecretKeySpec(archiveKey, "HmacSHA256"))

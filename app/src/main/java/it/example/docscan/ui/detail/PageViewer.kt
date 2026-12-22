@@ -63,23 +63,18 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
 
-/** Proporzioni di una pagina A4, per le miniature e per il segnaposto mostrato finché l'immagine non è decifrata. */
+/** Larghezza divisa per altezza di un A4. */
 internal const val A4_RATIO = 210f / 297f
 private const val MAX_ZOOM = 4f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
 /**
- * Le pagine del documento, a tutto schermo: scorrono in orizzontale o in
- * verticale secondo l'impostazione e si ingrandiscono con due dita o con
- * un doppio tocco. Mentre una pagina è ingrandita il dito la sposta invece
- * di cambiare pagina.
+ * Le pagine scorrono in orizzontale o in verticale e si ingrandiscono con due dita
+ * o un doppio tocco. Mentre una è ingrandita il dito la sposta invece di cambiare
+ * pagina.
  *
- * Un foglio A4 di carte si mostra composto, come una pagina sola.
- *
- * @param targetPage pagina a cui portarsi, per esempio quella del risultato
- *   di ricerca attuale; null per lasciare dov'è
- * @param targetKey cambia a ogni salto, così si torna su [targetPage] anche
- *   se è la stessa pagina di prima
+ * @param targetKey cambia a ogni salto, così si torna su [targetPage] anche se è la
+ *   stessa di prima
  */
 @Composable
 fun PageViewer(
@@ -96,7 +91,6 @@ fun PageViewer(
     // quando esce dalla vista o si salta a un altro risultato.
     var zoomedPage by remember { mutableStateOf<Int?>(null) }
     val zoomed = zoomedPage != null
-    /** Segna la pagina [index] come ingrandita, o la libera se era lei. */
     fun onZoom(index: Int, on: Boolean) {
         zoomedPage = if (on) index else zoomedPage.takeIf { it != index }
     }
@@ -163,7 +157,6 @@ fun PageViewer(
     }
 }
 
-/** Una pagina decifrata quando entra in vista, o il foglio A4 composto delle carte. */
 @Composable
 private fun PageContent(
     record: DocumentRecord,
@@ -321,16 +314,7 @@ private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Co
     }
 }
 
-/**
- * Spostamento della pagina ingrandita di [scale], limitato a metà
- * dell'eccedenza per lato, così oltre il bordo non si vede mai il vuoto.
- *
- * Per una pagina larga 1000 pixel ingrandita 3 volte, lo spostamento orizzontale
- * va da -1000 a 1000.
- *
- * @param size dimensioni della pagina a 1×, in pixel
- * @return lo spostamento più vicino a [offset] che rispetta il limite
- */
+/** Limita lo spostamento della pagina ingrandita, così oltre il bordo non si vede mai il vuoto. */
 private fun clampOffset(offset: Offset, scale: Float, size: IntSize): Offset {
     val maxX = size.width * (scale - 1f) / 2f
     val maxY = size.height * (scale - 1f) / 2f

@@ -38,34 +38,19 @@ import it.example.docscan.ui.theme.CornerLarge
 import it.example.docscan.ui.theme.Scrim
 import it.example.docscan.ui.theme.Surface
 
-/** Comandi di chiusura passati al contenuto di un [AnimatedDialog]. */
 class DialogHandle internal constructor(private val closeWith: ((() -> Unit)?) -> Unit) {
-    /** Chiude annullando. A uscita finita chiama `onDismiss`. */
     fun dismiss() = closeWith(null)
 
     /**
-     * Chiude eseguendo [action] a uscita finita.
-     *
-     * L'azione aspetta la fine dell'uscita perché quasi sempre è lei a togliere
-     * il riquadro dalla composizione. Eseguita subito, lo toglierebbe a metà
-     * dell'animazione.
+     * [action] aspetta la fine dell'uscita, perché quasi sempre toglie il riquadro
+     * dalla composizione.
      */
     fun confirm(action: () -> Unit) = closeWith(action)
 }
 
 /**
- * Riquadro di dialogo centrato, con velo dietro e apertura animata.
- *
- * Velo, centratura, insets, consumo dei tocchi e animazione stanno qui, una
- * volta per tutti i dialoghi dell'app (nome di documento o cartella,
- * conferma di eliminazione).
- *
- * Un riquadro centrato non ha un bordo da cui arrivare, quindi a differenza
- * dei pannelli compare sul posto, sfumando e crescendo da 0.92 alla misura
- * piena. Come ovunque nell'app, chiudere è più rapido che aprire.
- *
- * Alla chiusura toglie anche il fuoco e la tastiera. Se la tastiera restasse
- * alzata mentre il riquadro sfuma, si vedrebbero due movimenti scollegati.
+ * Riquadro centrato, con velo dietro e apertura animata, usato da tutti i dialoghi.
+ * Alla chiusura toglie anche fuoco e tastiera.
  */
 @Composable
 fun AnimatedDialog(

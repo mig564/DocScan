@@ -35,7 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.example.docscan.R
-import it.example.docscan.data.A4Composer
+import it.example.docscan.data.CardSheet
 import it.example.docscan.data.CardFormat
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Images
@@ -55,16 +55,10 @@ import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextMeta
 
 /**
- * Foglio A4 vuoto, con i due riquadri delle facciate al posto giusto.
+ * Foglio A4 vuoto con i due riquadri delle facciate, nelle stesse posizioni del PDF
+ * ([CardSheet.slotFractions]).
  *
- * Le posizioni vengono da [A4Composer.slotFractions], le stesse del PDF. Con
- * una copia dei numeri qui, alla prima modifica anteprima e PDF non
- * coinciderebbero più.
- *
- * Il layout usa i pesi invece di misurare il foglio, così le frazioni del PDF
- * diventano direttamente pesi di riga e di colonna.
- *
- * @param slotContent disegna la facciata di indice 0 (fronte) o 1 (retro)
+ * @param slotContent disegna la facciata 0 (fronte) o 1 (retro)
  */
 @Composable
 fun A4Sheet(
@@ -72,7 +66,7 @@ fun A4Sheet(
     modifier: Modifier = Modifier,
     slotContent: @Composable (Int) -> Unit,
 ) {
-    val slots = remember(format) { A4Composer.slotFractions(format) }
+    val slots = remember(format) { CardSheet.slotFractions(format) }
 
     // Qui non c'è fillMaxWidth. Con `aspectRatio` su un modifier che riempie
     // tutta l'area, Compose sceglie da solo il lato che limita e il foglio
@@ -80,7 +74,7 @@ fun A4Sheet(
     // larghezza, l'altezza si ricava dalle proporzioni.
     Column(
         modifier = modifier
-            .aspectRatio(A4Composer.a4AspectRatio)
+            .aspectRatio(CardSheet.A4_ASPECT_RATIO)
             .clip(CornerSmall)
             .background(Color.White)
             .border(1.dp, PaperEdge, CornerSmall),
@@ -99,7 +93,6 @@ fun A4Sheet(
     }
 }
 
-/** Anteprima del foglio durante la revisione, con le pagine già acquisite. */
 @Composable
 fun A4Preview(
     pageUris: List<Uri>,
@@ -126,10 +119,8 @@ fun A4Preview(
     }
 }
 
-/** Larghezza a cui si decodifica una facciata in anteprima, sufficiente per lo schermo. */
 private const val SLOT_DECODE_WIDTH = 800
 
-/** Immagine di una facciata dentro il suo riquadro sul foglio. */
 @Composable
 private fun SlotImage(uri: Uri, fitMode: FitMode) {
     val context = LocalContext.current
@@ -146,12 +137,8 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
         Image(
             bitmap = bmp,
             contentDescription = null,
-            // Fit corrisponde alla scala reale (con margini bianchi se il
-            // ritaglio non è perfetto), Crop al riempimento del riquadro.
             contentScale = if (fitMode == FitMode.TRUE_SCALE) ContentScale.Fit
             else ContentScale.Crop,
-            // L'immagine riempie il riquadro della carta, e a mantenere le
-            // proporzioni ci pensa ContentScale.
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CornerSmall)
@@ -162,7 +149,6 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
     }
 }
 
-/** Scelta fra scala reale e riempimento, mostrata sotto l'anteprima. */
 @Composable
 fun FitModeSelector(selected: FitMode, onSelect: (FitMode) -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -198,7 +184,6 @@ fun FitModeSelector(selected: FitMode, onSelect: (FitMode) -> Unit, modifier: Mo
     }
 }
 
-/** Pulsante per acquisire la facciata mancante. */
 @Composable
 fun CaptureBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(

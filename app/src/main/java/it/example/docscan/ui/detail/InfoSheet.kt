@@ -29,11 +29,7 @@ import it.example.docscan.ui.theme.OutlineSoft
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
 
-/**
- * Le informazioni del documento, in sola lettura.
- *
- * @param loadPdfSize dimensione del PDF, chiesta solo all'apertura del pannello
- */
+/** [loadPdfSize] si chiama solo all'apertura del pannello. */
 @Composable
 fun InfoSheet(
     record: DocumentRecord,
@@ -64,7 +60,6 @@ fun InfoSheet(
             stringResource(
                 when {
                     !record.textRead -> R.string.info_text_not_read
-                    // Letto, ma senza testo, come una foto o una pagina bianca.
                     record.searchText.isBlank() -> R.string.info_text_empty
                     else -> R.string.info_text_read
                 },
@@ -78,7 +73,6 @@ fun InfoSheet(
 
 private const val DATE_TIME = "dMMMyyyyHHmm"
 
-/** Una riga del pannello: a sinistra il nome del dato, a destra il valore. */
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(

@@ -43,8 +43,8 @@
     <string name="empty_no_results">Nessun risultato</string>
     <string name="empty_no_results_hint">Prova con un altro termine.</string>
     <string name="empty_category">Nessuna scansione in questa categoria</string>
-    <string name="empty_category_hint">Tocca Scansiona per aggiungere il primo documento.</string>
-    <string name="folder_empty">Cartella vuota — scansiona un documento per riempirla</string>
+    <string name="empty_category_hint">Tocca Scansiona per aggiungere un documento.</string>
+    <string name="folder_empty">Cartella vuota</string>
     <string name="new_folder">Nuova cartella</string>
     <string name="scan">Scansiona</string>
     <string name="manage_folders">Gestisci cartelle</string>
@@ -55,13 +55,12 @@
     <string name="rename_folder_action">Rinomina cartella</string>
     <string name="delete">Elimina</string>
     <string name="open_folder">Apri %1$s</string>
-    <string name="unreadable_title">%1$s non leggibili</string>
     <plurals name="unreadable_count">
-        <item quantity="one">%d documento</item>
-        <item quantity="many">%d documenti</item>
-        <item quantity="other">%d documenti</item>
+        <item quantity="one">%d documento non leggibile</item>
+        <item quantity="many">%d documenti non leggibili</item>
+        <item quantity="other">%d documenti non leggibili</item>
     </plurals>
-    <string name="unreadable_body">I file sono presenti ma non si riesce a decifrarli. Potrebbero essere recuperabili da un backup del telefono: rimuovili solo se sei sicuro.</string>
+    <string name="unreadable_body">I file ci sono ma non si aprono. Prima di rimuoverli prova a riavviare il telefono.</string>
     <string name="unreadable_action">Rimuovi i file danneggiati</string>
 
     <!-- Cartella -->
@@ -78,9 +77,9 @@
     <string name="mode_document">Documento</string>
     <string name="mode_document_desc">Una o più pagine in un unico PDF</string>
     <string name="mode_card">Tessera</string>
-    <string name="mode_card_desc">Identità, sanitaria, patente, bancomat — fronte e retro su A4 in scala reale</string>
+    <string name="mode_card_desc">Fronte e retro su un foglio A4, a grandezza reale</string>
     <string name="mode_passport">Passaporto</string>
-    <string name="mode_passport_desc">Pagina dati e pagina firma su A4 in scala reale</string>
+    <string name="mode_passport_desc">Due pagine su un foglio A4, a grandezza reale</string>
     <string name="scan_front">Scansiona il fronte</string>
     <string name="scan_back">Scansiona il retro</string>
     <string name="step_one_of_two">Passo 1 di 2</string>
@@ -88,15 +87,14 @@
 
     <!-- Revisione -->
     <string name="review_title">Rivedi scansione</string>
-    <string name="review_reading">Lettura del testo sul dispositivo…</string>
-    <string name="review_rereading">%1$s · rilettura del testo…</string>
-    <string name="review_enhanced">%1$s · migliorata automaticamente</string>
-    <string name="a4_caption">A4 · %1$s · 40 mm dall\'alto</string>
-    <string name="fit_true_scale">Scala reale</string>
-    <string name="fit_true_scale_desc">Misurabile col righello, 1:1</string>
-    <string name="fit_fill">Adatta al foglio</string>
-    <string name="fit_fill_desc">Riempie il riquadro, scala non garantita</string>
-    <string name="file_name_label">NOME FILE</string>
+    <string name="review_reading">Leggo il testo…</string>
+    <string name="review_rereading">%1$s, leggo il testo…</string>
+    <string name="a4_caption">Foglio A4</string>
+    <string name="fit_true_scale">Grandezza reale</string>
+    <string name="fit_true_scale_desc">Stampato è grande come l\'originale</string>
+    <string name="fit_fill">Riempi il riquadro</string>
+    <string name="fit_fill_desc">Può tagliare un po\' i bordi</string>
+    <string name="file_name_label">Nome del file</string>
     <string name="share">Condividi</string>
     <string name="save_to_phone">Salva sul telefono</string>
     <string name="back">Indietro</string>
@@ -106,20 +104,19 @@
 
     <!-- Foglio di salvataggio -->
     <string name="save_sheet_title">Salva %1$s</string>
-    <string name="save_sheet_subtitle">PDF · testo ricercabile</string>
+    <string name="save_sheet_subtitle">Dove vuoi salvarlo?</string>
     <string name="dest_archive">Archivio DocScan</string>
-    <string name="dest_archive_desc">Cifrato · scegli la cartella</string>
+    <string name="dest_archive_desc">Resta protetto nell\'app</string>
     <string name="dest_external">Esporta fuori dall\'app</string>
     <string name="dest_external_desc">Download, scheda SD o altra app</string>
-    <string name="save_sheet_note">Nessun cloud. L\'esportazione crea una copia non cifrata: scegli con cura.</string>
+    <string name="save_sheet_note">La copia esportata non è protetta.</string>
     <string name="choose_folder">Scegli una cartella</string>
-    <string name="choose_folder_subtitle">Archivio DocScan · sul telefono</string>
+    <string name="choose_folder_subtitle">Archivio DocScan</string>
     <string name="folders_from_archive">Crea le cartelle dall\'archivio</string>
-    <string name="saving">Salvataggio sul telefono…</string>
-    <string name="on_phone">Sul telefono</string>
+    <string name="saving">Salvataggio…</string>
 
     <!-- Dettaglio -->
-    <string name="detail_subtitle">%1$s · PDF · %2$s</string>
+    <string name="detail_subtitle">%1$s · %2$s</string>
     <string name="share_document">Condividi documento</string>
     <string name="open_with">Apri con…</string>
     <string name="edit_pages">Modifica pagine</string>
@@ -140,7 +137,7 @@
     <string name="msg_pages_not_saved">Modifiche non salvate</string>
     <string name="msg_pages_saved">Pagine aggiornate</string>
     <string name="menu_read_text">Leggi testo</string>
-    <string name="menu_read_text_hint">Ricerca e PDF selezionabile</string>
+    <string name="menu_read_text_hint">Per cercarlo e copiarlo</string>
     <string name="menu_text">Testo</string>
     <string name="info">Info</string>
     <string name="more_actions">Altre azioni</string>
@@ -153,8 +150,8 @@
     <string name="search_none">Nessun risultato</string>
     <string name="search_needs_reading">Rileggi il testo per cercare in questo documento</string>
     <string name="text_not_read_short">Il testo di questo documento non è stato letto.</string>
-    <string name="page_header">PAGINA %1$d</string>
-    <string name="reread_hint">Rileggi il testo per dividerlo per pagina e cercarlo</string>
+    <string name="page_header">Pagina %1$d</string>
+    <string name="reread_hint">Rileggi il testo per poterlo cercare</string>
     <string name="reread">Rileggi</string>
     <string name="info_pages">Pagine</string>
     <string name="info_pdf">PDF</string>
@@ -173,7 +170,7 @@
     <string name="page_number">Pagina %1$d</string>
     <string name="front">Fronte</string>
     <string name="back_side">Retro</string>
-    <string name="no_text">Nessun testo riconosciuto su questa scansione. Può dipendere da illuminazione, messa a fuoco o scrittura a mano.</string>
+    <string name="no_text">Nessun testo trovato in questa scansione.</string>
     <string name="reading_text">Lettura del testo…</string>
     <string name="msg_text_read">Testo letto</string>
     <string name="msg_text_read_changed">Il documento è cambiato mentre si leggeva: testo non salvato</string>
@@ -181,7 +178,7 @@
         <item quantity="one">Testo non letto su %d pagina</item>
         <item quantity="other">Testo non letto su %d pagine</item>
     </plurals>
-    <string name="msg_read_text_failed">Testo non letto · riprova</string>
+    <string name="msg_read_text_failed">Testo non letto, riprova</string>
     <string name="copy_all">Copia tutto</string>
     <string name="cancel">Annulla</string>
     <string name="add">Aggiungi</string>
@@ -193,66 +190,48 @@
     <string name="rename_document">Rinomina documento</string>
     <string name="move_to">Sposta in</string>
     <string name="current_folder">Cartella attuale</string>
-    <string name="document_pdf">%1$s · PDF</string>
 
     <!-- Impostazioni -->
     <string name="group_appearance">Aspetto</string>
-    <string name="group_scanning">Scansione e lettura</string>
-    <string name="group_pdf">PDF ed esportazione</string>
+    <string name="group_export">Esportazione</string>
     <string name="group_privacy">Privacy e sicurezza</string>
     <string name="group_about">Informazioni</string>
     <string name="category_appearance_summary">Tema, colore, schede, scorrimento, lingua</string>
-    <string name="category_scanning_summary">Lettura del testo</string>
-    <string name="read_text_switch">Leggi il testo nelle nuove scansioni</string>
-    <string name="read_text_switch_hint">Serve alla ricerca e al PDF con testo selezionabile, e propone il nome del documento. Puoi cambiarlo scansione per scansione.</string>
-    <string name="category_pdf_summary">Metodo, cartella di esportazione</string>
     <string name="category_privacy_summary">Blocco dell\'app, screenshot</string>
-    <string name="category_about_summary">Versione, ripristino delle impostazioni</string>
-    <string name="theme">TEMA</string>
+    <string name="category_about_summary">Versione e licenze</string>
+    <string name="theme">Tema</string>
     <string name="app_lock">Blocca l\'app</string>
-    <string name="app_lock_hint">Chiede impronta, volto o il blocco schermo del telefono all\'apertura e dopo un minuto fuori dall\'app.</string>
+    <string name="app_lock_hint">Chiede impronta, volto o PIN all\'apertura e dopo un minuto fuori dall\'app.</string>
     <string name="hide_screens">Nascondi le schermate</string>
-    <string name="hide_screens_hint">Niente screenshot dell\'app, e nelle app recenti l\'anteprima resta vuota.</string>
+    <string name="hide_screens_hint">Blocca gli screenshot e nasconde l\'anteprima nelle app recenti.</string>
     <string name="app_version">Versione %1$s</string>
-    <string name="about_components">Componenti open source (AndroidX, Jetpack Compose, Kotlin) con licenza Apache 2.0. Scanner e lettura del testo: Google ML Kit, che elabora le immagini sul telefono.</string>
-    <string name="reset_settings">Ripristina impostazioni predefinite</string>
-    <string name="reset_settings_hint">La cartella di esportazione e il blocco dell\'app restano come sono.</string>
-    <string name="msg_settings_reset">Impostazioni predefinite ripristinate</string>
-    <string name="confirm_reset_title">Ripristinare le impostazioni?</string>
-    <string name="confirm_reset_body">Aspetto, lingua, lettura del testo e PDF tornano come all\'installazione. La cartella di esportazione e il blocco dell\'app restano come sono.</string>
-    <string name="confirm_reset_action">Ripristina</string>
+    <string name="about_components">Usa AndroidX, Jetpack Compose e Kotlin (licenza Apache 2.0) e Google ML Kit per la scansione e la lettura del testo.</string>
     <string name="accent_rust">Ruggine</string>
     <string name="accent_blue">Blu</string>
     <string name="accent_plum">Prugna</string>
     <string name="accent_green">Verde</string>
     <string name="lock_title">DocScan è bloccata</string>
-    <string name="lock_body">I tuoi documenti sono protetti.</string>
     <string name="lock_unlock">Sblocca</string>
     <string name="lock_prompt_title">Sblocca DocScan</string>
     <string name="lock_prompt_subtitle">Usa impronta, volto o il blocco schermo</string>
     <string name="msg_lock_unavailable">Imposta un blocco schermo nel telefono per usare il blocco dell\'app</string>
     <string name="msg_lock_disabled">Il telefono non ha più un blocco schermo: blocco dell\'app spento</string>
-    <string name="accent_color">COLORE</string>
-    <string name="card_style">SCHEDE</string>
+    <string name="accent_color">Colore</string>
+    <string name="card_style">Schede</string>
     <string name="card_style_rounded">Arrotondate</string>
-    <string name="page_scroll">SCORRIMENTO PAGINE</string>
+    <string name="page_scroll">Scorrimento pagine</string>
     <string name="page_scroll_horizontal">Orizzontale</string>
     <string name="page_scroll_vertical">Verticale</string>
     <string name="card_style_underlined">Sottolineate</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
     <string name="theme_system">Sistema</string>
-    <string name="language">LINGUA</string>
+    <string name="language">Lingua</string>
     <string name="language_italian">Italiano</string>
     <string name="language_english">English</string>
-    <string name="settings_pdf">PDF</string>
-    <string name="pdf_method_searchable">Testo selezionabile</string>
-    <string name="pdf_method_classic">Classico</string>
-    <string name="pdf_method_searchable_hint">Foto in JPEG con sopra il testo letto: si cerca, si copia e si firma. File leggero, creato subito.</string>
-    <string name="pdf_method_classic_hint">Android ridisegna ogni pagina: niente testo, file più pesante e più lento da creare.</string>
-    <string name="export_folder">CARTELLA DI ESPORTAZIONE</string>
+    <string name="export_folder">Cartella di esportazione</string>
     <string name="ask_every_time">Chiedi ogni volta</string>
-    <string name="pick_folder_hint">Tocca per sceglierne una fissa</string>
+    <string name="pick_folder_hint">Tocca per scegliere una cartella</string>
     <string name="change_folder_hint">Tocca per cambiarla</string>
     <string name="reset">Azzera</string>
     <string name="no_folder_chosen">Nessuna cartella scelta</string>
@@ -264,7 +243,7 @@
         <item quantity="many">%d pagine</item>
         <item quantity="other">%d pagine</item>
     </plurals>
-    <string name="one_a4_sheet">1 foglio A4 · fronte e retro</string>
+    <string name="one_a4_sheet">1 foglio A4</string>
     <string name="scan_default_name">Scansione</string>
     <string name="unsorted">Da ordinare</string>
     <string name="folder_documents">Documenti e moduli</string>
@@ -281,12 +260,12 @@
     <string name="msg_name_invalid">Nome non valido o già in uso</string>
     <string name="msg_folder_created">Cartella \"%1$s\" creata</string>
     <string name="msg_folder_renamed">Cartella rinominata</string>
-    <string name="msg_folder_deleted">Cartella eliminata · documenti spostati in Da ordinare</string>
-    <string name="msg_saved_in">Salvato in %1$s · %2$s</string>
-    <string name="msg_exported">Esportato · %1$s</string>
+    <string name="msg_folder_deleted">Cartella eliminata, documenti spostati in Da ordinare</string>
+    <string name="msg_saved_in">Salvato in %1$s</string>
+    <string name="msg_exported">Documento esportato</string>
     <string name="msg_exported_in">Esportato in %1$s</string>
-    <string name="msg_export_failed">Copia esterna non riuscita, documento salvato in archivio</string>
-    <string name="msg_permission_lost">Permesso sulla cartella non più valido · salvato in archivio</string>
+    <string name="msg_export_failed">Copia non riuscita. Il documento è in archivio</string>
+    <string name="msg_permission_lost">Cartella di esportazione non accessibile. Salvato in archivio</string>
     <string name="msg_page_deleted">Pagina eliminata</string>
     <string name="msg_renamed_to">Rinominato in %1$s</string>
     <string name="msg_moved_to">Spostato in %1$s</string>
@@ -302,11 +281,11 @@
     <string name="msg_default_folder">Cartella predefinita: %1$s</string>
     <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
     <string name="save_error_pages">una pagina non si legge o il PDF non si può creare</string>
-    <string name="msg_change_failed">Modifica non salvata · riprova</string>
+    <string name="msg_change_failed">Modifica non salvata, riprova</string>
     <string name="msg_delete_failed">Eliminazione non riuscita</string>
-    <string name="msg_ocr_failed">Testo non letto · riprova dal menu del documento</string>
+    <string name="msg_ocr_failed">Testo non letto. Riprova dal menu del documento</string>
     <string name="msg_folder_permission_failed">Accesso alla cartella non concesso</string>
-    <string name="msg_folder_access_lost">Cartella predefinita non più accessibile · scegli dove salvare</string>
+    <string name="msg_folder_access_lost">Cartella di esportazione non accessibile, scegli dove salvare</string>
     <string name="rename_file">Rinomina file</string>
 
     <!-- Conferma eliminazione -->
@@ -318,7 +297,7 @@
         <item quantity="other">La cartella «%1$s» verrà eliminata. I %2$d documenti che contiene saranno spostati in Da ordinare.</item>
     </plurals>
     <string name="confirm_purge_title">Rimuovere i file danneggiati?</string>
-    <string name="confirm_purge_body">Verranno cancellati definitivamente. Se pensi di poterli recuperare da un backup del telefono, annulla.</string>
+    <string name="confirm_purge_body">Verranno eliminati per sempre.</string>
     <string name="confirm_purge_action">Rimuovi</string>
 
     <!-- Selezione di più documenti -->

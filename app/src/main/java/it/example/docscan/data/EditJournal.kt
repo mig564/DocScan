@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Cosa fare di una modifica pagine interrotta. */
 enum class Recovery { KEEP_NEW_DELETE_OLD, KEEP_OLD_DELETE_NEW }
 
 /**
@@ -31,24 +30,16 @@ data class EditJournal(
         require(newFiles.none { it in oldFiles }) { "file both new and old" }
     }
 
-    /**
-     * Quale gruppo di file tenere, dati i file che i metadati citano adesso
-     * (pagine e PDF). Se ne citano anche uno solo nuovo, i metadati nuovi sono
-     * già stati scritti.
-     *
-     * @return quale gruppo tenere e quale cancellare
-     */
+    /** Se i metadati citano anche un solo file nuovo, sono già quelli nuovi. */
     fun recovery(currentFiles: List<String>): Recovery =
         if (newFiles.any { it in currentFiles }) Recovery.KEEP_NEW_DELETE_OLD
         else Recovery.KEEP_OLD_DELETE_NEW
 
-    /** Il diario in JSON, da cifrare e salvare. */
     fun encode(): ByteArray = json.encodeToString(this).toByteArray()
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Il diario, o null se non si legge. */
         fun decode(bytes: ByteArray): EditJournal? =
             runCatching { json.decodeFromString<EditJournal>(bytes.decodeToString()) }.getOrNull()
     }

@@ -33,10 +33,6 @@ class PageEditController(
     private val strings get() = ctx.strings
     private val ui: PageEditUi? get() = ctx.state.value.pageEdit
 
-    /**
-     * Modifica lo stato della schermata; non fa nulla se la modifica pagine è
-     * chiusa.
-     */
     private fun update(transform: PageEditUi.() -> PageEditUi) =
         ctx.state.update { s -> s.copy(pageEdit = s.pageEdit?.transform()) }
 
@@ -53,12 +49,7 @@ class PageEditController(
         }
     }
 
-    /**
-     * Miniatura di una pagina della griglia, già salvata o appena scattata.
-     *
-     * @return l'immagine ridotta, senza la rotazione ancora da salvare; null se
-     *   la pagina non si legge
-     */
+    /** La rotazione ancora da salvare non è applicata. Null se la pagina non si legge. */
     suspend fun thumbnail(entry: PageEntry): Bitmap? {
         val record = ui?.record ?: return null
         return when (entry) {
@@ -72,22 +63,14 @@ class PageEditController(
         }
     }
 
-    /** Seleziona la pagina [index], o toglie la selezione. */
     fun toggle(index: Int) = edit { toggle(index) }
 
-    /** Ruota le pagine selezionate di un quarto di giro in senso orario. */
     fun rotate() = edit { rotateSelected() }
 
-    /**
-     * Sposta le pagine selezionate di un posto: indietro con [delta] negativo,
-     * avanti con [delta] positivo.
-     */
     fun move(delta: Int) = edit { moveSelected(delta) }
 
-    /** Porta la pagina [from] in posizione [to], dopo un trascinamento. */
     fun moveTo(from: Int, to: Int) = edit { moveTo(from, to) }
 
-    /** Elimina le pagine selezionate. Se sono tutte, spiega come si elimina il documento. */
     fun delete() {
         val current = ui ?: return
         val pages = current.edit
@@ -101,27 +84,14 @@ class PageEditController(
         deleteFresh(removed)
     }
 
-    /**
-     * Chiede all'Activity di aprire lo scanner per aggiungere pagine in fondo.
-     * Per le carte non fa nulla.
-     */
     fun requestAdd() = update { if (saving || edit.isCard) this else copy(scanRequest = PageScanRequest.Add) }
 
-    /**
-     * Chiede all'Activity di aprire lo scanner per rifare la pagina selezionata,
-     * che deve essere una sola.
-     */
     fun requestRetake() = update {
         val index = edit.selected.singleOrNull()
         if (saving || index == null) this else copy(scanRequest = PageScanRequest.Retake(index, edit.entries[index]))
     }
 
-    /**
-     * Consegna all'Activity la richiesta di aprire lo scanner e la toglie dallo
-     * stato, così non si ripete.
-     *
-     * @return la richiesta, o null se non ce n'è una
-     */
+    /** Consegna la richiesta all'Activity e la toglie dallo stato, così non si ripete. */
     fun consumeScanRequest(): PageScanRequest? {
         val request = ui?.scanRequest
         update { copy(scanRequest = null) }
@@ -129,10 +99,8 @@ class PageEditController(
     }
 
     /**
-     * Pagine restituite dallo scanner per [request]. Per una pagina da
-     * rifare si usa la prima pagina scattata; se la pagina sostituita era già
-     * nuova, il suo file si cancella. La scansione si scarta durante il
-     * salvataggio, o se in quella posizione adesso c'è un'altra pagina.
+     * Se intanto si sta salvando, o in quella posizione c'è un'altra pagina, la
+     * scansione si scarta.
      */
     fun onScanned(request: PageScanRequest, uris: List<Uri>) {
         val paths = uris.mapNotNull { uri -> uri.takeIf { it.scheme == "file" }?.path }
@@ -153,7 +121,6 @@ class PageEditController(
         }
     }
 
-    /** "Fatto": senza modifiche si chiude, altrimenti si scrive tutto. */
     fun done() {
         val current = ui ?: return
         if (current.saving) return
@@ -163,14 +130,12 @@ class PageEditController(
         }
         update { copy(saving = true) }
         ctx.scope.launch {
-            // Si segnala quante pagine andavano lette e non si sono lette.
             var missing = 0
             val updated = runCatchingCancellable {
                 repo.applyPageEdit(
                     id = current.record.id,
                     entries = current.edit.entries,
                     readText = { bytes -> readJpegText(ocr, bytes).also { if (it == null) missing++ } },
-                    pdfMethod = ctx.state.value.settings.pdfMethod,
                 )
             }.getOrElse { error ->
                 logProblem("page edit not saved", error)
@@ -197,7 +162,6 @@ class PageEditController(
         }
     }
 
-    /** X o tasto indietro. Se ci sono modifiche non salvate, prima si chiede conferma. */
     fun close() {
         val current = ui ?: return
         when {
@@ -207,25 +171,18 @@ class PageEditController(
         }
     }
 
-    /** Chiude la conferma e torna alla modifica. */
     fun cancelDiscard() = update { copy(confirmDiscard = false) }
 
-    /**
-     * Scarta le modifiche, cancella le pagine appena scattate e torna al
-     * documento.
-     */
     fun discard() {
         val current = ui ?: return
         deleteFresh(current.edit.entries)
         closeTo(current.record)
     }
 
-    /** Chiude la modifica e mostra [record]. */
     private fun closeTo(record: DocumentRecord) = ctx.state.update {
         it.copy(screen = Screen.DETAIL, pageEdit = null, library = it.library.copy(openDoc = record))
     }
 
-    /** Cancella dalla cache dello scanner i file delle pagine nuove tra [entries]. */
     private fun deleteFresh(entries: List<PageEntry>) {
         val files = entries.filterIsInstance<PageEntry.Fresh>().map { File(it.path) }
         if (files.isEmpty()) return

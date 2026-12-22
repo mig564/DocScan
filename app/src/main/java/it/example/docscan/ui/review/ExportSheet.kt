@@ -51,7 +51,6 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextTitle
 
-/** Pannello di salvataggio: destinazione, cartella, avanzamento. */
 @Composable
 internal fun ExportSheet(
     pending: PendingScan,
@@ -66,9 +65,6 @@ internal fun ExportSheet(
     BottomSheet(
         onDismiss = onDismiss,
         dismissible = stage != ExportStage.BUSY,
-        // Dalla scelta della cartella il tasto indietro torna alle
-        // destinazioni senza chiudere il pannello. È un passo interno, quindi
-        // non serve animazione: il pannello resta dov'è.
         onBack = if (stage == ExportStage.FOLDERS) onBackToDestinations else null,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
@@ -129,7 +125,6 @@ internal fun ExportSheet(
                             DestinationRow(
                                 icon = Icons.Default.Folder,
                                 label = folderName(folder),
-                                sub = stringResource(R.string.on_phone),
                                 onClick = { onSaveToFolder(folder) },
                             )
                         }
@@ -170,12 +165,11 @@ internal fun ExportSheet(
     }
 }
 
-/** Riga di una destinazione o di una cartella. */
 @Composable
 private fun DestinationRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    sub: String,
+    sub: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -192,7 +186,7 @@ private fun DestinationRow(
         Icon(icon, null, Modifier.size(22.dp), Accent)
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnSurface)
-            Text(sub, fontSize = TextLabel, color = OnSurfaceVariant)
+            if (sub != null) Text(sub, fontSize = TextLabel, color = OnSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), OnSurfaceFaint)
     }

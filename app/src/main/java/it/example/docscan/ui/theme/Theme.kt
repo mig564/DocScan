@@ -20,14 +20,6 @@ import it.example.docscan.data.AccentColor
 import it.example.docscan.data.CardStyle
 import it.example.docscan.data.ThemeMode
 
-/**
- * Schema Material per l'accento scelto, chiaro o scuro.
- *
- * Si costruisce quando serve invece di tenere otto costanti (quattro accenti
- * per due temi), perché l'utente cambia colore di rado.
- *
- * @return i colori che usano i componenti Material
- */
 private fun schemeFor(accent: AccentColor, dark: Boolean): ColorScheme {
     val t = tonesFor(accent, dark)
     return if (dark) {
@@ -84,11 +76,6 @@ private val DocScanTypography = Typography(
     labelSmall = TextStyle(fontSize = TextMeta, fontWeight = FontWeight.Normal),
 )
 
-/**
- * [ThemeMode.SYSTEM] delega a [isSystemInDarkTheme], quindi l'app segue anche i
- * cambi automatici del telefono (pianificazione notturna, risparmio energetico)
- * senza bisogno di riavvio.
- */
 @Composable
 fun DocScanTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -102,9 +89,8 @@ fun DocScanTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
-    // Senza questo, in tema scuro le icone di sistema restano scure su fondo
-    // scuro (e viceversa), e ora e batteria non si vedono. Si imposta a ogni
-    // cambio di tema, perché il tema può cambiare senza riavviare l'Activity.
+    // Senza questo, in tema scuro le icone di sistema restano scure e non si
+    // vedono.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

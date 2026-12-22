@@ -12,15 +12,11 @@ import kotlin.math.min
 /**
  * Dove vanno immagini e testo nelle pagine del PDF con testo selezionabile.
  *
- * Segue le stesse regole del PDF disegnato da Android ([PdfBuilder] e
- * [A4Composer]) per pagina, posizioni e scala. Cambia solo il modo di
- * scrivere il file, quindi a vista i due metodi danno pagine identiche.
- *
  * Contiene solo calcoli, e i test girano sulla JVM.
  */
 object PdfLayout {
 
-    // A4 in punti PostScript, a 72 dpi, arrotondato come nel PDF di Android.
+    // A4 in punti PostScript, a 72 dpi.
     const val A4_SHORT = 595f
     const val A4_LONG = 842f
 
@@ -48,19 +44,11 @@ object PdfLayout {
     /** Dove si disegna un'immagine, ed eventualmente dove la si ritaglia. */
     data class Frame(val drawn: Rect, val clip: Rect? = null)
 
-    /** Una pagina con la sua immagine. */
     data class PageFrame(val width: Float, val height: Float, val frame: Frame)
 
     /**
-     * La pagina A4 di un documento. Segue l'orientamento dell'immagine, che
-     * entra intera e centrata: una scansione orizzontale dentro un A4
-     * verticale sprecherebbe mezzo foglio.
-     *
-     * La scala è la più piccola fra quella che riempie la larghezza e quella che
-     * riempie l'altezza. Una foto di 3000 × 2000 pixel va su una pagina di 842 ×
-     * 595 punti e occupa 842 × 561, con 17 punti bianchi sopra e sotto.
-     *
-     * @return dimensioni della pagina e rettangolo dell'immagine, in punti
+     * La pagina A4 di un documento, nell'orientamento dell'immagine, che entra
+     * intera e centrata.
      */
     fun documentPage(imageWidth: Int, imageHeight: Int): PageFrame {
         val landscape = imageWidth > imageHeight
@@ -73,17 +61,12 @@ object PdfLayout {
     }
 
     /**
-     * Dove va ogni facciata di una carta sul foglio A4 verticale.
+     * Dove va ogni facciata di una carta sul foglio A4.
      *
-     * TRUE_SCALE: l'immagine entra nel riquadro mantenendo le proporzioni. Un
-     * ritaglio impreciso lascia margini bianchi, ma nessuna misura è falsata.
-     * FILL: l'immagine copre tutto il riquadro e si ritaglia al centro; la scala
-     * non è più garantita.
+     * TRUE_SCALE mantiene le proporzioni e può lasciare margini bianchi. FILL copre
+     * tutto il riquadro e ritaglia al centro.
      *
-     * @param sides dimensioni in pixel di fronte e retro; dalla terza facciata
-     *   in poi non c'è posto sul foglio
-     * @return un riquadro per ogni facciata, in punti; con FILL anche il
-     *   rettangolo di ritaglio
+     * @param sides dimensioni in pixel di fronte e retro
      */
     fun cardSheet(format: CardFormat, fitMode: FitMode, sides: List<Pair<Int, Int>>): List<Frame> =
         CardSheet.slots(format).zip(sides) { slot, (w, h) ->
@@ -104,15 +87,12 @@ object PdfLayout {
         }
 
     /**
-     * Le righe di [text] come testo invisibile sopra l'immagine disegnata in
-     * [frame], nel punto e con l'inclinazione da cui sono state lette. Una riga
-     * vuota si salta, come una riga che cade fuori dal ritaglio.
+     * Le righe di [text] come testo invisibile sopra l'immagine in [frame]. Una
+     * riga poco inclinata ne dà una per parola; quelle vuote o fuori dal ritaglio
+     * si saltano.
      *
-     * Le coordinate passano dai pixel ai punti e la y si capovolge, perché
-     * l'immagine ha l'origine in alto e il PDF in basso. Il testo si alza un poco
-     * dal lato basso della riga ([BASELINE_RISE]), dove poggiano le lettere.
-     *
-     * @return le righe da scrivere; una riga poco inclinata ne dà una per parola
+     * Le coordinate passano dai pixel ai punti e la y si capovolge, perché il PDF
+     * ha l'origine in basso.
      */
     fun textRuns(text: PageText, frame: Frame): List<TextRun> {
         if (text.imageWidth <= 0 || text.imageHeight <= 0) return emptyList()
@@ -147,18 +127,9 @@ object PdfLayout {
     }
 
     /**
-     * Una riga inclinata scritta una parola alla volta, ognuna dritta e nel
-     * punto della riga in cui cade. La posizione di ogni parola segue la
-     * larghezza dei caratteri che la precedono, scalata sulla lunghezza letta.
-     *
-     * @param line il testo della riga
-     * @param baseX inizio della linea di base, in punti
-     * @param baseY inizio della linea di base, in punti
-     * @param ux direzione della riga in orizzontale, da -1 a 1
-     * @param uy direzione della riga in verticale, da -1 a 1
-     * @param length lunghezza della riga, in punti
-     * @param size corpo del carattere, in punti
-     * @return un elemento per parola, tutti con inclinazione zero
+     * Una riga inclinata scritta una parola alla volta, ognuna dritta e nel punto
+     * in cui cade. ([ux], [uy]) è la direzione della riga; le lunghezze sono in
+     * punti.
      */
     private fun wordByWord(
         line: String,

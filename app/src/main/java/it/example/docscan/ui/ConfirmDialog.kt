@@ -30,13 +30,7 @@ import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
 
-/**
- * Dialogo di conferma per un'azione distruttiva.
- *
- * Il pulsante di conferma usa il rosso dell'eliminazione, l'unico rosso
- * dell'interfaccia, e sta a destra come negli altri dialoghi. Un tocco fuori o
- * il tasto indietro annullano, così nel dubbio non si cancella nulla.
- */
+/** Conferma di un'azione distruttiva. Un tocco fuori o il tasto indietro annullano. */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -78,7 +72,6 @@ fun ConfirmDialog(
     }
 }
 
-/** Il dialogo giusto per ciascuna [DeleteRequest], con i testi già risolti. */
 @Composable
 fun DeleteConfirmDialog(
     request: DeleteRequest,

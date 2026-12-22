@@ -16,45 +16,25 @@ import kotlin.coroutines.resumeWithException
 import kotlin.math.hypot
 
 /**
- * Riconoscimento del testo, interamente sul dispositivo.
- *
- * Il modello text-recognition è dentro l'APK, quindi non fa chiamate di rete
- * e funziona anche in modalità aereo. Il manifest non dichiara il permesso
- * INTERNET, e chiunque può verificarlo.
+ * Riconoscimento del testo sul dispositivo. Il modello è dentro l'APK, quindi
+ * funziona anche senza rete.
  */
 class Ocr {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /**
-     * Righe riconosciute con la loro posizione, nell'ordine in cui compaiono
-     * sulla pagina.
-     *
-     * Su una fattura etichetta e valore stanno sulla stessa riga
-     * ("Totale   € 2.480,00"). Ridurre la pagina a una sola stringa perderebbe
-     * questa informazione, la più affidabile, e lascerebbe solo le regex. La
-     * posizione serve anche al testo selezionabile del PDF.
-     *
-     * @return le righe della pagina; nessuna riga se la pagina è bianca
-     * @throws Exception se l'immagine non si apre o la lettura fallisce
+     * Le righe della pagina con la loro posizione, che serve a trovare i campi
+     * (etichetta e valore stanno sulla stessa riga) e al testo selezionabile del
+     * PDF.
      */
     suspend fun readPage(context: Context, imageUri: Uri): PageText =
         read(withContext(Dispatchers.IO) { InputImage.fromFilePath(context, imageUri) })
 
-    /**
-     * Come l'altra [readPage], per una pagina già in memoria, perché le pagine
-     * salvate non passano mai da un file in chiaro.
-     *
-     * @return le righe con la posizione, in pixel di [bitmap]
-     */
+    /** Per una pagina già in memoria: le pagine salvate non passano mai da un file in chiaro. */
     suspend fun readPage(bitmap: Bitmap): PageText = read(InputImage.fromBitmap(bitmap, 0))
 
-    /**
-     * Passa l'immagine a ML Kit e aspetta il risultato. ML Kit risponde con delle
-     * callback, qui trasformate in una funzione sospesa.
-     *
-     * @return le righe non vuote, con le dimensioni dell'immagine letta
-     */
+    /** ML Kit risponde con delle callback, qui trasformate in una funzione sospesa. */
     private suspend fun read(image: InputImage): PageText =
         suspendCancellableCoroutine { cont ->
             recognizer.process(image)
@@ -68,11 +48,8 @@ class Ocr {
         }
 
     /**
-     * La riga con il lato basso del suo riquadro. I quattro angoli arrivano in
-     * senso orario dall'alto a sinistra e seguono l'inclinazione della riga; se
-     * mancano si usa il riquadro dritto.
-     *
-     * @return la riga, o null se è vuota o ML Kit non dice dove si trova
+     * La riga con il lato basso del suo riquadro. Gli angoli arrivano in senso
+     * orario dall'alto a sinistra; se mancano si usa il riquadro dritto.
      */
     private fun toTextLine(line: Text.Line): TextLine? {
         val text = line.text.trim()
@@ -100,26 +77,14 @@ class Ocr {
         )
     }
 
-    /**
-     * Testo letto da più pagine, e quante pagine non si sono potute leggere.
-     *
-     * @property pages una per pagina, nell'ordine delle pagine; null dove la
-     *   lettura è fallita
-     */
+    /** Il testo di ogni pagina, null dove la lettura è fallita. */
     data class Pages(val failedPages: Int, val pages: List<PageText?>)
 
-    /**
-     * Testo di tutte le pagine, nell'ordine di scansione. Una pagina che non si
-     * legge non ferma le altre e si conta in [Pages.failedPages], perché una
-     * lettura fallita va distinta da una pagina senza testo.
-     *
-     * @return una voce per ogni Uri di [imageUris], nello stesso ordine
-     */
+    /** Una pagina che non si legge non ferma le altre e si conta in [Pages.failedPages]. */
     suspend fun readPages(context: Context, imageUris: List<Uri>): Pages {
         val pages = imageUris.map { uri -> runCatchingCancellable { readPage(context, uri) }.getOrNull() }
         return Pages(failedPages = pages.count { it == null }, pages = pages)
     }
 
-    /** Rilascia il riconoscitore. Da chiamare quando il ViewModel viene distrutto. */
     fun close() = recognizer.close()
 }

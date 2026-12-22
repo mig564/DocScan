@@ -49,13 +49,7 @@ import it.example.docscan.ui.theme.PaperLineSoft
 import it.example.docscan.ui.theme.SurfaceContainer
 import it.example.docscan.ui.theme.TextLabel
 
-/**
- * Anteprima stilizzata del documento.
- *
- * Si mostra al posto dell'immagine reale finché la miniatura cifrata non è
- * pronta. Disegnata a blocchi, a differenza di un rettangolo grigio, fa
- * capire a colpo d'occhio che tipo di documento è senza decifrare nulla.
- */
+/** Disegno stilizzato di un documento, modulo o scontrino, al posto della sua immagine. */
 @Composable
 fun PaperThumb(kind: DocKind, modifier: Modifier = Modifier, shape: Shape = CornerSmall) {
     Column(
@@ -108,7 +102,6 @@ fun PaperThumb(kind: DocKind, modifier: Modifier = Modifier, shape: Shape = Corn
     }
 }
 
-/** Barretta orizzontale usata nelle anteprime di carta. */
 @Composable
 private fun Bar(fraction: Float, height: Dp, color: Color, align: Alignment.Horizontal) {
     Column(
@@ -125,11 +118,8 @@ private fun Bar(fraction: Float, height: Dp, color: Color, align: Alignment.Hori
 }
 
 /**
- * Freccia indietro circolare, uguale in tutte le barre.
- *
- * Le misure sono parametri perché la barra della selezione e il pannello di
- * salvataggio la vogliono più piccola. Altrove resta di 44.dp, perché sotto
- * quella misura diventa scomoda da toccare.
+ * Freccia indietro circolare, uguale in tutte le barre. Sotto i 44dp diventa
+ * scomoda da toccare.
  */
 @Composable
 fun BackButton(
@@ -155,16 +145,8 @@ fun BackButton(
 }
 
 /**
- * Filtro della libreria, nei due aspetti scelti nelle impostazioni.
- *
- * Con le carte arrotondate è una pastiglia, piena del colore d'accento quando
- * è attiva e solo contornata quando non lo è. Con le carte sottolineate è
- * un'etichetta semplice con un filetto sotto.
- *
- * I due aspetti stanno in un solo componente perché a sceglierli è
- * l'impostazione, non il chiamante: la libreria chiede un filtro e basta.
- * L'altezza è 34dp in entrambi i casi, anche senza sfondo visibile, così
- * l'area da toccare resta la stessa.
+ * Filtro della libreria, nei due aspetti scelti nelle impostazioni. L'altezza è la
+ * stessa in entrambi.
  */
 @Composable
 fun LibraryFilter(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {

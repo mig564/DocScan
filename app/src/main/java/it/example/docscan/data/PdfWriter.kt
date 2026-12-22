@@ -12,28 +12,17 @@ import kotlin.math.sin
 
 /**
  * Scrive un PDF di immagini JPEG con sopra il loro testo, invisibile ma
- * selezionabile, come fa Adobe Scan.
+ * selezionabile.
  *
- * Le immagini entrano così come sono, con il filtro DCTDecode, senza essere
- * ridisegnate o ricompresse: il PDF pesa quanto le foto e si scrive in un
- * attimo. Il testo usa l'Helvetica standard, che ogni lettore PDF conosce
- * senza doverla incorporare, in modalità invisibile. A schermo si vede la
- * foto, ma il testo si può cercare, selezionare e copiare.
- *
- * Il file è un PDF 1.7 completo di indice degli oggetti, metadati, lingua e
- * identificativo del file. Firme e annotazioni usano l'identificativo per
- * riconoscere il documento quando ci aggiungono qualcosa.
- *
- * Usa solo Kotlin e java.*, senza API Android, quindi i test girano sulla JVM.
+ * Le immagini entrano così come sono, senza ricomprimerle. Il testo usa l'Helvetica
+ * standard, che ogni lettore conosce senza incorporarla.
  */
 object PdfWriter {
 
-    /** Un'immagine JPEG da inserire, con le sue dimensioni in pixel. */
     class Image(val jpeg: ByteArray, val pixelWidth: Int, val pixelHeight: Int, val gray: Boolean = false)
 
     /** Rettangolo in punti PostScript, con l'origine in basso a sinistra come nel PDF. */
     data class Rect(val x: Float, val y: Float, val width: Float, val height: Float) {
-        /** Vero se il punto ([px], [py]) sta nel rettangolo, bordi compresi. */
         fun contains(px: Float, py: Float) = px >= x && px <= x + width && py >= y && py <= y + height
     }
 
@@ -55,30 +44,14 @@ object PdfWriter {
      */
     data class TextRun(val text: String, val x: Float, val y: Float, val angleDegrees: Float, val width: Float, val size: Float)
 
-    /**
-     * Una pagina del PDF.
-     *
-     * @property width larghezza in punti
-     * @property height altezza in punti
-     * @property images le immagini, disegnate nell'ordine dato
-     * @property text il testo invisibile da mettere sopra
-     */
     class Page(val width: Float, val height: Float, val images: List<Placement>, val text: List<TextRun> = emptyList())
 
     /**
-     * Il PDF con [pages], in ordine.
+     * Scrive prima gli oggetti comuni, poi pagine e immagini, infine l'indice con
+     * la posizione di ogni oggetto.
      *
-     * Scrive prima gli oggetti comuni (catalogo, elenco delle pagine, carattere,
-     * metadati), poi pagine e immagini, infine l'indice con la posizione in byte
-     * di ogni oggetto, che il lettore usa per trovarli.
-     *
-     * @param title titolo nei metadati, quello che il lettore mostra in alto
-     * @param language lingua del testo, per esempio "it-IT", usata dalla sintesi
-     *   vocale e dalla ricerca
-     * @param createdAt quando è stato creato, in millisecondi
-     * @param fileId 16 byte casuali che identificano il file, diversi per ogni documento
-     * @return i byte del file, pronti da salvare
-     * @throws IllegalArgumentException se [pages] è vuoto
+     * @param language per esempio "it-IT"
+     * @param fileId 16 byte casuali, diversi per ogni documento
      */
     fun write(
         pages: List<Page>,
@@ -150,14 +123,8 @@ object PdfWriter {
     }
 
     /**
-     * Il contenuto di una pagina: prima le immagini, poi il testo invisibile
-     * sopra.
-     *
-     * Per ogni riga di testo calcola di quanto allargare o stringere i caratteri:
-     * la larghezza voluta divisa per quella naturale in Helvetica, in
-     * percentuale. Così la selezione è lunga quanto la riga nella foto.
-     *
-     * @return i comandi di disegno del PDF, non ancora compressi
+     * Il contenuto di una pagina: le immagini, poi il testo. La larghezza dei
+     * caratteri si adatta, così la selezione è lunga quanto la riga nella foto.
      */
     private fun content(page: Page): ByteArray {
         val c = StringBuilder()
@@ -193,14 +160,10 @@ object PdfWriter {
         return bytes.toByteArray()
     }
 
-    // --------------------------------------------------------------- Testo
-
     /**
      * [text] nella codifica WinAnsi dell'Helvetica standard. Le lettere che la
      * codifica non ha perdono l'accento ("Ş" diventa "S"); un carattere senza
      * equivalente diventa "?", così la riga conserva la sua lunghezza.
-     *
-     * @return un byte per ogni carattere di [text]
      */
     fun winAnsi(text: String): ByteArray {
         val out = ByteArrayOutputStream()
@@ -220,7 +183,6 @@ object PdfWriter {
         '™' to 0x99, 'š' to 0x9A, '›' to 0x9B, 'œ' to 0x9C, 'ž' to 0x9E, 'Ÿ' to 0x9F,
     )
 
-    /** Il codice WinAnsi di [ch], o null se la codifica non lo ha. */
     private fun winAnsiCode(ch: Char): Int? = when {
         ch == '\t' -> ' '.code
         ch.code in 0x20..0x7E -> ch.code
@@ -229,11 +191,9 @@ object PdfWriter {
     }
 
     /**
-     * Larghezza di un testo in Helvetica: la somma delle larghezze dei suoi
-     * caratteri. "Ciao" è largo 2056, cioè 24,7 punti con un corpo di 12.
+     * Larghezza di un testo in Helvetica, in millesimi del corpo.
      *
      * @param encoded il testo già passato da [winAnsi]
-     * @return la larghezza in millesimi del corpo del carattere
      */
     fun helveticaWidth(encoded: ByteArray): Int = encoded.sumOf { glyphWidth(it.toInt() and 0xFF) }
 
@@ -254,12 +214,8 @@ object PdfWriter {
     )
 
     /**
-     * La larghezza di un carattere WinAnsi. Per le lettere accentate vale quella
-     * della lettera senza accento, che nell'Helvetica è la stessa.
-     *
-     * @param code codice WinAnsi, da 0 a 255
-     * @return la larghezza in millesimi del corpo; 556, un valore medio, se il
-     *   carattere non è in tabella
+     * Per le lettere accentate vale la larghezza della lettera senza accento; 556,
+     * un valore medio, se il carattere non è in tabella.
      */
     private fun glyphWidth(code: Int): Int {
         if (code in 32..126) return ASCII_WIDTHS[code - 32]
@@ -271,12 +227,7 @@ object PdfWriter {
         return 556
     }
 
-    /**
-     * Stringa letterale PDF, con parentesi e barre rovesciate protette e
-     * caratteri di controllo in ottale.
-     *
-     * @return il testo fra parentesi tonde, come lo vuole il comando `Tj`
-     */
+    /** Stringa letterale PDF, fra parentesi tonde, con i caratteri speciali protetti. */
     private fun literal(encoded: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         out.write('('.code)
@@ -295,21 +246,11 @@ object PdfWriter {
         return out.toByteArray()
     }
 
-    /**
-     * Stringa di testo dei metadati, in UTF-16 con il segno d'ordine, così va
-     * bene per qualunque lingua.
-     *
-     * @return la stringa in esadecimale, per esempio "<FEFF0041>" per "A"
-     */
+    /** Stringa dei metadati in UTF-16, così va bene per ogni lingua: "A" diventa "<FEFF0041>". */
     private fun textString(text: String): String =
         "<FEFF" + text.toByteArray(Charsets.UTF_16BE).joinToString("") { String.format(Locale.ROOT, "%02X", it.toInt() and 0xFF) } + ">"
 
-    /**
-     * Data nel formato del PDF: D:AAAAMMGGhhmmss+hh'mm'.
-     *
-     * @return per esempio "D:20261222103000+01'00'" per le 10:30 del 22 dicembre
-     *   2026 in Italia
-     */
+    /** Data nel formato del PDF, per esempio "D:20261222103000+01'00'". */
     private fun pdfDate(epochMs: Long, zone: TimeZone): String {
         val cal = Calendar.getInstance(zone, Locale.ROOT).apply { timeInMillis = epochMs }
         val offsetMinutes = zone.getOffset(epochMs) / 60_000
@@ -323,22 +264,12 @@ object PdfWriter {
         )
     }
 
-    /**
-     * Numero per il PDF: punto decimale, al massimo tre cifre dopo il punto,
-     * senza zeri inutili.
-     *
-     * Per esempio 12.5 diventa "12.5" e 3.0 diventa "3".
-     */
+    /** Numero con al massimo tre decimali, senza zeri inutili. */
     private fun n(value: Float): String {
         val s = String.format(Locale.ROOT, "%.3f", value).trimEnd('0').trimEnd('.')
         return if (s == "-0") "0" else s
     }
 
-    /**
-     * Comprime [data] con l'algoritmo che il PDF chiama FlateDecode.
-     *
-     * @return i byte compressi
-     */
     private fun deflate(data: ByteArray): ByteArray {
         val deflater = Deflater(Deflater.BEST_COMPRESSION)
         return try {
@@ -360,29 +291,22 @@ object PdfWriter {
 
         val size: Int get() = buffer.size()
 
-        /** Aggiunge [text] così com'è. Accetta solo caratteri ASCII. */
+        /** Solo caratteri ASCII. */
         fun raw(text: String) = buffer.write(text.toByteArray(Charsets.US_ASCII))
 
-        /** Aggiunge [data] senza modificarli. */
         fun bytes(data: ByteArray) = buffer.write(data)
 
-        /** Posizione in byte da cui comincia l'oggetto [id], per l'indice finale. */
         fun offsetOf(id: Int): Int = offsets.getValue(id)
 
-        /**
-         * Scrive l'oggetto numero [id] con il contenuto di [body] e ne segna la
-         * posizione.
-         */
+        /** Scrive l'oggetto [id] e ne segna la posizione. */
         fun obj(id: Int, body: () -> String) {
             offsets[id] = size
             raw("$id 0 obj\n${body()}\nendobj\n")
         }
 
         /**
-         * Scrive un oggetto che contiene dati binari, come un'immagine, e ne
-         * segna la posizione.
-         *
-         * @param dictionary le proprietà dei dati; la lunghezza si aggiunge qui
+         * Scrive un oggetto con dati binari, come un'immagine. La lunghezza si
+         * aggiunge qui a [dictionary].
          */
         fun stream(id: Int, data: ByteArray, dictionary: String) {
             offsets[id] = size
@@ -391,7 +315,6 @@ object PdfWriter {
             raw("\nendstream\nendobj\n")
         }
 
-        /** Il file scritto finora. */
         fun toByteArray(): ByteArray = buffer.toByteArray()
     }
 }
