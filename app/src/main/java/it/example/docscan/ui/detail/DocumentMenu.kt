@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -20,13 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import it.example.docscan.R
-import it.example.docscan.ui.theme.CornerMedium
+import it.example.docscan.ui.AppMenu
 import it.example.docscan.ui.theme.DangerText
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceMid
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.OutlineSoft
-import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 
@@ -48,12 +46,7 @@ fun DocumentMenu(
     onInfo: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        shape = CornerMedium,
-        containerColor = Surface,
-    ) {
+    AppMenu(expanded = expanded, onDismiss = onDismiss) {
         fun pick(action: () -> Unit): () -> Unit = {
             onDismiss()
             action()

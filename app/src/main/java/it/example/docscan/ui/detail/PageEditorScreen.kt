@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -63,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import it.example.docscan.R
 import it.example.docscan.data.PageEntry
+import it.example.docscan.ui.AppMenu
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.ConfirmDialog
 import it.example.docscan.ui.PageEditUi
@@ -210,12 +210,7 @@ fun PageEditorScreen(
                             { open = true },
                             Modifier.fillMaxWidth(),
                         )
-                        DropdownMenu(
-                            expanded = open,
-                            onDismissRequest = { open = false },
-                            shape = CornerMedium,
-                            containerColor = Surface,
-                        ) {
+                        AppMenu(expanded = open, onDismiss = { open = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.move_left), fontSize = TextBody, color = OnSurface) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = OnSurfaceMid) },
