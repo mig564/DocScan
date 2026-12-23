@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
  */
 class Ocr {
 
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    /** Si carica alla prima lettura: all'avvio rallenterebbe l'apertura dell'app. */
+    private val recognizer = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     /**
      * Le righe della pagina con la loro posizione, che serve a trovare i campi
@@ -37,7 +38,7 @@ class Ocr {
     /** ML Kit risponde con delle callback, qui trasformate in una funzione sospesa. */
     private suspend fun read(image: InputImage): PageText =
         suspendCancellableCoroutine { cont ->
-            recognizer.process(image)
+            recognizer.value.process(image)
                 .addOnSuccessListener { visionText ->
                     val lines = visionText.textBlocks
                         .flatMap { block -> block.lines }
@@ -86,5 +87,7 @@ class Ocr {
         return Pages(failedPages = pages.count { it == null }, pages = pages)
     }
 
-    fun close() = recognizer.close()
+    fun close() {
+        if (recognizer.isInitialized()) recognizer.value.close()
+    }
 }

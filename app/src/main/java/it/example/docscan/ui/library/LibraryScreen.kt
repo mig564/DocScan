@@ -200,52 +200,54 @@ fun LibraryScreen(
 
             SearchField(library.query, searching, onQueryChange, ::exitSearch)
 
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = if (searching && !selecting) 24.dp else BottomBarHeight + 30.dp),
-            ) {
-                if (library.loaded && library.query.isBlank()) {
-                    item(key = "folders") {
-                        FolderStrip(
-                            modifier = Modifier.rowMotion(this),
-                            folders = library.folders,
-                            records = library.records,
-                            loadThumb = loadThumb,
-                            onOpen = onOpenFolder,
-                            onActions = onFolderActions,
-                            onCreate = onCreateFolder,
-                        )
+            // Prima del caricamento l'elenco non c'è, così poi compare intero invece
+            // di riempirsi una riga alla volta.
+            if (library.loaded) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = if (searching && !selecting) 24.dp else BottomBarHeight + 30.dp),
+                ) {
+                    if (library.query.isBlank()) {
+                        item(key = "folders") {
+                            FolderStrip(
+                                modifier = Modifier.rowMotion(this),
+                                folders = library.folders,
+                                records = library.records,
+                                loadThumb = loadThumb,
+                                onOpen = onOpenFolder,
+                                onActions = onFolderActions,
+                                onCreate = onCreateFolder,
+                            )
+                        }
                     }
-                }
 
-                // Prima del caricamento il messaggio non compare, perché l'archivio
-                // non è ancora stato letto.
-                if (library.loaded && groups.isEmpty()) {
-                    item(key = "empty") { EmptyState(library.query.isNotBlank()) }
-                }
-
-                groups.forEach { group ->
-                    item(key = group.key, contentType = "group") { GroupLabel(group, Modifier.rowMotion(this)) }
-                    items(group.docs, key = { it.id }, contentType = { "document" }) { doc ->
-                        DocumentRow(
-                            modifier = Modifier.rowMotion(this),
-                            doc = doc,
-                            detail = stringResource(
-                                R.string.document_detail,
-                                foldersById[doc.folderId]?.let { folderName(it) }.orEmpty(),
-                                doc.pageLabel(),
-                            ),
-                            showFolder = true,
-                            selected = if (selecting) doc.id in library.selected else null,
-                            loadThumb = loadThumb,
-                            onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
-                            onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
-                        )
+                    if (groups.isEmpty()) {
+                        item(key = "empty") { EmptyState(library.query.isNotBlank()) }
                     }
-                }
 
-                if (library.trash.isNotEmpty() && !searching && !selecting) {
-                    item(key = "trash") { TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this)) }
+                    groups.forEach { group ->
+                        item(key = group.key, contentType = "group") { GroupLabel(group, Modifier.rowMotion(this)) }
+                        items(group.docs, key = { it.id }, contentType = { "document" }) { doc ->
+                            DocumentRow(
+                                modifier = Modifier.rowMotion(this),
+                                doc = doc,
+                                detail = stringResource(
+                                    R.string.document_detail,
+                                    foldersById[doc.folderId]?.let { folderName(it) }.orEmpty(),
+                                    doc.pageLabel(),
+                                ),
+                                showFolder = true,
+                                selected = if (selecting) doc.id in library.selected else null,
+                                loadThumb = loadThumb,
+                                onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
+                                onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
+                            )
+                        }
+                    }
+
+                    if (library.trash.isNotEmpty() && !searching && !selecting) {
+                        item(key = "trash") { TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this)) }
+                    }
                 }
             }
         }

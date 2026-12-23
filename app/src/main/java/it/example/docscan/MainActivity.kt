@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -101,7 +102,7 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_IMPORT = "it.example.docscan.IMPORT"
 
         /** Attesa massima dei dati prima di disegnare la prima schermata. */
-        private const val FIRST_FRAME_MAX_WAIT_MS = 800L
+        private const val FIRST_FRAME_MAX_WAIT_MS = 2_000L
 
         /** Impronta, volto o blocco schermo del telefono, combinazione che funziona su tutte le versioni supportate. */
         private const val AUTHENTICATORS =
@@ -207,22 +208,23 @@ class MainActivity : FragmentActivity() {
         vm.settings.setDefaultFolder(treeUri, label)
     }
 
+    /** Vero quando l'interfaccia contiene l'archivio, o la schermata di blocco. */
+    private var contentReady = false
+
     /**
-     * Tiene la schermata di avvio finché la libreria non è caricata, al massimo
+     * Tiene la schermata di avvio finché [contentReady] è falso, al massimo
      * [FIRST_FRAME_MAX_WAIT_MS], altrimenti si vedrebbe per un attimo una libreria
-     * vuota. Finché onPreDraw restituisce false, il disegno si rimanda.
+     * vuota. Non basta che i dati siano letti: devono essere già nell'interfaccia.
+     * Finché onPreDraw restituisce false, il disegno si rimanda.
      */
-    private fun holdFirstFrameUntilLoaded() {
-        // Il ViewModel si crea qui, prima della prima composizione, così il
-        // caricamento parte mentre si costruisce l'interfaccia.
-        val state = vm.state
+    private fun holdFirstFrameUntilReady() {
         val content = findViewById<View>(android.R.id.content)
         val startedAt = SystemClock.uptimeMillis()
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     val waited = SystemClock.uptimeMillis() - startedAt
-                    val ready = state.value.library.loaded || waited >= FIRST_FRAME_MAX_WAIT_MS
+                    val ready = contentReady || waited >= FIRST_FRAME_MAX_WAIT_MS
                     if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
                     return ready
                 }
@@ -233,7 +235,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        holdFirstFrameUntilLoaded()
+        holdFirstFrameUntilReady()
         // Dopo una rotazione, o riaprendo l'app dalle recenti, l'intent è lo
         // stesso di prima e i file sono già stati importati.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
@@ -257,6 +259,7 @@ class MainActivity : FragmentActivity() {
         )
         setContent {
             val state by vm.state.collectAsStateWithLifecycle()
+            SideEffect { if (state.locked || state.library.loaded) contentReady = true }
 
             WithLanguage(state.settings.language) {
                 DocScanTheme(themeMode = state.settings.themeMode) {
