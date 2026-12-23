@@ -74,7 +74,7 @@ fun DocumentThumb(
         }
         // Il bordo sta anche sopra l'immagine: un foglio bianco si confonderebbe
         // con lo sfondo chiaro.
-        Box(Modifier.fillMaxSize().border(1.dp, ThumbEdge, CornerSmall))
+        Box(Modifier.appearAfterPage().fillMaxSize().border(1.dp, ThumbEdge, CornerSmall))
     }
 }
 

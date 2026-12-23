@@ -58,11 +58,12 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.PageScroll
 import it.example.docscan.ui.review.A4Sheet
+import it.example.docscan.ui.sharedPage
+import it.example.docscan.ui.sharedScan
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerRound
 import it.example.docscan.ui.theme.OnPaper
 import it.example.docscan.ui.theme.PaperEdge
-import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
@@ -81,7 +82,7 @@ private const val DOUBLE_TAP_ZOOM = 2.5f
  *
  * @param targetKey cambia a ogni salto, così si torna su [targetPage] anche se è la
  *   stessa di prima
- * @param headerColor colore della barra in alto, che continua dietro l'inizio della pagina
+ * @param preview miniatura della prima pagina, da mostrare finché quella vera si decifra
  */
 @Composable
 fun PageViewer(
@@ -91,7 +92,7 @@ fun PageViewer(
     highlights: Map<Int, PageHighlights>,
     targetPage: Int?,
     targetKey: Any?,
-    headerColor: Color,
+    preview: Bitmap?,
     modifier: Modifier = Modifier,
 ) {
     val count = if (record.isSheet) 1 else record.pageCount
@@ -103,8 +104,7 @@ fun PageViewer(
         zoomedPage = if (on) index else zoomedPage.takeIf { it != index }
     }
 
-    Box(modifier.fillMaxSize().background(Surface).clipToBounds()) {
-        Box(Modifier.fillMaxWidth().height(64.dp).background(headerColor))
+    Box(modifier.fillMaxSize().clipToBounds()) {
         val current: Int
         if (scroll == PageScroll.HORIZONTAL || record.isSheet) {
             val pager = rememberPagerState { count }
@@ -120,7 +120,15 @@ fun PageViewer(
                 userScrollEnabled = !zoomed,
                 modifier = Modifier.fillMaxSize(),
             ) { index ->
-                PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
+                PageContent(
+                    record = record,
+                    index = index,
+                    preview = preview,
+                    inFront = pager.currentPage == index,
+                    loadPage = loadPage,
+                    highlights = highlights[index],
+                    onZoomChange = { onZoom(index, it) },
+                )
             }
             current = pager.currentPage
         } else {
@@ -131,6 +139,7 @@ fun PageViewer(
                     list.animateScrollToItem(targetPage)
                 }
             }
+            val first by remember { derivedStateOf { list.firstVisibleItemIndex } }
             LazyColumn(
                 state = list,
                 contentPadding = PaddingValues(vertical = PageMargin),
@@ -141,11 +150,18 @@ fun PageViewer(
                 items(count, key = { "page-$it" }) { index ->
                     // La pagina ingrandita passa sopra le vicine.
                     Box(Modifier.zIndex(if (zoomedPage == index) 1f else 0f)) {
-                        PageContent(record, index, loadPage, highlights[index], onZoomChange = { onZoom(index, it) })
+                        PageContent(
+                            record = record,
+                            index = index,
+                            preview = preview,
+                            inFront = first == index,
+                            loadPage = loadPage,
+                            highlights = highlights[index],
+                            onZoomChange = { onZoom(index, it) },
+                        )
                     }
                 }
             }
-            val first by remember { derivedStateOf { list.firstVisibleItemIndex } }
             current = first
         }
 
@@ -165,14 +181,19 @@ fun PageViewer(
     }
 }
 
+/** @param inFront vero per la pagina che si sta guardando */
 @Composable
 private fun PageContent(
     record: DocumentRecord,
     index: Int,
+    preview: Bitmap?,
+    inFront: Boolean,
     loadPage: suspend (Int) -> Bitmap?,
     highlights: PageHighlights?,
     onZoomChange: (Boolean) -> Unit,
 ) {
+    // Solo la prima pagina ha una miniatura da cui crescere e a cui tornare.
+    val shared = if (index == 0 && inFront) Modifier.sharedPage(record.id).sharedScan() else Modifier
     val format = record.scanMode.format
     if (record.isSheet && format != null) {
         val files = record.pageFiles
@@ -183,8 +204,8 @@ private fun PageContent(
             back = loadPage(1)
         }
         Zoomable(A4_RATIO, onZoomChange) {
-            A4Sheet(format, Modifier.fillMaxSize()) { slot ->
-                val bmp = if (slot == 0) front else back
+            A4Sheet(format, shared.fillMaxSize()) { slot ->
+                val bmp = if (slot == 0) front ?: preview else back
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -203,13 +224,13 @@ private fun PageContent(
     val file = record.pageFiles.getOrNull(index)
     var bitmap by remember(file) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(file) { bitmap = loadPage(index) }
-    val bmp = bitmap
+    val bmp = bitmap ?: preview.takeIf { index == 0 }
     val ratio = if (bmp != null && bmp.height > 0) bmp.width.toFloat() / bmp.height else A4_RATIO
     val description = stringResource(R.string.page_number, index + 1)
 
     Zoomable(ratio, onZoomChange) {
         Box(
-            Modifier
+            shared
                 .fillMaxSize()
                 .background(Color.White)
                 .border(1.dp, PaperEdge),

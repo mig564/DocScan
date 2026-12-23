@@ -78,6 +78,7 @@ import it.example.docscan.ui.ExportStage
 import it.example.docscan.ui.MissingPage
 import it.example.docscan.ui.PendingScan
 import it.example.docscan.ui.pendingPageLabel
+import it.example.docscan.ui.sharedScan
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
@@ -208,7 +209,8 @@ fun ReviewScreen(
                             fitMode = pending.fitMode,
                             modifier = Modifier
                                 .weight(1f)
-                                .align(Alignment.CenterHorizontally),
+                                .align(Alignment.CenterHorizontally)
+                                .sharedScan(),
                         )
                         Text(
                             text = stringResource(R.string.a4_caption),
@@ -383,6 +385,8 @@ private fun PagePreview(pending: PendingScan, busy: Boolean) {
                 .padding(vertical = 8.dp)
                 .fillMaxHeight(0.96f)
                 .aspectRatio(ratio)
+                // Il documento salvato si apre sulla prima pagina.
+                .then(if (pending.selectedPage == 0) Modifier.sharedScan() else Modifier)
                 .clip(CornerSmall)
                 .background(Color.White),
             contentAlignment = Alignment.Center,

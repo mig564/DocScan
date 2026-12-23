@@ -11,6 +11,7 @@ import it.example.docscan.ocr.Ocr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.UUID
 
 /**
  * Stato dell'app. Il lavoro sta nei controller; qui restano la navigazione e ciò
@@ -20,6 +21,9 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
+
+    /** Cambia a ogni avvio dell'app. Resta uguale in background e girando il telefono. */
+    val session = UUID.randomUUID().toString()
 
     private val strings = AppStrings(app) { _state.value.settings.language }
     private val ocr = Ocr()
@@ -33,7 +37,16 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsController(ctx, SettingsStore(app))
     val library = LibraryController(ctx)
     val documents = DocumentController(ctx, library, ocr)
-    val scan = ScanController(ctx, library, app, ocr, ScanCache(app.cacheDir), DocumentImporter(app), settings::clearDefaultFolder)
+    val scan = ScanController(
+        ctx = ctx,
+        library = library,
+        appContext = app,
+        ocr = ocr,
+        scanCache = ScanCache(app.cacheDir),
+        importer = DocumentImporter(app),
+        forgetDefaultFolder = settings::clearDefaultFolder,
+        prepareThumbnail = { documents.thumbnail(it) },
+    )
     val pages = PageEditController(ctx, library, ocr, ScanCache(app.cacheDir))
 
     init {

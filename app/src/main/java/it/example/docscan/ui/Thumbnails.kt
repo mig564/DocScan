@@ -31,6 +31,9 @@ class Thumbnails(private val repo: DocumentRepository) {
         }
     }
 
+    /** La miniatura solo se è già pronta, senza leggerla dal disco. */
+    fun ready(record: DocumentRecord): Bitmap? = record.pageFiles.firstOrNull()?.let(cache::get)
+
     fun clear() = cache.evictAll()
 
     private companion object {

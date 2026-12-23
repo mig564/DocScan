@@ -47,33 +47,41 @@ class SelectionActions(
     val onDelete: () -> Unit,
 )
 
+/** Barra in fondo con i comandi per i documenti selezionati. */
 @Composable
 fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BottomBarHeight)
-                .background(BottomBar)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BarIcon(Icons.Default.Close, stringResource(R.string.clear_selection), actions.onClear)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = pluralStringResource(R.plurals.selected_count, count, count),
-                fontSize = TextBody,
-                fontWeight = FontWeight.Medium,
-                color = OnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            BarIcon(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), actions.onMove, tint = Accent)
-            BarIcon(Icons.Default.Share, stringResource(R.string.share), actions.onShare, tint = Accent)
-            BarIcon(Icons.Default.Delete, stringResource(R.string.delete), actions.onDelete, tint = DangerText)
-        }
+        SelectionCommands(count, actions, Modifier.background(BottomBar))
+    }
+}
+
+/** Il contenuto della barra, senza lo sfondo. */
+@Composable
+fun SelectionCommands(count: Int, actions: SelectionActions, modifier: Modifier = Modifier) {
+    // Mentre la barra esce la selezione è già vuota, e si leggerebbe "0 selezionati".
+    val shown = rememberLast(count, count > 0)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(BottomBarHeight)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BarIcon(Icons.Default.Close, stringResource(R.string.clear_selection), actions.onClear)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = pluralStringResource(R.plurals.selected_count, shown, shown),
+            fontSize = TextBody,
+            fontWeight = FontWeight.Medium,
+            color = OnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        BarIcon(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(R.string.move_to_folder), actions.onMove, tint = Accent)
+        BarIcon(Icons.Default.Share, stringResource(R.string.share), actions.onShare, tint = Accent)
+        BarIcon(Icons.Default.Delete, stringResource(R.string.delete), actions.onDelete, tint = DangerText)
     }
 }
 

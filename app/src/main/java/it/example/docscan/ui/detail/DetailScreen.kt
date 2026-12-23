@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,8 @@ import it.example.docscan.ocr.PageText
 import it.example.docscan.ocr.SearchResult
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.FolderBar
+import it.example.docscan.ui.FolderBarHeight
+import it.example.docscan.ui.dropInAfterScan
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.OnSurfaceStrong
@@ -56,6 +59,7 @@ fun DetailScreen(
     record: DocumentRecord,
     toast: String?,
     scroll: PageScroll,
+    preview: Bitmap?,
     loadPage: suspend (Int) -> Bitmap?,
     loadTexts: suspend () -> List<PageText?>?,
     loadPdfSize: suspend () -> Long?,
@@ -116,6 +120,17 @@ fun DetailScreen(
     BackHandler(enabled = searching) { closeSearch() }
 
     Box(Modifier.fillMaxSize().background(Surface)) {
+        // Il colore della barra continua dietro l'inizio della pagina.
+        if (!searching) {
+            Box(
+                Modifier
+                    .dropInAfterScan()
+                    .fillMaxWidth()
+                    .background(folderColor(record.folderId))
+                    .statusBarsPadding()
+                    .height(FolderBarHeight + 64.dp),
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             if (searching) {
                 SearchBar(
@@ -129,7 +144,7 @@ fun DetailScreen(
                 )
                 Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
             } else {
-                FolderBar(record.folderId, record.title, onBack) {
+                FolderBar(record.title, Color.Transparent, onBack) {
                     BarIcon(
                         icon = Icons.Default.Search,
                         description = stringResource(R.string.search_in_document),
@@ -167,7 +182,7 @@ fun DetailScreen(
                 highlights = highlights,
                 targetPage = currentHit?.page,
                 targetKey = if (searching) hitIndex to query else null,
-                headerColor = if (searching) Surface else folderColor(record.folderId),
+                preview = preview,
                 modifier = Modifier.weight(1f),
             )
 

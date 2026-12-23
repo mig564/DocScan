@@ -1,15 +1,18 @@
 package it.example.docscan.ui.library
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,12 +81,14 @@ import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.GroupKind
 import it.example.docscan.ui.LibraryUi
 import it.example.docscan.ui.SelectionActions
-import it.example.docscan.ui.SelectionBar
+import it.example.docscan.ui.SelectionCommands
 import it.example.docscan.ui.appLocale
 import it.example.docscan.ui.documentGroups
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
+import it.example.docscan.ui.rememberLast
+import it.example.docscan.ui.rowMotion
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.BottomBar
@@ -202,6 +207,7 @@ fun LibraryScreen(
                 if (library.loaded && library.query.isBlank()) {
                     item(key = "folders") {
                         FolderStrip(
+                            modifier = Modifier.rowMotion(this),
                             folders = library.folders,
                             records = library.records,
                             loadThumb = loadThumb,
@@ -219,9 +225,10 @@ fun LibraryScreen(
                 }
 
                 groups.forEach { group ->
-                    item(key = group.key, contentType = "group") { GroupLabel(group) }
+                    item(key = group.key, contentType = "group") { GroupLabel(group, Modifier.rowMotion(this)) }
                     items(group.docs, key = { it.id }, contentType = { "document" }) { doc ->
                         DocumentRow(
+                            modifier = Modifier.rowMotion(this),
                             doc = doc,
                             detail = stringResource(
                                 R.string.document_detail,
@@ -238,7 +245,7 @@ fun LibraryScreen(
                 }
 
                 if (library.trash.isNotEmpty() && !searching && !selecting) {
-                    item(key = "trash") { TrashRow(library.trash.size, onOpenTrash) }
+                    item(key = "trash") { TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this)) }
                 }
             }
         }
@@ -246,28 +253,20 @@ fun LibraryScreen(
         // La barra scende appena si tocca la ricerca, con gli stessi tempi
         // dell'intestazione: la schermata sembra aprirsi per far posto ai
         // risultati.
+        val barVisible = !searching || selecting
         AnimatedVisibility(
-            visible = !searching && !selecting,
+            visible = barVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(180)) { it },
             exit = slideOutVertically(tween(140)) { it },
         ) {
-            ScanBar(onScan)
-        }
-
-        AnimatedVisibility(
-            visible = selecting,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(tween(180)) { it },
-            exit = slideOutVertically(tween(140)) { it },
-        ) {
-            SelectionBar(library.selected.size, selectionActions)
+            LibraryBar(rememberLast(selecting, barVisible), library.selected.size, selectionActions, onScan)
         }
     }
 }
 
 @Composable
-private fun GroupLabel(group: DocumentGroup) {
+private fun GroupLabel(group: DocumentGroup, modifier: Modifier = Modifier) {
     Text(
         text = when (group.kind) {
             GroupKind.TODAY -> stringResource(R.string.group_today)
@@ -278,7 +277,7 @@ private fun GroupLabel(group: DocumentGroup) {
         fontSize = TextLabel,
         fontWeight = FontWeight.Medium,
         color = OnSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
     )
 }
 
@@ -412,9 +411,9 @@ private fun EmptyState(searching: Boolean) {
 }
 
 @Composable
-private fun TrashRow(count: Int, onClick: () -> Unit) {
+private fun TrashRow(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth()
             .height(48.dp)
@@ -429,31 +428,45 @@ private fun TrashRow(count: Int, onClick: () -> Unit) {
     }
 }
 
+/** Barra in fondo: resta ferma, e con la selezione cambia solo il contenuto. */
 @Composable
-private fun ScanBar(onScan: () -> Unit) {
+private fun LibraryBar(selecting: Boolean, count: Int, selectionActions: SelectionActions, onScan: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(20.dp).background(BottomFade))
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BottomBarHeight)
-                .background(BottomBar),
+        // Prima esce un contenuto e poi entra l'altro, senza accavallarsi.
+        AnimatedContent(
+            targetState = selecting,
+            transitionSpec = {
+                (fadeIn(tween(130, delayMillis = 80)) + scaleIn(tween(130, delayMillis = 80), initialScale = 0.95f)) togetherWith
+                    fadeOut(tween(80))
+            },
             contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(62.dp)
-                    .clip(CornerRound)
-                    .background(Accent)
-                    .clickable(onClick = onScan)
-                    .padding(start = 22.dp, end = 26.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Icon(Icons.Default.CameraAlt, null, Modifier.size(26.dp), OnAccent)
-                Text(stringResource(R.string.scan), fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnAccent)
+            label = "libraryBar",
+            modifier = Modifier.fillMaxWidth().height(BottomBarHeight).background(BottomBar),
+        ) { showCommands ->
+            if (showCommands) {
+                SelectionCommands(count, selectionActions)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ScanButton(onScan) }
             }
         }
+    }
+}
+
+@Composable
+private fun ScanButton(onScan: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .height(62.dp)
+            .clip(CornerRound)
+            .background(Accent)
+            .clickable(onClick = onScan)
+            .padding(start = 22.dp, end = 26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Icon(Icons.Default.CameraAlt, null, Modifier.size(26.dp), OnAccent)
+        Text(stringResource(R.string.scan), fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnAccent)
     }
 }

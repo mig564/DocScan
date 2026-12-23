@@ -44,6 +44,7 @@ class ScanController(
     private val scanCache: ScanCache,
     private val importer: DocumentImporter,
     private val forgetDefaultFolder: () -> Unit,
+    private val prepareThumbnail: suspend (DocumentRecord) -> Unit,
 ) {
 
     private val repo get() = ctx.repo
@@ -446,6 +447,9 @@ class ScanController(
                 .getOrElse { strings.get(R.string.msg_export_failed) }
             deletePages(pending.pageUris)
             library.reloadRecords()
+            // Il documento si apre subito con la miniatura al posto della pagina,
+            // che va ancora decifrata. Se non riesce si vede solo un attimo dopo.
+            runCatchingCancellable { prepareThumbnail(record) }
             ctx.state.update {
                 it.copy(
                     screen = Screen.DETAIL,

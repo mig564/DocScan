@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -21,18 +22,29 @@ import androidx.core.view.WindowCompat
 import it.example.docscan.ui.theme.LocalDarkTheme
 import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.TextSubtitle
-import it.example.docscan.ui.theme.folderColor
 
-/** Barra del colore della cartella, che arriva fin dietro l'orologio. */
+/** Altezza della barra, senza lo spazio dell'orologio. */
+val FolderBarHeight = 56.dp
+
+/**
+ * Barra del colore della cartella, che arriva fin dietro l'orologio.
+ *
+ * @param background trasparente se il colore lo disegna già la schermata
+ */
 @Composable
-fun FolderBar(folderId: String, title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+fun FolderBar(
+    title: String,
+    background: Color,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     LightStatusIcons()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(folderColor(folderId))
+            .background(background)
             .statusBarsPadding()
-            .height(56.dp)
+            .height(FolderBarHeight)
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -55,7 +67,10 @@ fun FolderBar(folderId: String, title: String, onBack: () -> Unit, actions: @Com
 private fun LightStatusIcons() {
     val view = LocalView.current
     val dark = LocalDarkTheme.current
-    DisposableEffect(view, dark) {
+    // Durante un passaggio ci sono due schermate: decide quella che entra.
+    val active = LocalScreenMotion.current?.active ?: true
+    DisposableEffect(view, dark, active) {
+        if (!active) return@DisposableEffect onDispose { }
         val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
         controller.isAppearanceLightStatusBars = false
         onDispose { controller.isAppearanceLightStatusBars = !dark }

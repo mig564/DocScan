@@ -36,6 +36,7 @@ import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.DocumentThumb
 import it.example.docscan.ui.EmptyMessage
+import it.example.docscan.ui.rowMotion
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerContainer
@@ -110,7 +111,13 @@ fun TrashScreen(
                     )
                 }
                 items(documents, key = { it.id }) { doc ->
-                    TrashRow(doc, loadThumb, onRestore = { onRestore(doc) }, onDelete = { onDeleteForever(listOf(doc)) })
+                    TrashRow(
+                        doc = doc,
+                        loadThumb = loadThumb,
+                        onRestore = { onRestore(doc) },
+                        onDelete = { onDeleteForever(listOf(doc)) },
+                        modifier = Modifier.rowMotion(this),
+                    )
                 }
             }
         }
@@ -123,10 +130,11 @@ private fun TrashRow(
     loadThumb: suspend (DocumentRecord) -> Bitmap?,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val days = ArchiveRules.trashDaysLeft(doc.deletedAtEpochMs ?: 0L, System.currentTimeMillis())
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DocumentThumb(doc, loadThumb)

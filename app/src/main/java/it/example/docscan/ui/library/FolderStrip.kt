@@ -49,14 +49,15 @@ import it.example.docscan.data.Folder
 import it.example.docscan.ui.ThumbState
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.rememberThumb
+import it.example.docscan.ui.sharedFolder
 import it.example.docscan.ui.theme.Accent
+import it.example.docscan.ui.theme.CornerFolder
 import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.OutlineControl
 import it.example.docscan.ui.theme.TextFolderCount
 import it.example.docscan.ui.theme.TextFolderName
 import it.example.docscan.ui.theme.folderColor
 
-private val FolderShape = RoundedCornerShape(8.dp)
 private val FolderWidth = 98.dp
 private val PocketHeight = 48.dp
 private val FolderHeight = 82.dp
@@ -70,12 +71,14 @@ internal fun FolderStrip(
     onOpen: (Folder) -> Unit,
     onActions: (Folder) -> Unit,
     onCreate: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val byFolder = remember(records) { records.groupBy { it.folderId } }
     // Con i caratteri grandi la cartella cresce insieme al testo che contiene.
     val extra = PocketHeight * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
 
     LazyRow(
+        modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -113,8 +116,9 @@ private fun FolderCard(
 
     Box(
         Modifier
+            .sharedFolder(folder.id)
             .size(width = FolderWidth, height = FolderHeight + extraHeight)
-            .clip(FolderShape)
+            .clip(CornerFolder)
             .combinedClickable(
                 onClickLabel = stringResource(R.string.open_folder, name),
                 onLongClickLabel = stringResource(R.string.actions),
@@ -180,8 +184,8 @@ private fun NewFolderCard(extraHeight: Dp, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .size(width = FolderWidth, height = FolderHeight + extraHeight)
-            .clip(FolderShape)
-            .border(1.dp, OutlineControl, FolderShape)
+            .clip(CornerFolder)
+            .border(1.dp, OutlineControl, CornerFolder)
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp),
         verticalArrangement = Arrangement.Center,

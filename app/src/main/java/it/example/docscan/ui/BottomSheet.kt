@@ -6,7 +6,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -45,6 +44,7 @@ import it.example.docscan.ui.theme.CornerSmall
 import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.OutlineFaint
 import it.example.docscan.ui.theme.Scrim
+import it.example.docscan.ui.theme.SoftStop
 import it.example.docscan.ui.theme.Surface
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -114,7 +114,7 @@ fun BottomSheet(
                     // Scorre senza dissolvenza: un foglio pieno che sbiadisce
                     // mentre si muove sembra un errore.
                     .animateEnterExit(
-                        enter = slideInVertically(tween(EnterMillis, easing = FastOutSlowInEasing)) { it },
+                        enter = slideInVertically(tween(EnterMillis, easing = SoftStop)) { it },
                         exit = slideOutVertically(tween(ExitMillis, easing = FastOutLinearInEasing)) { it },
                     )
                     .offsetY { dragOffset.value.roundToInt() }
@@ -174,7 +174,7 @@ fun BottomSheet(
     }
 }
 
-private const val EnterMillis = 280
+private const val EnterMillis = 380
 
 private const val ExitMillis = 200
 

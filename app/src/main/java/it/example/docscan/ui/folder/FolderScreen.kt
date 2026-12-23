@@ -1,5 +1,9 @@
 package it.example.docscan.ui.folder
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,12 +40,14 @@ import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.DocumentRow
 import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.FolderBar
+import it.example.docscan.ui.FolderContainer
 import it.example.docscan.ui.SelectionActions
 import it.example.docscan.ui.SelectionBar
 import it.example.docscan.ui.SortField
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.pageLabel
+import it.example.docscan.ui.rowMotion
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.OnAccentContainer
@@ -52,6 +58,7 @@ import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.SurfaceContainer
 import it.example.docscan.ui.theme.TextLabel
+import it.example.docscan.ui.theme.folderColor
 
 @Composable
 fun FolderScreen(
@@ -71,39 +78,48 @@ fun FolderScreen(
     selectionActions: SelectionActions,
 ) {
     val selecting = selected.isNotEmpty()
-    Column(Modifier.fillMaxSize().background(Surface)) {
-        FolderBar(folder.id, folderName(folder), onBack) {
-            BarIcon(Icons.Default.MoreVert, stringResource(R.string.actions), onFolderActions, tint = OnFolder)
-        }
-        SortBar(sortField, sortAscending, onSortFieldChange, onToggleDirection)
-
-        if (documents.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyMessage(
-                    title = stringResource(R.string.folder_screen_empty),
-                    hint = stringResource(R.string.folder_screen_empty_hint),
-                )
+    FolderContainer(folder.id) {
+        Column(Modifier.fillMaxSize().background(Surface)) {
+            FolderBar(folderName(folder), folderColor(folder.id), onBack) {
+                BarIcon(Icons.Default.MoreVert, stringResource(R.string.actions), onFolderActions, tint = OnFolder)
             }
-        } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(documents.size, key = { documents[it].id }) { i ->
-                    val doc = documents[i]
-                    DocumentRow(
-                        doc = doc,
-                        detail = stringResource(
-                            R.string.document_detail,
-                            doc.pageLabel(),
-                            formatDate(doc.createdAtEpochMs, "ddMMyyjjmm"),
-                        ),
-                        showFolder = false,
-                        selected = if (selecting) doc.id in selected else null,
-                        loadThumb = loadThumb,
-                        onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
-                        onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
+            SortBar(sortField, sortAscending, onSortFieldChange, onToggleDirection)
+
+            if (documents.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyMessage(
+                        title = stringResource(R.string.folder_screen_empty),
+                        hint = stringResource(R.string.folder_screen_empty_hint),
                     )
                 }
+            } else {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    items(documents.size, key = { documents[it].id }) { i ->
+                        val doc = documents[i]
+                        DocumentRow(
+                            modifier = Modifier.rowMotion(this),
+                            doc = doc,
+                            detail = stringResource(
+                                R.string.document_detail,
+                                doc.pageLabel(),
+                                formatDate(doc.createdAtEpochMs, "ddMMyyjjmm"),
+                            ),
+                            showFolder = false,
+                            selected = if (selecting) doc.id in selected else null,
+                            loadThumb = loadThumb,
+                            onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
+                            onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
+                        )
+                    }
+                }
+                AnimatedVisibility(
+                    visible = selecting,
+                    enter = expandVertically(tween(180)),
+                    exit = shrinkVertically(tween(140)),
+                ) {
+                    SelectionBar(selected.size, selectionActions)
+                }
             }
-            if (selecting) SelectionBar(selected.size, selectionActions)
         }
     }
 }

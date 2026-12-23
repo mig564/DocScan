@@ -92,6 +92,8 @@ class DocumentController(
 
     suspend fun thumbnail(record: DocumentRecord): Bitmap? = thumbnails.load(record)
 
+    fun readyThumbnail(record: DocumentRecord): Bitmap? = thumbnails.ready(record)
+
     /** Ad app bloccata in memoria non restano pagine in chiaro. */
     fun clearThumbnails() = thumbnails.clear()
 
