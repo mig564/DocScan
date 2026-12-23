@@ -25,6 +25,8 @@ object Images {
     private const val IMPORT_SHORT_SIDE = 2480
     private const val IMPORT_LONG_SIDE = 3508
 
+    private const val JPEG_QUALITY = 92
+
     /**
      * Decodifica [uri] a circa [reqWidth] pixel di larghezza, mai sotto. Un primo
      * passaggio legge solo le dimensioni, il secondo decodifica già ridotto. Null
@@ -103,8 +105,8 @@ object Images {
         }
     }
 
-    fun toJpeg(bitmap: Bitmap, quality: Int = 92): ByteArray = ByteArrayOutputStream().use { out ->
-        check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) { "JPEG not written" }
+    fun toJpeg(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { out ->
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) { "JPEG not written" }
         out.toByteArray()
     }
 
@@ -137,7 +139,7 @@ object Images {
      * Il JPEG ruotato di [quarterTurns] quarti di giro in senso orario; -1 e 3
      * danno lo stesso risultato.
      */
-    fun rotateJpeg(bytes: ByteArray, quarterTurns: Int, quality: Int = 92): ByteArray {
+    fun rotateJpeg(bytes: ByteArray, quarterTurns: Int): ByteArray {
         val turns = Math.floorMod(quarterTurns, 4)
         if (turns == 0) return bytes
         val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
@@ -146,7 +148,7 @@ object Images {
         val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         if (rotated !== source) source.recycle()
         return try {
-            toJpeg(rotated, quality)
+            toJpeg(rotated)
         } finally {
             rotated.recycle()
         }

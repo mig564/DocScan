@@ -55,9 +55,9 @@ fun BackButton(onClick: () -> Unit, tint: Color = OnSurfaceStrong) {
     BarIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onClick, tint = tint)
 }
 
-/** Messaggio al centro di un elenco vuoto. [hint] dice cosa fare, se c'è qualcosa da fare. */
+/** Messaggio al centro di un elenco vuoto. [hint] spiega che cosa ci andrà o cosa fare. */
 @Composable
-fun EmptyMessage(title: String, hint: String? = null) {
+fun EmptyMessage(title: String, hint: String) {
     Column(
         modifier = Modifier.padding(horizontal = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -70,8 +70,6 @@ fun EmptyMessage(title: String, hint: String? = null) {
             color = OnSurfaceStrong,
             textAlign = TextAlign.Center,
         )
-        if (hint != null) {
-            Text(text = hint, fontSize = TextLabel, color = OnSurfaceVariant, textAlign = TextAlign.Center)
-        }
+        Text(text = hint, fontSize = TextLabel, color = OnSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

@@ -49,8 +49,8 @@ class SelectionActions(
 
 /** Barra in fondo con i comandi per i documenti selezionati. */
 @Composable
-fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
+fun SelectionBar(count: Int, actions: SelectionActions) {
+    Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSoft))
         SelectionCommands(count, actions, Modifier.background(BottomBar))
     }

@@ -316,5 +316,4 @@ class ScanController(
     private fun suggestedFileName(raw: String): String =
         ArchiveRules.cleanTitle(raw, maxLength = SUGGESTED_TITLE_LENGTH)
             .ifBlank { strings.get(R.string.scan_default_name) }
-
 }

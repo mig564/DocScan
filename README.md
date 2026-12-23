@@ -41,7 +41,7 @@ The code is in `app/src/main/java/it/example/docscan/`:
 
 | Folder            | What it holds                                                      |
 |-------------------|--------------------------------------------------------------------|
-| `MainActivity.kt` | startup; next to it: scanner, fingerprint check, sending PDFs      |
+| `MainActivity.kt` | startup; next to it: scanner, quick scan, fingerprint check, PDFs  |
 | `data/`           | encrypted archive, folders, trash, import, PDF files, settings     |
 | `ocr/`            | text recognition, suggested names, search inside a document        |
 | `ui/`             | state, one controller for each area, shared components             |
@@ -74,12 +74,14 @@ On an emulator, pick an image with Google Play, or the scanner will not open.
 The tests are in `app/src/test/java/it/example/docscan/` and run on the computer,
 without a phone:
 
-| Folder       | What it checks                                                       |
-|--------------|----------------------------------------------------------------------|
-| `data/`      | encryption, PDF files, card sizes, import, page edits, search, trash |
-| `ocr/`       | suggested names, search inside a document                            |
-| `ui/`        | sorting, thumbnails, changes to pages, app lock                      |
-| `ui/detail/` | page position and search highlights                                  |
+| Folder        | What it checks                                                       |
+|---------------|----------------------------------------------------------------------|
+| `data/`       | encryption, PDF files, card sizes, import, page edits, search, trash |
+| `ocr/`        | suggested names, search inside a document                            |
+| `ui/`         | sorting, thumbnails, changes to pages, app lock                      |
+| `ui/detail/`  | page position and search highlights                                  |
+| `ui/library/` | opening animation                                                    |
+| `ui/trash/`   | trash animation                                                      |
 
 To run them from the command line:
 

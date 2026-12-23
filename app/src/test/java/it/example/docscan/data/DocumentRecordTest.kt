@@ -82,9 +82,9 @@ class DocumentRecordTest {
     private val json = Json { encodeDefaults = true }
 
     @Test
-    fun `un documento salvato prima del cestino si legge e non è nel cestino`() {
-        val old = """{"id":"1","title":"Bolletta","folderId":"documenti","createdAtEpochMs":0}"""
-        assertNull(json.decodeFromString<DocumentRecord>(old).deletedAtEpochMs)
+    fun `un documento senza data di eliminazione non è nel cestino`() {
+        val stored = """{"id":"1","title":"Bolletta","folderId":"documenti","createdAtEpochMs":0}"""
+        assertNull(json.decodeFromString<DocumentRecord>(stored).deletedAtEpochMs)
     }
 
     @Test

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Sfondo della finestra prima del primo frame di Compose: deve combaciare con
-  Surface e SurfaceDark di Color.kt, altrimenti all'avvio si vede un lampo del
+  LSurface e DSurface di Color.kt, altrimenti all'avvio si vede un lampo del
   colore sbagliato. Se cambia la palette lì, va cambiata anche qui.
 
   Il fondo dell'icona è un disegno e sta in drawable/ic_launcher_background.xml.

@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
  */
 class DocumentRepository(
     private val context: Context,
-    localized: () -> Context = { context },
+    localized: () -> Context,
 ) {
 
     private val files = ArchiveFiles(context, localized)
@@ -91,10 +91,10 @@ class DocumentRepository(
         folderId: String,
         pageUris: List<Uri>,
         searchText: String,
-        scanMode: ScanMode = ScanMode.DOCUMENT,
-        fitMode: FitMode = FitMode.TRUE_SCALE,
-        pageText: List<PageText?>? = null,
-        textRead: Boolean = true,
+        scanMode: ScanMode,
+        fitMode: FitMode,
+        pageText: List<PageText?>?,
+        textRead: Boolean,
     ): DocumentRecord = withContext(Dispatchers.IO) {
         val pdfBytes = files.buildPdf(pageUris, scanMode, fitMode, pageText, title)
             ?: throw IOException(files.strings().getString(R.string.save_error_pages))
@@ -297,5 +297,4 @@ class DocumentRepository(
             updated
         }
     }
-
 }

@@ -144,15 +144,13 @@ private fun SlotImage(uri: Uri, fitMode: FitMode) {
                 .clip(CornerSmall)
                 .background(Color.White),
         )
-    } else {
-        Box(Modifier.background(Color(0xFFF0F0EC)))
     }
 }
 
 @Composable
-fun FitModeSelector(selected: FitMode, onSelect: (FitMode) -> Unit, modifier: Modifier = Modifier) {
+fun FitModeSelector(selected: FitMode, onSelect: (FitMode) -> Unit) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FitMode.entries.forEach { mode ->
@@ -185,9 +183,9 @@ fun FitModeSelector(selected: FitMode, onSelect: (FitMode) -> Unit, modifier: Mo
 }
 
 @Composable
-fun CaptureBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CaptureBackButton(label: String, onClick: () -> Unit) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(CornerMedium)

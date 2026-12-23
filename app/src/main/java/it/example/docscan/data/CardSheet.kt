@@ -11,12 +11,12 @@ object CardSheet {
     /** Un millimetro in punti PostScript, a 72 dpi. */
     const val MM_TO_PT = 72f / 25.4f
 
-    const val A4_WIDTH_MM = 210f
-    const val A4_HEIGHT_MM = 297f
+    private const val A4_WIDTH_MM = 210f
+    private const val A4_HEIGHT_MM = 297f
 
-    const val TOP_MARGIN_MM = 40f
+    private const val TOP_MARGIN_MM = 40f
 
-    const val GAP_MM = 12f
+    private const val GAP_MM = 12f
 
     /** Rettangolo di una facciata sul foglio, in millimetri dall'angolo alto-sinistra. */
     data class Slot(val xMm: Float, val yMm: Float, val widthMm: Float, val heightMm: Float)

@@ -90,15 +90,16 @@ fun ScreenTransition(
         val trashIcon = remember { TrashIconPlace() }
         transition.AnimatedContent(
             transitionSpec = {
+                val toTrash = targetState == Screen.TRASH
+                val fromTrash = initialState == Screen.TRASH && targetState == Screen.LIBRARY
+                val stayBehind = fadeOut(tween(1, delayMillis = MorphMillis))
                 // Chi sta più in profondità resta sopra: entrando compare sulla
                 // schermata di prima, tornando indietro la scopre.
-                val change = if (targetState == Screen.TRASH || initialState == Screen.TRASH && targetState == Screen.LIBRARY) {
+                val change = when {
                     // Il cestino si apre e si chiude da sé, con openFromTrashIcon.
-                    EnterTransition.None togetherWith fadeOut(tween(1, delayMillis = MorphMillis))
-                } else if (targetState.depth >= initialState.depth) {
-                    fadeIn(tween(FadeMillis)) togetherWith fadeOut(tween(1, delayMillis = MorphMillis))
-                } else {
-                    EnterTransition.None togetherWith fadeOut(tween(FadeMillis))
+                    toTrash || fromTrash -> EnterTransition.None togetherWith stayBehind
+                    targetState.depth >= initialState.depth -> fadeIn(tween(FadeMillis)) togetherWith stayBehind
+                    else -> EnterTransition.None togetherWith fadeOut(tween(FadeMillis))
                 }
                 change.targetContentZIndex = targetState.depth.toFloat()
                 // Le schermate sono tutte grandi uguali: niente da ridimensionare.

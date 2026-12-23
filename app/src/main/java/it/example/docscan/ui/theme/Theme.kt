@@ -76,7 +76,7 @@ private val DocScanTypography = Typography(
 
 @Composable
 fun DocScanTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {

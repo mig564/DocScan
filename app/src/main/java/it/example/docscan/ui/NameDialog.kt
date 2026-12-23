@@ -1,11 +1,7 @@
 package it.example.docscan.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,10 +29,7 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerText
-import it.example.docscan.ui.theme.OnAccent
 import it.example.docscan.ui.theme.OnSurface
-import it.example.docscan.ui.theme.OnSurfaceStrong
-import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.SurfaceContainer
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
@@ -48,7 +41,7 @@ fun NameDialog(
     title: String,
     initial: String,
     confirmLabel: String = stringResource(R.string.save),
-    validate: (String) -> String? = { null },
+    validate: (String) -> String?,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -93,35 +86,7 @@ fun NameDialog(
             error?.let { Text(it, fontSize = TextLabel, color = DangerText) }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .clip(CornerMedium)
-                    .border(1.dp, Outline, CornerMedium)
-                    .clickable { dialog.dismiss() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.cancel), fontSize = TextBody, color = OnSurfaceStrong)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(46.dp)
-                    .clip(CornerMedium)
-                    .background(Accent)
-                    .clickable { submit() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    confirmLabel,
-                    fontSize = TextBody,
-                    fontWeight = FontWeight.Medium,
-                    color = OnAccent,
-                )
-            }
-        }
+        DialogButtons(confirmLabel, onCancel = dialog::dismiss, onConfirm = ::submit)
     }
 }
 
