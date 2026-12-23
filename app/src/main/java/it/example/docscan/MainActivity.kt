@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
@@ -24,6 +25,8 @@ import it.example.docscan.ui.DocScanApp
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.PageScanRequest
 import it.example.docscan.ui.SystemActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Estende FragmentActivity perché la richiesta di impronta o PIN di
@@ -34,6 +37,9 @@ class MainActivity : FragmentActivity(), SystemActions {
     companion object {
         /** File ricevuti da un'altra app, messi da [ImportActivity]. */
         const val EXTRA_IMPORT = "it.example.docscan.IMPORT"
+
+        /** Richiesta di aprire subito lo scanner, dal menu dell'icona (vedi [publishQuickScan]). */
+        const val EXTRA_QUICK_SCAN = "it.example.docscan.QUICK_SCAN"
 
         /** Attesa massima dei dati prima di disegnare la prima schermata. */
         private const val FIRST_FRAME_MAX_WAIT_MS = 2_000L
@@ -114,9 +120,9 @@ class MainActivity : FragmentActivity(), SystemActions {
         enableEdgeToEdge()
         holdFirstFrameUntilReady()
         // Dopo una rotazione, o riaprendo l'app dalle recenti, l'intent è lo
-        // stesso di prima e i file sono già stati importati.
+        // stesso di prima e la richiesta è già stata eseguita.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !fromHistory) receiveImport(intent)
+        if (savedInstanceState == null && !fromHistory) receiveRequest(intent)
         // Va impostato prima del primo disegno, perché il sistema cattura presto
         // l'anteprima per le app recenti.
         setHideScreens(vm.state.value.settings.hideScreens)
@@ -124,24 +130,28 @@ class MainActivity : FragmentActivity(), SystemActions {
         setContent {
             val state by vm.state.collectAsStateWithLifecycle()
             SideEffect { if (state.locked || state.library.loaded) contentReady = true }
+            LaunchedEffect(state.settings.language) {
+                withContext(Dispatchers.Default) { publishQuickScan(applicationContext, state.settings.language) }
+            }
 
             DocScanApp(state, vm, system = this, appVersion = appVersion)
         }
     }
 
-    /** File condivisi da un'altra app mentre DocScan era già aperto. */
+    /** File condivisi o scansione rapida mentre DocScan era già aperta. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        receiveImport(intent)
+        receiveRequest(intent)
     }
 
-    /** Passa al ViewModel i file messi nell'intent da [ImportActivity], se ce ne sono. */
-    private fun receiveImport(intent: Intent) {
+    /** Passa al ViewModel ciò che chiede l'intent: importare dei file o scansionare subito. */
+    private fun receiveRequest(intent: Intent) {
         val uris = runCatching {
             IntentCompat.getParcelableArrayListExtra(intent, EXTRA_IMPORT, Uri::class.java)
         }.getOrNull().orEmpty()
         if (uris.isNotEmpty()) vm.scan.requestImport(uris)
+        if (intent.getBooleanExtra(EXTRA_QUICK_SCAN, false)) vm.scan.requestQuickScan()
     }
 
     /** Il rientro chiude l'attesa di una schermata di sistema (vedi LockPolicy). */

@@ -40,6 +40,8 @@
     <string name="empty_category_hint">Tocca Scansiona per aggiungere un documento.</string>
     <string name="new_folder">Nuova cartella</string>
     <string name="scan">Scansiona</string>
+    <string name="quick_scan">Scansione rapida</string>
+    <string name="msg_quick_scan_busy">Prima salva o chiudi il lavoro aperto, poi scansiona di nuovo</string>
     <string name="settings">Impostazioni</string>
     <string name="rename_folder_action">Rinomina cartella</string>
     <string name="delete">Elimina</string>

@@ -67,6 +67,32 @@ class ScanController(
     /** Una per le tessere: fronte e retro si acquisiscono separatamente. */
     fun pageLimitForMode(): Int = if (scan.mode.isTwoSided) 1 else DOCUMENT_PAGE_LIMIT
 
+    /** Lo scanner si apre dopo [prepareQuickScan], ad app sbloccata. */
+    fun requestQuickScan() = ctx.state.update { it.copy(pendingQuickScan = true) }
+
+    /**
+     * Torna alla schermata iniziale e sceglie la modalità documento, senza passare
+     * dal pannello delle modalità.
+     *
+     * @return falso se c'è un lavoro aperto, che la nuova scansione rovinerebbe
+     */
+    fun prepareQuickScan(): Boolean {
+        ctx.state.update { it.copy(pendingQuickScan = false) }
+        if (workOpen()) {
+            ctx.toast(strings.get(R.string.msg_quick_scan_busy))
+            return false
+        }
+        ctx.state.update {
+            it.copy(
+                screen = Screen.LIBRARY,
+                scan = it.scan.copy(mode = ScanMode.DOCUMENT, showModes = false),
+                library = it.library.copy(selected = emptySet(), openDoc = null, openFolder = null),
+                dialogs = Dialogs(),
+            )
+        }
+        return true
+    }
+
     /** L'importazione vera parte da [startImport], ad app sbloccata. */
     fun requestImport(uris: List<Uri>) = ctx.state.update { it.copy(pendingImport = uris) }
 
@@ -78,7 +104,7 @@ class ScanController(
         val uris = ctx.state.value.pendingImport
         if (uris.isEmpty()) return
         ctx.state.update { it.copy(pendingImport = emptyList()) }
-        if (importBlocked()) return ctx.toast(strings.get(R.string.msg_import_busy))
+        if (workOpen()) return ctx.toast(strings.get(R.string.msg_import_busy))
 
         ctx.updateScan { copy(importing = true) }
         importJob = ctx.launchSafely(failure = R.string.msg_import_failed) {
@@ -98,7 +124,8 @@ class ScanController(
         importJob?.cancel()
     }
 
-    private fun importBlocked(): Boolean {
+    /** Vero con una scansione in revisione, un'importazione in corso o delle pagine in modifica. */
+    private fun workOpen(): Boolean {
         val s = ctx.state.value
         return s.scan.pending != null || s.scan.importing || s.pageEdit != null
     }

@@ -77,6 +77,14 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Il testo di "Scansione rapida", nel menu dell'icona, segue la lingua del telefono. -->
+        <receiver
+            android:name=".LanguageChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Senza questo servizio ML Kit non trova dove mandare le statistiche. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"

@@ -89,6 +89,10 @@ private fun SystemRequests(state: UiState, vm: DocScanViewModel, system: SystemA
         if (state.pendingImport.isNotEmpty() && !state.locked) vm.scan.startImport()
     }
 
+    LaunchedEffect(state.pendingQuickScan, state.locked) {
+        if (state.pendingQuickScan && !state.locked && vm.scan.prepareQuickScan()) system.startScan()
+    }
+
     LaunchedEffect(state.pageEdit?.scanRequest) {
         vm.pages.consumeScanRequest()?.let(system::startPageScan)
     }

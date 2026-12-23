@@ -17,6 +17,8 @@
     <string name="empty_category_hint">Tap Scan to add a document.</string>
     <string name="new_folder">New folder</string>
     <string name="scan">Scan</string>
+    <string name="quick_scan">Quick scan</string>
+    <string name="msg_quick_scan_busy">Save or close your open work first, then scan again</string>
     <string name="settings">Settings</string>
     <string name="rename_folder_action">Rename folder</string>
     <string name="delete">Delete</string>

@@ -108,6 +108,8 @@ data class UiState(
     val pendingShareUris: List<String> = emptyList(),
     /** File ricevuti da un'altra app, da importare appena l'app è sbloccata. */
     val pendingImport: List<Uri> = emptyList(),
+    /** Scansione rapida chiesta dal menu dell'icona, da aprire appena l'app è sbloccata. */
+    val pendingQuickScan: Boolean = false,
     val pendingOpenUri: String? = null,
     val pageEdit: PageEditUi? = null,
     val locked: Boolean = false,
