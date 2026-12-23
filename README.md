@@ -35,18 +35,6 @@ encrypted archive.
 - Android 7.0 (API 24) or later.
 - Google Play Services, which provides the scanner.
 
-## Build and run
-
-Needs JDK 17 or 21 and the Android SDK 35. Open the folder in Android Studio and
-press Run, or use the command line:
-
-```
-./gradlew assembleDebug     # APK in app/build/outputs/apk/debug/
-./gradlew installDebug      # build and install on the connected phone
-```
-
-On an emulator, pick an image with Google Play, or the scanner will not open.
-
 ## Code layout
 
 The code is in `app/src/main/java/it/example/docscan/`:
@@ -69,15 +57,35 @@ The code is in `app/src/main/java/it/example/docscan/`:
 Identifiers are in English, comments in Italian. Some names saved on disk, such
 as `archivio`, must not change, because existing archives contain them.
 
+## Build and run
+
+Needs JDK 17 or 21 and the Android SDK 35. Open the folder in Android Studio and
+press Run, or use the command line:
+
+```
+./gradlew assembleDebug     # APK in app/build/outputs/apk/debug/
+./gradlew installDebug      # build and install on the connected phone
+```
+
+On an emulator, pick an image with Google Play, or the scanner will not open.
+
 ## Tests
+
+The tests are in `app/src/test/java/it/example/docscan/` and run on the computer,
+without a phone:
+
+| Folder       | What it checks                                                       |
+|--------------|----------------------------------------------------------------------|
+| `data/`      | encryption, PDF files, card sizes, import, page edits, search, trash |
+| `ocr/`       | tax codes, passports, IBANs, search inside a document                |
+| `ui/`        | sorting, thumbnails, changes to pages, app lock                     |
+| `ui/detail/` | page position and search highlights                                  |
 
 ```
 ./gradlew test
 ```
 
-The tests run on the computer, without a phone. They cover encryption, PDF
-files, card sizes, page edits, search, the trash and the app lock. Screens and
-camera are checked by hand.
+Screens and camera are checked by hand.
 
 ## License
 
