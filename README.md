@@ -37,29 +37,34 @@ encrypted archive.
 
 ## Build and run
 
-Needs JDK 17 or 21 and the Android SDK 35. Gradle comes with the project.
-
-In Android Studio, open the project folder, wait for the Gradle sync, connect a
-phone with USB debugging on and press Run. On an emulator, pick an image with
-Google Play, or the scanner will not open.
-
-From the command line:
+Needs JDK 17 or 21 and the Android SDK 35. Open the folder in Android Studio and
+press Run, or use the command line:
 
 ```
 ./gradlew assembleDebug     # APK in app/build/outputs/apk/debug/
 ./gradlew installDebug      # build and install on the connected phone
 ```
 
+On an emulator, pick an image with Google Play, or the scanner will not open.
+
 ## Code layout
 
 The code is in `app/src/main/java/it/example/docscan/`:
 
-| Path              | Contents                                                |
-|-------------------|---------------------------------------------------------|
-| `MainActivity.kt` | startup, navigation, calls to the scanner               |
-| `data/`           | encrypted archive, import, PDF files, settings          |
-| `ocr/`            | text recognition, suggested names, search in documents  |
-| `ui/`             | state, controllers and one folder for each screen       |
+| Folder            | What it holds                                                      |
+|-------------------|--------------------------------------------------------------------|
+| `MainActivity.kt` | startup, navigation, calls to the scanner and other apps           |
+| `data/`           | encrypted archive, folders, trash, import, PDF files, settings     |
+| `ocr/`            | text recognition, suggested names, search inside a document        |
+| `ui/`             | state, one controller for each area, shared components             |
+| `ui/library/`     | main screen                                                        |
+| `ui/folder/`      | documents of a folder                                              |
+| `ui/scan/`        | choice of what to scan                                             |
+| `ui/review/`      | check before saving, A4 preview, export                            |
+| `ui/detail/`      | open document, its menu, page editing                              |
+| `ui/trash/`       | deleted documents                                                  |
+| `ui/settings/`    | settings                                                           |
+| `ui/theme/`       | colours, sizes, folder colours                                     |
 
 Identifiers are in English, comments in Italian. Some names saved on disk, such
 as `archivio`, must not change, because existing archives contain them.
@@ -73,3 +78,7 @@ as `archivio`, must not change, because existing archives contain them.
 The tests run on the computer, without a phone. They cover encryption, PDF
 files, card sizes, page edits, search, the trash and the app lock. Screens and
 camera are checked by hand.
+
+## License
+
+[MIT](LICENSE)
