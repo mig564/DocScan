@@ -1,11 +1,11 @@
 package it.example.docscan.data
 
+import java.util.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.util.Random
 
 /**
  * Formato dei file cifrati con la chiave dell'archivio.

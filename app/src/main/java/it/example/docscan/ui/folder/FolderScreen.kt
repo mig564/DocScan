@@ -34,6 +34,7 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder as DocFolder
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.DocumentRow
+import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.FolderBar
 import it.example.docscan.ui.SelectionActions
 import it.example.docscan.ui.SelectionBar
@@ -47,11 +48,9 @@ import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.OnSurfaceSoft
 import it.example.docscan.ui.theme.OnSurfaceStrong
-import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.SurfaceContainer
-import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 
 @Composable
@@ -80,20 +79,10 @@ fun FolderScreen(
 
         if (documents.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        stringResource(R.string.folder_screen_empty),
-                        fontSize = TextBody,
-                        fontWeight = FontWeight.Medium,
-                        color = OnSurfaceStrong,
-                    )
-                    Text(
-                        stringResource(R.string.folder_screen_empty_hint),
-                        fontSize = TextLabel,
-                        color = OnSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                EmptyMessage(
+                    title = stringResource(R.string.folder_screen_empty),
+                    hint = stringResource(R.string.folder_screen_empty_hint),
+                )
             }
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {

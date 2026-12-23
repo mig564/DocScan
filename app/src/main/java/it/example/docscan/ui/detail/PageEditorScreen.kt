@@ -27,12 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,8 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import it.example.docscan.R
-import it.example.docscan.ui.BarIcon
 import it.example.docscan.data.PageEntry
+import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.ConfirmDialog
 import it.example.docscan.ui.PageEditUi
 import it.example.docscan.ui.theme.Accent
@@ -125,7 +125,12 @@ fun PageEditorScreen(
             ) {
                 BarIcon(Icons.Default.Close, stringResource(R.string.close_editor), onClose, enabled = !ui.saving)
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.edit_pages), fontSize = TextSubtitle, fontWeight = FontWeight.Medium, color = OnSurface)
+                    Text(
+                        stringResource(R.string.edit_pages),
+                        fontSize = TextSubtitle,
+                        fontWeight = FontWeight.Medium,
+                        color = OnSurface,
+                    )
                     Text(
                         stringResource(R.string.edit_selected, edit.selected.size, edit.entries.size),
                         fontSize = TextLabel,
@@ -177,9 +182,23 @@ fun PageEditorScreen(
             ) {
                 val idle = !ui.saving
                 if (!edit.isCard) {
-                    BottomAction(Icons.Default.RotateRight, stringResource(R.string.rotate), idle && edit.canRotate, OnSurfaceStrong, onRotate, Modifier.weight(1f))
+                    BottomAction(
+                        Icons.AutoMirrored.Filled.RotateRight,
+                        stringResource(R.string.rotate),
+                        idle && edit.canRotate,
+                        OnSurfaceStrong,
+                        onRotate,
+                        Modifier.weight(1f),
+                    )
                 }
-                BottomAction(Icons.Default.CameraAlt, stringResource(R.string.retake), idle && edit.canRetake, OnSurfaceStrong, onRetake, Modifier.weight(1f))
+                BottomAction(
+                    Icons.Default.CameraAlt,
+                    stringResource(R.string.retake),
+                    idle && edit.canRetake,
+                    OnSurfaceStrong,
+                    onRetake,
+                    Modifier.weight(1f),
+                )
                 if (!edit.isCard) {
                     Box(Modifier.weight(1f)) {
                         var open by remember { mutableStateOf(false) }
@@ -191,7 +210,12 @@ fun PageEditorScreen(
                             { open = true },
                             Modifier.fillMaxWidth(),
                         )
-                        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = CornerMedium, containerColor = Surface) {
+                        DropdownMenu(
+                            expanded = open,
+                            onDismissRequest = { open = false },
+                            shape = CornerMedium,
+                            containerColor = Surface,
+                        ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.move_left), fontSize = TextBody, color = OnSurface) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = OnSurfaceMid) },
@@ -204,7 +228,14 @@ fun PageEditorScreen(
                             )
                         }
                     }
-                    BottomAction(Icons.Default.Delete, stringResource(R.string.delete), idle && edit.selected.isNotEmpty(), DangerText, onDelete, Modifier.weight(1f))
+                    BottomAction(
+                        Icons.Default.Delete,
+                        stringResource(R.string.delete),
+                        idle && edit.selected.isNotEmpty(),
+                        DangerText,
+                        onDelete,
+                        Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -282,7 +313,14 @@ private fun PageGrid(
                                                     scaleY = 1.05f
                                                 }
                                             }
-                                            .pointerInput(index, edit.entries.size, edit.isCard, ui.saving, cellWidthPx, cellHeightPx) {
+                                            .pointerInput(
+                                                index,
+                                                edit.entries.size,
+                                                edit.isCard,
+                                                ui.saving,
+                                                cellWidthPx,
+                                                cellHeightPx,
+                                            ) {
                                                 if (edit.isCard || ui.saving) return@pointerInput
                                                 detectDragGesturesAfterLongPress(
                                                     onDragStart = {

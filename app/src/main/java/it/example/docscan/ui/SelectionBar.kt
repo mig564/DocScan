@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import it.example.docscan.R
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.BottomBar
+import it.example.docscan.ui.theme.BottomBarHeight
 import it.example.docscan.ui.theme.CornerRound
 import it.example.docscan.ui.theme.DangerText
 import it.example.docscan.ui.theme.OnSurface
@@ -53,7 +54,7 @@ fun SelectionBar(count: Int, actions: SelectionActions, modifier: Modifier = Mod
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(BottomBarHeight)
                 .background(BottomBar)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

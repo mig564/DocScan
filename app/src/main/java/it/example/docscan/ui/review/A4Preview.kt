@@ -35,8 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.example.docscan.R
-import it.example.docscan.data.CardSheet
 import it.example.docscan.data.CardFormat
+import it.example.docscan.data.CardSheet
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Images
 import it.example.docscan.ui.theme.Accent

@@ -51,7 +51,7 @@ fun DocumentThumb(
 ) {
     Box(
         modifier = modifier
-            .size(width = 44.dp, height = 62.dp)
+            .size(width = 49.dp, height = 69.dp)
             .clip(CornerSmall)
             .background(ThumbBackground),
         contentAlignment = Alignment.Center,

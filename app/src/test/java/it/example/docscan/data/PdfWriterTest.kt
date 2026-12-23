@@ -1,13 +1,13 @@
 package it.example.docscan.data
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.TimeZone
 import javax.imageio.ImageIO
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 /**
  * Struttura del PDF con testo selezionabile. Un indice sbagliato di un solo

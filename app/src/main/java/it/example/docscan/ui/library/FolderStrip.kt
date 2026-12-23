@@ -52,8 +52,8 @@ import it.example.docscan.ui.rememberThumb
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.OnFolder
 import it.example.docscan.ui.theme.OutlineControl
-import it.example.docscan.ui.theme.TextLabel
-import it.example.docscan.ui.theme.TextMeta
+import it.example.docscan.ui.theme.TextFolderCount
+import it.example.docscan.ui.theme.TextFolderName
 import it.example.docscan.ui.theme.folderColor
 
 private val FolderShape = RoundedCornerShape(8.dp)
@@ -158,7 +158,7 @@ private fun FolderCard(
             ) {
                 Text(
                     text = name,
-                    fontSize = TextLabel,
+                    fontSize = TextFolderName,
                     fontWeight = FontWeight.Medium,
                     color = OnFolder,
                     maxLines = 1,
@@ -166,7 +166,7 @@ private fun FolderCard(
                 )
                 Text(
                     text = count.toString(),
-                    fontSize = TextMeta,
+                    fontSize = TextFolderCount,
                     color = OnFolder,
                     modifier = Modifier.semantics { contentDescription = countLabel },
                 )
@@ -190,7 +190,7 @@ private fun NewFolderCard(extraHeight: Dp, onClick: () -> Unit) {
         Icon(Icons.Default.CreateNewFolder, null, Modifier.size(22.dp), Accent)
         Text(
             text = stringResource(R.string.new_folder),
-            fontSize = TextMeta,
+            fontSize = TextFolderCount,
             fontWeight = FontWeight.Medium,
             color = Accent,
             textAlign = TextAlign.Center,

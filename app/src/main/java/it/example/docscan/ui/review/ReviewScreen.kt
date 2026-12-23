@@ -78,13 +78,13 @@ import it.example.docscan.ui.ExportStage
 import it.example.docscan.ui.MissingPage
 import it.example.docscan.ui.PendingScan
 import it.example.docscan.ui.pendingPageLabel
+import it.example.docscan.ui.theme.Accent
+import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.CornerSmall
 import it.example.docscan.ui.theme.DangerText
-import it.example.docscan.ui.theme.Accent
-import it.example.docscan.ui.theme.AccentContainer
-import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnAccent
+import it.example.docscan.ui.theme.OnAccentContainer
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceFaint
 import it.example.docscan.ui.theme.OnSurfaceStrong
@@ -347,7 +347,10 @@ private fun TopBar(
                     text = when {
                         pending == null -> "…"
                         busy && !pending.analyzed -> stringResource(R.string.review_reading)
-                        busy -> stringResource(R.string.review_rereading, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided))
+                        busy -> stringResource(
+                            R.string.review_rereading,
+                            pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided),
+                        )
                         else -> pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)
                     },
                     fontSize = TextLabel,

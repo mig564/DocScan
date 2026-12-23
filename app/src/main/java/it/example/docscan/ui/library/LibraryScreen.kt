@@ -74,6 +74,7 @@ import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.DocumentGroup
 import it.example.docscan.ui.DocumentRow
+import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.GroupKind
 import it.example.docscan.ui.LibraryUi
 import it.example.docscan.ui.SelectionActions
@@ -86,6 +87,7 @@ import it.example.docscan.ui.pageLabel
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.AccentContainer
 import it.example.docscan.ui.theme.BottomBar
+import it.example.docscan.ui.theme.BottomBarHeight
 import it.example.docscan.ui.theme.BottomFade
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.CornerRound
@@ -195,7 +197,7 @@ fun LibraryScreen(
 
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = if (searching && !selecting) 24.dp else 108.dp),
+                contentPadding = PaddingValues(bottom = if (searching && !selecting) 24.dp else BottomBarHeight + 30.dp),
             ) {
                 if (library.loaded && library.query.isBlank()) {
                     item(key = "folders") {
@@ -356,14 +358,14 @@ private fun SearchField(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp)
+                .height(47.dp)
                 .clip(CornerRound)
                 .background(AccentContainer)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Default.Search, null, Modifier.size(20.dp), OnSurfaceMid)
+            Icon(Icons.Default.Search, null, Modifier.size(22.dp), OnSurfaceMid)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(stringResource(R.string.search_hint), fontSize = TextBody, color = OnSurfaceMid)
@@ -387,7 +389,7 @@ private fun SearchField(
                         .clickable { onQueryChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Close, stringResource(R.string.clear_search), Modifier.size(16.dp), OnSurfaceMid)
+                    Icon(Icons.Default.Close, stringResource(R.string.clear_search), Modifier.size(18.dp), OnSurfaceMid)
                 }
             }
         }
@@ -397,22 +399,14 @@ private fun SearchField(
 @Composable
 private fun EmptyState(searching: Boolean) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 60.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 60.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Default.Folder, null, Modifier.size(40.dp), Outline)
-        Text(
-            text = if (searching) stringResource(R.string.empty_no_results) else stringResource(R.string.empty_category),
-            fontSize = TextBody,
-            fontWeight = FontWeight.Medium,
-            color = OnSurfaceStrong,
-        )
-        Text(
-            text = if (searching) stringResource(R.string.empty_no_results_hint)
-            else stringResource(R.string.empty_category_hint),
-            fontSize = TextLabel,
-            color = OnSurfaceVariant,
+        EmptyMessage(
+            title = stringResource(if (searching) R.string.empty_no_results else R.string.empty_category),
+            hint = stringResource(if (searching) R.string.empty_no_results_hint else R.string.empty_category_hint),
         )
     }
 }
@@ -429,7 +423,7 @@ private fun TrashRow(count: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Default.Delete, null, Modifier.size(20.dp), OnSurfaceVariant)
+        Icon(Icons.Default.Delete, null, Modifier.size(22.dp), OnSurfaceVariant)
         Text(stringResource(R.string.trash), fontSize = TextBody, color = OnSurfaceStrong)
         Text(count.toString(), fontSize = TextLabel, color = OnSurfaceFaint)
     }
@@ -443,13 +437,13 @@ private fun ScanBar(onScan: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(BottomBarHeight)
                 .background(BottomBar),
             contentAlignment = Alignment.Center,
         ) {
             Row(
                 modifier = Modifier
-                    .height(56.dp)
+                    .height(62.dp)
                     .clip(CornerRound)
                     .background(Accent)
                     .clickable(onClick = onScan)
@@ -457,7 +451,7 @@ private fun ScanBar(onScan: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                Icon(Icons.Default.CameraAlt, null, Modifier.size(25.dp), OnAccent)
+                Icon(Icons.Default.CameraAlt, null, Modifier.size(26.dp), OnAccent)
                 Text(stringResource(R.string.scan), fontSize = TextBody, fontWeight = FontWeight.Medium, color = OnAccent)
             }
         }

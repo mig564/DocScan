@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,9 +40,9 @@ import it.example.docscan.ui.ExportStage
 import it.example.docscan.ui.PendingScan
 import it.example.docscan.ui.folderName
 import it.example.docscan.ui.pendingPageLabel
+import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.CornerSmall
-import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceFaint
 import it.example.docscan.ui.theme.OnSurfaceVariant
@@ -73,7 +74,11 @@ internal fun ExportSheet(
         Column(Modifier.heightIn(min = 248.dp)) {
             when (stage) {
                 ExportStage.DESTINATIONS -> {
-                    Text(stringResource(R.string.save_sheet_title, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)), fontSize = TextTitle, color = OnSurface)
+                    Text(
+                        stringResource(R.string.save_sheet_title, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)),
+                        fontSize = TextTitle,
+                        color = OnSurface,
+                    )
                     Text(
                         stringResource(R.string.save_sheet_subtitle),
                         fontSize = TextLabel,
@@ -163,7 +168,7 @@ internal fun ExportSheet(
 
 @Composable
 private fun DestinationRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     sub: String? = null,
     onClick: () -> Unit,

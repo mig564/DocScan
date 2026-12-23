@@ -35,12 +35,12 @@ import it.example.docscan.data.DocumentRecord
 import it.example.docscan.ui.BackButton
 import it.example.docscan.ui.BarIcon
 import it.example.docscan.ui.DocumentThumb
+import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerContainer
 import it.example.docscan.ui.theme.DangerText
 import it.example.docscan.ui.theme.OnSurface
-import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.OutlineSoft
 import it.example.docscan.ui.theme.Surface
@@ -97,12 +97,7 @@ fun TrashScreen(
 
         if (documents.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.trash_empty),
-                    fontSize = TextBody,
-                    fontWeight = FontWeight.Medium,
-                    color = OnSurfaceStrong,
-                )
+                EmptyMessage(stringResource(R.string.trash_empty))
             }
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {

@@ -30,9 +30,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
+import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerText
-import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.SurfaceContainer

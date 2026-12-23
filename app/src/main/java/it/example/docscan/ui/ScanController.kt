@@ -4,11 +4,11 @@ import android.content.Context
 import android.net.Uri
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
+import it.example.docscan.data.DocumentImporter
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
-import it.example.docscan.data.DocumentImporter
 import it.example.docscan.data.ScanCache
 import it.example.docscan.data.ScanMode
 import it.example.docscan.data.runCatchingCancellable

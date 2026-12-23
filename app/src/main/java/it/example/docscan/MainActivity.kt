@@ -22,9 +22,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
-import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -43,7 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
@@ -55,14 +55,14 @@ import it.example.docscan.ui.DeleteConfirmDialog
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.DocumentActionsSheet
 import it.example.docscan.ui.FolderActionsSheet
-import it.example.docscan.ui.LockScreen
 import it.example.docscan.ui.FolderPickerSheet
 import it.example.docscan.ui.ImportOverlay
-import it.example.docscan.ui.SelectionActions
+import it.example.docscan.ui.LockScreen
 import it.example.docscan.ui.NameDialog
 import it.example.docscan.ui.PageScanRequest
 import it.example.docscan.ui.RenameDialog
 import it.example.docscan.ui.Screen
+import it.example.docscan.ui.SelectionActions
 import it.example.docscan.ui.WithLanguage
 import it.example.docscan.ui.detail.DetailScreen
 import it.example.docscan.ui.detail.PageEditorScreen

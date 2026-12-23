@@ -247,8 +247,12 @@ object PdfWriter {
     }
 
     /** Stringa dei metadati in UTF-16, così va bene per ogni lingua: "A" diventa "<FEFF0041>". */
-    private fun textString(text: String): String =
-        "<FEFF" + text.toByteArray(Charsets.UTF_16BE).joinToString("") { String.format(Locale.ROOT, "%02X", it.toInt() and 0xFF) } + ">"
+    private fun textString(text: String): String {
+        val hex = text.toByteArray(Charsets.UTF_16BE).joinToString("") {
+            String.format(Locale.ROOT, "%02X", it.toInt() and 0xFF)
+        }
+        return "<FEFF$hex>"
+    }
 
     /** Data nel formato del PDF, per esempio "D:20261222103000+01'00'". */
     private fun pdfDate(epochMs: Long, zone: TimeZone): String {

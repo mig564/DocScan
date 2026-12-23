@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Raggi degli angoli e corpi del testo: ogni valore dell'interfaccia viene da qui. */
+/** Raggi degli angoli, altezza delle barre e corpi del testo: le misure comuni a più schermate. */
 
 /** Dentro le carte: miniature, quadratini, pastiglie piccole. */
 val CornerSmall = RoundedCornerShape(4.dp)
@@ -20,20 +20,29 @@ val CornerRound = RoundedCornerShape(50)
 
 val CornerSheet = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
+/** Barra in fondo: Scansiona e la selezione si danno il cambio nello stesso posto. */
+val BottomBarHeight = 86.dp
+
 /** Titolo di schermata. L'unico corpo grande dell'app. */
-val TextDisplay = 25.sp
+val TextDisplay = 27.5.sp
 
 /** Titolo di sezione o di foglio. */
-val TextTitle = 18.5.sp
+val TextTitle = 20.sp
 
 /** Sottotitolo, voci di elenco importanti. */
-val TextSubtitle = 16.5.sp
+val TextSubtitle = 18.sp
 
 /** Testo corrente: pulsanti, righe, contenuto. */
-val TextBody = 14.5.sp
+val TextBody = 16.sp
 
 /** Testo di servizio: etichette, voci secondarie. */
-val TextLabel = 12.5.sp
+val TextLabel = 14.sp
 
 /** Dati e contatori: date sotto le carte, numeri di pagina, avvisi. */
-val TextMeta = 11.5.sp
+val TextMeta = 12.5.sp
+
+/** Nome sulla cartella: segue la larghezza della cartella, non gli altri testi. */
+val TextFolderName = 12.5.sp
+
+/** Numero di documenti sulla cartella, e scritta del riquadro che ne crea una nuova. */
+val TextFolderCount = 11.5.sp

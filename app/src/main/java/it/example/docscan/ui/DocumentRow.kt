@@ -74,7 +74,7 @@ fun DocumentRow(
             )
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (showFolder) {
-                    Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(folderMarkColor(doc.folderId)))
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(folderMarkColor(doc.folderId)))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(

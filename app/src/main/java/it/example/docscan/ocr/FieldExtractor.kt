@@ -102,7 +102,11 @@ object FieldExtractor {
      * catturerebbe.
      */
     private val LABELS = listOf(
-        Label(FieldKey.TOTAL, listOf("totale documento", "totale da pagare", "importo totale", "totale complessivo", "totale"), ValueKind.AMOUNT),
+        Label(
+            FieldKey.TOTAL,
+            listOf("totale documento", "totale da pagare", "importo totale", "totale complessivo", "totale"),
+            ValueKind.AMOUNT,
+        ),
         Label(FieldKey.TAXABLE, listOf("imponibile", "subtotale"), ValueKind.AMOUNT),
         Label(FieldKey.VAT_NUMBER, listOf("partita iva", "p. iva", "p.iva", "piva"), ValueKind.VAT),
         Label(FieldKey.VAT, listOf("iva", "imposta"), ValueKind.AMOUNT),
