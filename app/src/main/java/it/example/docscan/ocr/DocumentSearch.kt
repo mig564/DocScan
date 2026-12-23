@@ -1,5 +1,6 @@
 package it.example.docscan.ocr
 
+import it.example.docscan.data.PdfWriter
 import java.text.Normalizer
 import kotlin.math.hypot
 
@@ -55,16 +56,14 @@ object DocumentSearch {
     }
 
     /**
-     * Il riquadro dei caratteri [start, end) di [line], in proporzione alla
-     * lunghezza della riga e con la sua inclinazione.
+     * Il riquadro dei caratteri [start, end) di [line], con l'inclinazione della
+     * riga.
      */
     fun highlight(line: TextLine, start: Int, end: Int): Quad {
-        val length = line.text.length.coerceAtLeast(1).toFloat()
         val dx = line.rightX - line.leftX
         val dy = line.rightY - line.leftY
-        // Inizio e fine come frazioni della riga: 0 è il bordo sinistro, 1 il destro.
-        val t0 = start / length
-        val t1 = end / length
+        val t0 = position(line.text, start)
+        val t1 = position(line.text, end)
         val bx0 = line.leftX + dx * t0
         val by0 = line.leftY + dy * t0
         val bx1 = line.leftX + dx * t1
@@ -75,6 +74,17 @@ object DocumentSearch {
         val ux = dy / norm * line.height
         val uy = -dx / norm * line.height
         return Quad(bx0, by0, bx0 + ux, by0 + uy, bx1 + ux, by1 + uy, bx1, by1)
+    }
+
+    /**
+     * A che punto della riga comincia il carattere [index]: 0 è il bordo sinistro, 1 il
+     * destro. L'OCR non lo dice, quindi si stima con le larghezze dell'Helvetica: una
+     * "i" occupa meno di una "m", e fra un carattere tipografico e l'altro cambia poco.
+     */
+    fun position(text: String, index: Int): Float {
+        val whole = PdfWriter.helveticaWidth(PdfWriter.winAnsi(text))
+        if (whole == 0) return 0f
+        return PdfWriter.helveticaWidth(PdfWriter.winAnsi(text.substring(0, index))) / whole.toFloat()
     }
 
     /** Testo confrontabile e, per ogni suo carattere, l'indice nel testo originale. */

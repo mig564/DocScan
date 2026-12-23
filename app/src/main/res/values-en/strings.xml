@@ -135,6 +135,10 @@
     </plurals>
     <string name="msg_read_text_failed">Text not read, try again</string>
     <string name="copy_all">Copy all</string>
+    <string name="copy">Copy</string>
+    <string name="select_all">Select all</string>
+    <string name="ask_read_title">Read the text?</string>
+    <string name="ask_read_body">It lets you select and copy words from the page.</string>
     <string name="cancel">Cancel</string>
     <string name="add">Add</string>
     <string name="save">Save</string>

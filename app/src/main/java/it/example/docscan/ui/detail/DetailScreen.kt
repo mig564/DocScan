@@ -39,6 +39,7 @@ import it.example.docscan.ocr.DocumentSearch
 import it.example.docscan.ocr.PageText
 import it.example.docscan.ocr.SearchResult
 import it.example.docscan.ui.BarIcon
+import it.example.docscan.ui.ConfirmDialog
 import it.example.docscan.ui.FolderBar
 import it.example.docscan.ui.FolderBarHeight
 import it.example.docscan.ui.dropInAfterScan
@@ -85,6 +86,7 @@ fun DetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var textOpen by remember(record.id) { mutableStateOf(false) }
     var infoOpen by remember(record.id) { mutableStateOf(false) }
+    var askToRead by remember(record.id) { mutableStateOf(false) }
     // "Leggi testo" su un documento non letto avvia la lettura e poi apre il pannello.
     var openTextWhenRead by remember(record.id) { mutableStateOf(false) }
     LaunchedEffect(readingText, record) {
@@ -183,6 +185,8 @@ fun DetailScreen(
                 targetPage = currentHit?.page,
                 targetKey = if (searching) hitIndex to query else null,
                 preview = preview,
+                texts = texts,
+                onTextMissing = { if (textsLoaded && !readingText) askToRead = true },
                 modifier = Modifier.weight(1f),
             )
 
@@ -225,6 +229,19 @@ fun DetailScreen(
     }
     if (infoOpen) {
         InfoSheet(record, folderName, loadPdfSize, onDismiss = { infoOpen = false })
+    }
+    if (askToRead) {
+        ConfirmDialog(
+            title = stringResource(R.string.ask_read_title),
+            message = stringResource(R.string.ask_read_body),
+            confirmLabel = stringResource(R.string.menu_read_text),
+            onConfirm = {
+                askToRead = false
+                onReadText()
+            },
+            onDismiss = { askToRead = false },
+            danger = false,
+        )
     }
 }
 

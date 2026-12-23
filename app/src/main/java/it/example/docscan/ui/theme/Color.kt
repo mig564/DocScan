@@ -160,6 +160,9 @@ val ThumbEdge = Color(0x668A949E)
 /** Testo sopra una pagina, che resta bianca anche nel tema scuro. */
 val OnPaper = LOnSurfaceVariant
 
+/** Il blu sopra una pagina: quello chiaro del tema scuro sul bianco non si vedrebbe. */
+val AccentOnPaper = BlueLight.base
+
 val Scrim: Color @Composable @ReadOnlyComposable get() = pick(LocalDarkTheme.current, LScrim, DScrim)
 
 /** Fa capire che la lista continua sotto la barra in fondo. */

@@ -98,4 +98,17 @@ class DocumentSearchTest {
         val q = DocumentSearch.highlight(TextLine("", 5f, 5f, 5f, 5f, 10f), 0, 0)
         listOf(q.x0, q.y0, q.x1, q.y1, q.x2, q.y2, q.x3, q.y3).forEach { assertTrue(it.isFinite()) }
     }
+
+    @Test
+    fun `le lettere strette occupano meno spazio di quelle larghe`() {
+        assertEquals(0f, DocumentSearch.position("ill mmm", 0), 0f)
+        assertEquals(1f, DocumentSearch.position("ill mmm", 7), 0f)
+        // Metà dei caratteri è passata, ma manca ancora quasi tutta la larghezza.
+        assertTrue(DocumentSearch.position("ill mmm", 4) < 0.35f)
+    }
+
+    @Test
+    fun `una riga vuota non ha posizioni strane`() {
+        assertEquals(0f, DocumentSearch.position("", 0), 0f)
+    }
 }
