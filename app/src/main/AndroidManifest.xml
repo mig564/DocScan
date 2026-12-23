@@ -4,9 +4,10 @@
 
     <!--
       PRIVACY
-      Il manifest non dichiara android.permission.INTERNET, quindi l'app non può
-      trasmettere dati, e chiunque lo verifica leggendo questo file. Prima di
-      aggiungerlo per Crashlytics o Analytics serve una decisione esplicita.
+      DocScan non ha accesso a Internet, quindi non può trasmettere dati. ML Kit
+      aggiungerebbe il permesso da sé per mandare statistiche a Google: le righe
+      con tools:node="remove" lo tolgono, insieme al servizio che le invia. Prima
+      di rimetterlo serve una decisione esplicita.
 
       Il permesso CAMERA non serve: la fotocamera la usa il modulo di scansione
       di Play services, nel suo processo.
@@ -15,6 +16,10 @@
       l'esportazione passa da SAF, che dà accesso solo alla Uri scelta
       dall'utente.
     -->
+
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
 
     <!--
       required="false" perché lo scanner accetta anche immagini dalla galleria.
@@ -71,6 +76,11 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Senza questo servizio ML Kit non trova dove mandare le statistiche. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+
         <!--
           Serve a condividere il PDF: la copia decifrata sta in cache e si
           espone come Uri temporanea. Con grantUriPermissions ed exported=false
