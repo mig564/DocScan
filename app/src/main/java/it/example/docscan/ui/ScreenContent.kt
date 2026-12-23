@@ -23,6 +23,7 @@ import it.example.docscan.ui.folder.FolderScreen
 import it.example.docscan.ui.library.LibraryScreen
 import it.example.docscan.ui.review.ReviewScreen
 import it.example.docscan.ui.trash.TrashScreen
+import it.example.docscan.ui.trash.openFromTrashIcon
 
 /** Il contenuto di [screen]. Mentre la schermata esce, [state] è l'ultimo che la riguardava. */
 @Composable
@@ -43,9 +44,15 @@ fun ScreenContent(screen: Screen, state: UiState, vm: DocScanViewModel, system: 
     Box(
         Modifier
             .fillMaxSize()
-            // La cartella si allarga sopra la schermata iniziale, che dietro deve
-            // restare visibile: lo sfondo lo mette da sé.
-            .then(if (screen == Screen.FOLDER) Modifier else Modifier.background(MaterialTheme.colorScheme.surface))
+            // Cartella e cestino si aprono sopra la schermata iniziale, che dietro deve
+            // restare visibile: lo sfondo lo mettono da sé.
+            .then(
+                when (screen) {
+                    Screen.FOLDER -> Modifier
+                    Screen.TRASH -> Modifier.openFromTrashIcon()
+                    else -> Modifier.background(MaterialTheme.colorScheme.surface)
+                },
+            )
             // Solo le barre di sistema. La tastiera la gestisce ogni schermata,
             // perché non tutte devono spostare tutto il contenuto verso l'alto.
             .windowInsetsPadding(bars)
@@ -75,7 +82,7 @@ fun ScreenContent(screen: Screen, state: UiState, vm: DocScanViewModel, system: 
                 documents = state.library.trash,
                 loadThumb = vm.documents::thumbnail,
                 onBack = vm::goBack,
-                onRestore = vm.documents::restoreDocument,
+                onRestore = vm.documents::askRestore,
                 onDeleteForever = vm.documents::askDeleteForever,
             )
 

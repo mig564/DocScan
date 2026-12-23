@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -37,8 +36,6 @@ import it.example.docscan.ui.EmptyMessage
 import it.example.docscan.ui.GroupKind
 import it.example.docscan.ui.formatDate
 import it.example.docscan.ui.theme.CornerMedium
-import it.example.docscan.ui.theme.OnSurfaceFaint
-import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
 import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.TextBody
@@ -120,23 +117,5 @@ internal fun EmptyState(searching: Boolean, modifier: Modifier = Modifier) {
             title = stringResource(if (searching) R.string.empty_no_results else R.string.empty_category),
             hint = stringResource(if (searching) R.string.empty_no_results_hint else R.string.empty_category_hint),
         )
-    }
-}
-
-@Composable
-internal fun TrashRow(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(CornerMedium)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Default.Delete, null, Modifier.size(22.dp), OnSurfaceVariant)
-        Text(stringResource(R.string.trash), fontSize = TextBody, color = OnSurfaceStrong)
-        Text(count.toString(), fontSize = TextLabel, color = OnSurfaceFaint)
     }
 }

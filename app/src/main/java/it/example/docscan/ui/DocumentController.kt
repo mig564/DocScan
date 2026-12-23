@@ -180,7 +180,12 @@ class DocumentController(
         }
     }
 
+    fun askRestore(record: DocumentRecord) = ctx.updateDialogs { copy(confirmingRestore = record) }
+
+    fun cancelRestore() = ctx.updateDialogs { copy(confirmingRestore = null) }
+
     fun restoreDocument(record: DocumentRecord) {
+        cancelRestore()
         ctx.launchSafely {
             val restored = repo.restoreRecord(record.id)
             library.reloadRecords()

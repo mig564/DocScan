@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -22,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import it.example.docscan.ui.theme.BottomBarHeight
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.Surface
 import it.example.docscan.ui.theme.TextDisplay
+import it.example.docscan.ui.trash.trashIconPlace
 
 @Composable
 fun LibraryScreen(
@@ -140,6 +143,18 @@ fun LibraryScreen(
                         color = OnSurface,
                         modifier = Modifier.weight(1f),
                     )
+                    AnimatedVisibility(
+                        visible = library.trash.isNotEmpty() && !selecting,
+                        enter = scaleIn(tween(180), initialScale = 0.6f) + fadeIn(tween(180)),
+                        exit = scaleOut(tween(140), targetScale = 0.6f) + fadeOut(tween(90)),
+                    ) {
+                        BarIcon(
+                            icon = Icons.Default.Delete,
+                            description = stringResource(R.string.trash),
+                            onClick = onOpenTrash,
+                            modifier = Modifier.trashIconPlace(),
+                        )
+                    }
                     BarIcon(Icons.Default.Settings, stringResource(R.string.settings), onOpenSettings)
                 }
             }
@@ -202,13 +217,6 @@ fun LibraryScreen(
                                 onClick = { if (selecting) onToggleSelected(doc) else onOpenDocument(doc) },
                                 onActions = { if (selecting) onToggleSelected(doc) else onDocumentActions(doc) },
                             )
-                        }
-                    }
-
-                    if (library.trash.isNotEmpty() && !searching && !selecting) {
-                        val trashRow = rows
-                        item(key = "trash") {
-                            TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this).rowOpening(opening, trashRow))
                         }
                     }
                 }

@@ -20,9 +20,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
+import it.example.docscan.data.DocumentRecord
+import it.example.docscan.data.Folder
+import it.example.docscan.data.FolderStore
+import it.example.docscan.ui.theme.Accent
 import it.example.docscan.ui.theme.CornerMedium
 import it.example.docscan.ui.theme.DangerContainer
 import it.example.docscan.ui.theme.DangerText
+import it.example.docscan.ui.theme.OnAccent
 import it.example.docscan.ui.theme.OnSurface
 import it.example.docscan.ui.theme.OnSurfaceStrong
 import it.example.docscan.ui.theme.OnSurfaceVariant
@@ -30,7 +35,11 @@ import it.example.docscan.ui.theme.Outline
 import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextSubtitle
 
-/** Conferma di un'azione distruttiva. Un tocco fuori o il tasto indietro annullano. */
+/**
+ * Chiede conferma. Un tocco fuori o il tasto indietro annullano.
+ *
+ * @param danger vero se si perde qualcosa: il pulsante diventa rosso
+ */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -38,6 +47,7 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    danger: Boolean = true,
 ) {
     AnimatedDialog(onDismiss = onDismiss) { dialog ->
         Text(title, fontSize = TextSubtitle, fontWeight = FontWeight.Medium, color = OnSurface)
@@ -62,14 +72,34 @@ fun ConfirmDialog(
                     .weight(1f)
                     .height(46.dp)
                     .clip(CornerMedium)
-                    .background(DangerContainer)
+                    .background(if (danger) DangerContainer else Accent)
                     .clickable { dialog.confirm(onConfirm) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(confirmLabel, fontSize = TextBody, fontWeight = FontWeight.Medium, color = DangerText)
+                Text(confirmLabel, fontSize = TextBody, fontWeight = FontWeight.Medium, color = if (danger) DangerText else OnAccent)
             }
         }
     }
+}
+
+/** Dice in quale cartella torna il documento: la sua, o "Da ordinare" se non c'è più. */
+@Composable
+fun RestoreConfirmDialog(
+    record: DocumentRecord,
+    folders: List<Folder>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val folder = folders.firstOrNull { it.id == record.folderId }
+        ?: folders.firstOrNull { it.id == FolderStore.UNSORTED_ID }
+    ConfirmDialog(
+        title = stringResource(R.string.confirm_restore_title),
+        message = stringResource(R.string.confirm_restore_body, record.title, folder?.let { folderName(it) }.orEmpty()),
+        confirmLabel = stringResource(R.string.restore),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        danger = false,
+    )
 }
 
 @Composable

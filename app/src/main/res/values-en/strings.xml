@@ -245,7 +245,8 @@
     <!-- Cestino -->
     <string name="trash">Trash</string>
     <string name="trash_empty">The trash is empty</string>
-    <!-- Qui il numero è sempre 30, quindi non serve il singolare. -->
+    <!-- Nei due testi che seguono il numero è sempre 30, quindi non serve il singolare. -->
+    <string name="trash_empty_hint" tools:ignore="PluralsCandidate">Documents you delete stay here for %1$d days.</string>
     <string name="trash_hint" tools:ignore="PluralsCandidate">Documents stay here for %1$d days, then they are deleted forever.</string>
     <string name="empty_trash">Empty</string>
     <string name="restore">Restore</string>
@@ -271,6 +272,8 @@
         <item quantity="one">“%1$s” goes to the trash. You can restore it within %2$d days.</item>
         <item quantity="other">They go to the trash. You can restore them within %2$d days.</item>
     </plurals>
+    <string name="confirm_restore_title">Restore document?</string>
+    <string name="confirm_restore_body">“%1$s” goes back to the folder “%2$s”.</string>
     <plurals name="confirm_forever_title">
         <item quantity="one">Delete forever?</item>
         <item quantity="other">Delete %1$d documents forever?</item>

@@ -91,11 +91,14 @@ data class Dialogs(
     val folderActions: Folder? = null,
     val renamingFolder: Folder? = null,
     val confirmingDelete: DeleteRequest? = null,
+    /** Documento del cestino da ripristinare, in attesa di conferma. */
+    val confirmingRestore: DocumentRecord? = null,
     val showSettings: Boolean = false,
 ) {
     val anyOpen: Boolean
         get() = actionsFor != null || renaming != null || moving.isNotEmpty() || creatingFolder ||
-            folderActions != null || renamingFolder != null || confirmingDelete != null || showSettings
+            folderActions != null || renamingFolder != null || confirmingDelete != null ||
+            confirmingRestore != null || showSettings
 }
 
 data class UiState(

@@ -102,6 +102,15 @@ fun AppDialogs(state: UiState, vm: DocScanViewModel, system: SystemActions, appV
         )
     }
 
+    dialogs.confirmingRestore?.let { doc ->
+        RestoreConfirmDialog(
+            record = doc,
+            folders = state.library.folders,
+            onConfirm = { vm.documents.restoreDocument(doc) },
+            onDismiss = vm.documents::cancelRestore,
+        )
+    }
+
     if (dialogs.showSettings) {
         SettingsScreen(
             settings = state.settings,

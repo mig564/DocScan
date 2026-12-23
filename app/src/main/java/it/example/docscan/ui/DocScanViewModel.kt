@@ -97,6 +97,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
             s.pageEdit?.confirmDiscard == true -> pages.cancelDiscard()
             s.screen == Screen.PAGE_EDIT -> pages.close()
             d.confirmingDelete != null -> cancelDelete()
+            d.confirmingRestore != null -> documents.cancelRestore()
             d.renaming != null -> documents.cancelRename()
             d.renamingFolder != null -> library.cancelFolderRename()
             d.creatingFolder -> library.cancelFolderCreate()

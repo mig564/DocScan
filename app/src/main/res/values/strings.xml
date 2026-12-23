@@ -289,7 +289,8 @@
     <!-- Cestino -->
     <string name="trash">Cestino</string>
     <string name="trash_empty">Il cestino è vuoto</string>
-    <!-- Qui il numero è sempre 30, quindi non serve il singolare. -->
+    <!-- Nei due testi che seguono il numero è sempre 30, quindi non serve il singolare. -->
+    <string name="trash_empty_hint" tools:ignore="PluralsCandidate">I documenti che elimini restano qui per %1$d giorni.</string>
     <string name="trash_hint" tools:ignore="PluralsCandidate">I documenti restano qui per %1$d giorni, poi vengono eliminati per sempre.</string>
     <string name="empty_trash">Svuota</string>
     <string name="restore">Ripristina</string>
@@ -320,6 +321,8 @@
         <item quantity="many">Vanno nel cestino. Puoi ripristinarli entro %2$d giorni.</item>
         <item quantity="other">Vanno nel cestino. Puoi ripristinarli entro %2$d giorni.</item>
     </plurals>
+    <string name="confirm_restore_title">Ripristinare il documento?</string>
+    <string name="confirm_restore_body">«%1$s» torna nella cartella «%2$s».</string>
     <plurals name="confirm_forever_title">
         <item quantity="one">Eliminare per sempre?</item>
         <item quantity="many">Eliminare per sempre %1$d documenti?</item>

@@ -38,11 +38,12 @@ import it.example.docscan.ui.theme.CornerFolder
 import it.example.docscan.ui.theme.CornerSmall
 import it.example.docscan.ui.theme.SoftStop
 import it.example.docscan.ui.theme.folderColor
+import it.example.docscan.ui.trash.TrashIconPlace
 
-/** Durata della miniatura che diventa pagina e della cartella che si allarga. */
-private const val MorphMillis = 360
+/** Durata della miniatura che diventa pagina, della cartella e del cestino che si aprono. */
+internal const val MorphMillis = 360
 
-private const val FadeMillis = 200
+internal const val FadeMillis = 200
 
 /**
  * Quello che serve a una schermata per animarsi insieme a quella che la sostituisce.
@@ -51,6 +52,7 @@ private const val FadeMillis = 200
  *   schermata iniziale e nella sua cartella: senza questo le due righe si confonderebbero
  * @property from schermata che c'era prima
  * @property active falso mentre la schermata sta uscendo
+ * @property trashIcon punto da cui si apre il cestino
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 class ScreenMotion(
@@ -59,6 +61,7 @@ class ScreenMotion(
     val list: Screen,
     val from: Screen,
     val active: Boolean,
+    val trashIcon: TrashIconPlace,
 )
 
 /** Null quando la schermata è mostrata da sola: allora non si anima niente. */
@@ -84,11 +87,15 @@ fun ScreenTransition(
     val transition = updateTransition(screen, label = "screen")
     SharedTransitionLayout(Modifier.fillMaxSize()) {
         val sharedScope = this
+        val trashIcon = remember { TrashIconPlace() }
         transition.AnimatedContent(
             transitionSpec = {
                 // Chi sta più in profondità resta sopra: entrando compare sulla
                 // schermata di prima, tornando indietro la scopre.
-                val change = if (targetState.depth >= initialState.depth) {
+                val change = if (targetState == Screen.TRASH || initialState == Screen.TRASH && targetState == Screen.LIBRARY) {
+                    // Il cestino si apre e si chiude da sé, con openFromTrashIcon.
+                    EnterTransition.None togetherWith fadeOut(tween(1, delayMillis = MorphMillis))
+                } else if (targetState.depth >= initialState.depth) {
                     fadeIn(tween(FadeMillis)) togetherWith fadeOut(tween(1, delayMillis = MorphMillis))
                 } else {
                     EnterTransition.None togetherWith fadeOut(tween(FadeMillis))
@@ -103,7 +110,7 @@ fun ScreenTransition(
             val shownList = rememberLast(list, active)
             val shownKey = rememberLast(listKey, active)
             val motion = remember(sharedScope, this, shownList, from, active) {
-                ScreenMotion(sharedScope, this, if (shown == Screen.DETAIL) shownList else shown, from, active)
+                ScreenMotion(sharedScope, this, if (shown == Screen.DETAIL) shownList else shown, from, active, trashIcon)
             }
             CompositionLocalProvider(LocalScreenMotion provides motion) {
                 Box(Modifier.fillMaxSize().ignoreTouches(!active)) {

@@ -98,7 +98,10 @@ fun TrashScreen(
 
         if (documents.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyMessage(stringResource(R.string.trash_empty))
+                EmptyMessage(
+                    title = stringResource(R.string.trash_empty),
+                    hint = stringResource(R.string.trash_empty_hint, ArchiveRules.TRASH_DAYS),
+                )
             }
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
