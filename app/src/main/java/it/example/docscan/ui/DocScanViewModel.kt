@@ -25,6 +25,14 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Cambia a ogni avvio dell'app. Resta uguale in background e girando il telefono. */
     val session = UUID.randomUUID().toString()
 
+    /** Vero dopo che la schermata iniziale è entrata con la sua animazione, una volta per avvio. */
+    var openingPlayed = false
+        private set
+
+    fun onOpeningPlayed() {
+        openingPlayed = true
+    }
+
     private val strings = AppStrings(app) { _state.value.settings.language }
     private val ocr = Ocr()
     private val scanCache = ScanCache(app.cacheDir)

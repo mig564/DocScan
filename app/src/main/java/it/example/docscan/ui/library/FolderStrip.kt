@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -67,6 +67,7 @@ private val FolderHeight = 82.dp
 internal fun FolderStrip(
     folders: List<Folder>,
     records: List<DocumentRecord>,
+    opening: OpeningMotion?,
     loadThumb: suspend (DocumentRecord) -> Bitmap?,
     onOpen: (Folder) -> Unit,
     onActions: (Folder) -> Unit,
@@ -82,7 +83,7 @@ internal fun FolderStrip(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(folders, key = { it.id }) { folder ->
+        itemsIndexed(folders, key = { _, folder -> folder.id }) { index, folder ->
             val docs = byFolder[folder.id].orEmpty()
             FolderCard(
                 folder = folder,
@@ -92,9 +93,10 @@ internal fun FolderStrip(
                 loadThumb = loadThumb,
                 onOpen = { onOpen(folder) },
                 onActions = { onActions(folder) },
+                modifier = Modifier.folderOpening(opening, index),
             )
         }
-        item { NewFolderCard(extra, onCreate) }
+        item { NewFolderCard(extra, onCreate, Modifier.folderOpening(opening, folders.size)) }
     }
 }
 
@@ -109,13 +111,14 @@ private fun FolderCard(
     loadThumb: suspend (DocumentRecord) -> Bitmap?,
     onOpen: () -> Unit,
     onActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val color = folderColor(folder.id)
     val name = folderName(folder)
     val countLabel = pluralStringResource(R.plurals.document_count, count, count)
 
     Box(
-        Modifier
+        modifier
             .sharedFolder(folder.id)
             .size(width = FolderWidth, height = FolderHeight + extraHeight)
             .clip(CornerFolder)
@@ -180,9 +183,9 @@ private fun FolderCard(
 }
 
 @Composable
-private fun NewFolderCard(extraHeight: Dp, onClick: () -> Unit) {
+private fun NewFolderCard(extraHeight: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .size(width = FolderWidth, height = FolderHeight + extraHeight)
             .clip(CornerFolder)
             .border(1.dp, OutlineControl, CornerFolder)

@@ -109,9 +109,9 @@ internal fun UnreadableBanner(count: Int, onPurge: () -> Unit) {
 }
 
 @Composable
-internal fun EmptyState(searching: Boolean) {
+internal fun EmptyState(searching: Boolean, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 60.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 60.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

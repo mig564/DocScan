@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
@@ -61,6 +61,8 @@ import it.example.docscan.ui.theme.TextDisplay
 @Composable
 fun LibraryScreen(
     library: LibraryUi,
+    playOpening: Boolean,
+    onOpeningPlayed: () -> Unit,
     loadThumb: suspend (DocumentRecord) -> Bitmap?,
     onQueryChange: (String) -> Unit,
     onOpenDocument: (DocumentRecord) -> Unit,
@@ -75,6 +77,7 @@ fun LibraryScreen(
     onOpenTrash: () -> Unit,
     onScan: () -> Unit,
 ) {
+    val opening = rememberOpeningMotion(playOpening, ready = library.loaded, onStarted = onOpeningPlayed)
     val selecting = library.selected.isNotEmpty()
     // Vero quando la tastiera occupa spazio, e l'inset è l'unico dato affidabile.
     // Si legge dentro un derivedStateOf perché durante l'animazione cambia a
@@ -160,6 +163,7 @@ fun LibraryScreen(
                                 modifier = Modifier.rowMotion(this),
                                 folders = library.folders,
                                 records = library.records,
+                                opening = opening,
                                 loadThumb = loadThumb,
                                 onOpen = onOpenFolder,
                                 onActions = onFolderActions,
@@ -169,14 +173,23 @@ fun LibraryScreen(
                     }
 
                     if (groups.isEmpty()) {
-                        item(key = "empty") { EmptyState(library.query.isNotBlank()) }
+                        item(key = "empty") { EmptyState(library.query.isNotBlank(), Modifier.rowOpening(opening, 0)) }
                     }
 
+                    var rows = 0
                     groups.forEach { group ->
-                        item(key = group.key, contentType = "group") { GroupLabel(group, Modifier.rowMotion(this)) }
-                        items(group.docs, key = { it.id }, contentType = { "document" }) { doc ->
+                        val labelRow = rows
+                        rows += group.docs.size + 1
+                        item(key = group.key, contentType = "group") {
+                            GroupLabel(group, Modifier.rowMotion(this).rowOpening(opening, labelRow))
+                        }
+                        itemsIndexed(
+                            items = group.docs,
+                            key = { _, doc -> doc.id },
+                            contentType = { _, _ -> "document" },
+                        ) { index, doc ->
                             DocumentRow(
-                                modifier = Modifier.rowMotion(this),
+                                modifier = Modifier.rowMotion(this).rowOpening(opening, labelRow + 1 + index),
                                 doc = doc,
                                 detail = stringResource(
                                     R.string.document_detail,
@@ -193,7 +206,10 @@ fun LibraryScreen(
                     }
 
                     if (library.trash.isNotEmpty() && !searching && !selecting) {
-                        item(key = "trash") { TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this)) }
+                        val trashRow = rows
+                        item(key = "trash") {
+                            TrashRow(library.trash.size, onOpenTrash, Modifier.rowMotion(this).rowOpening(opening, trashRow))
+                        }
                     }
                 }
             }
@@ -205,7 +221,7 @@ fun LibraryScreen(
         val barVisible = !searching || selecting
         AnimatedVisibility(
             visible = barVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).barOpening(opening),
             enter = slideInVertically(tween(180)) { it },
             exit = slideOutVertically(tween(140)) { it },
         ) {

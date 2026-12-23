@@ -54,6 +54,8 @@ fun ScreenContent(screen: Screen, state: UiState, vm: DocScanViewModel, system: 
         when (screen) {
             Screen.LIBRARY -> LibraryScreen(
                 library = state.library,
+                playOpening = !vm.openingPlayed,
+                onOpeningPlayed = vm::onOpeningPlayed,
                 loadThumb = vm.documents::thumbnail,
                 onQueryChange = vm.library::setQuery,
                 onOpenDocument = vm.documents::openDocument,
