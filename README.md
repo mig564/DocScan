@@ -81,8 +81,11 @@ without a phone:
 | `ui/`        | sorting, thumbnails, changes to pages, app lock                     |
 | `ui/detail/` | page position and search highlights                                  |
 
+To run them from the command line:
+
 ```
-./gradlew test
+./gradlew test                                            # all the tests
+./gradlew testDebugUnitTest --tests '*ArchiveCipherTest'  # only one file
 ```
 
 Screens and camera are checked by hand.
