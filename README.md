@@ -4,8 +4,9 @@ An Android document scanner. It scans documents and ID cards, reads their text
 with on-device OCR, and keeps everything encrypted on the phone.
 
 <p align="center">
-  <img src="docs/photo_1.jpg" width="260" alt="Document library">
-  <img src="docs/photo_2.jpg" width="260" alt="Scanning a card">
+  <img src="docs/photo_1.jpg" width="24%" alt="Document library">&nbsp;
+  <img src="docs/photo_2.jpg" width="24%" alt="Choosing what to scan">&nbsp;
+  <img src="docs/photo_3.jpg" width="24%" alt="Open document with its menu">
 </p>
 
 ## What it does
