@@ -22,4 +22,10 @@ class PageTextTest {
         val pages = listOf(page("uno"), null, page("due"))
         assertEquals(listOf("uno", "due"), pages.allLines())
     }
+
+    @Test
+    fun `il testo per la ricerca non ha righe vuote`() {
+        val pages = listOf(page(" uno ", "  "), null, page("due"))
+        assertEquals("uno\ndue", pages.searchText())
+    }
 }

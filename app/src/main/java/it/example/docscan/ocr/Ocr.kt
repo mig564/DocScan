@@ -25,9 +25,8 @@ class Ocr {
     private val recognizer = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     /**
-     * Le righe della pagina con la loro posizione, che serve a trovare i campi
-     * (etichetta e valore stanno sulla stessa riga) e al testo selezionabile del
-     * PDF.
+     * Le righe della pagina con la loro posizione, che serve al testo selezionabile
+     * del PDF e a evidenziare i risultati della ricerca.
      */
     suspend fun readPage(context: Context, imageUri: Uri): PageText =
         read(withContext(Dispatchers.IO) { InputImage.fromFilePath(context, imageUri) })

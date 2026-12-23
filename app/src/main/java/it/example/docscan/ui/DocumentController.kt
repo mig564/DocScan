@@ -6,10 +6,8 @@ import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
-import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
 import it.example.docscan.ocr.PageText
-import it.example.docscan.ocr.allLines
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -106,7 +104,7 @@ class DocumentController(
     /** La Uri passa dallo stato e l'Activity apre il selettore. */
     fun openWith(record: DocumentRecord) {
         ctx.scope.launch {
-            val uri = repo.pdfForSharing(record) ?: return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
+            val uri = repo.pdf.forSharing(record) ?: return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
             ctx.state.update { it.copy(pendingOpenUri = uri.toString()) }
         }
     }
@@ -114,7 +112,7 @@ class DocumentController(
     /** Se manca qualche PDF si condividono gli altri, con un avviso. */
     fun shareDocuments(records: List<DocumentRecord>) {
         ctx.scope.launch {
-            val uris = repo.pdfsForSharing(records)
+            val uris = repo.pdf.allForSharing(records)
             if (uris.isEmpty()) return@launch ctx.toast(strings.get(R.string.msg_pdf_unavailable))
             ctx.state.update {
                 it.copy(
@@ -141,13 +139,7 @@ class DocumentController(
                     ctx.toast(strings.get(R.string.msg_read_text_failed))
                     return@launchSafely
                 }
-                val result = FieldExtractor.extract(pages.allLines())
-                val updated = repo.applyReading(
-                    id = record.id,
-                    pageText = pages,
-                    searchText = result.searchableText,
-                    kind = result.kind,
-                ) ?: run {
+                val updated = repo.applyReading(record.id, pages) ?: run {
                     // Il documento è stato eliminato o le pagine sono cambiate durante la lettura.
                     ctx.toast(strings.get(R.string.msg_text_read_changed))
                     return@launchSafely

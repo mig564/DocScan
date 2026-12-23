@@ -132,7 +132,7 @@ class PageEditController(
         ctx.scope.launch {
             var missing = 0
             val updated = runCatchingCancellable {
-                repo.applyPageEdit(
+                repo.pageEdits.apply(
                     id = current.record.id,
                     entries = current.edit.entries,
                     readText = { bytes -> readJpegText(ocr, bytes).also { if (it == null) missing++ } },

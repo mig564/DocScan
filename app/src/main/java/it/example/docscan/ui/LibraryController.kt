@@ -1,9 +1,10 @@
 package it.example.docscan.ui
 
 import it.example.docscan.R
+import it.example.docscan.data.ArchiveContents
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.DocumentRepository
+import it.example.docscan.data.FolderStore
 import it.example.docscan.data.Folder
 import it.example.docscan.data.logProblem
 import it.example.docscan.data.runCatchingCancellable
@@ -54,7 +55,7 @@ class LibraryController(private val ctx: ControllerContext) {
         val after = refreshJob
         ctx.scope.launch {
             after?.join()
-            runCatchingCancellable { repo.recoverPageEdits() }.onFailure { logProblem("page edit recovery failed", it) }
+            runCatchingCancellable { repo.pageEdits.recover() }.onFailure { logProblem("page edit recovery failed", it) }
             val purged = runCatchingCancellable { repo.purgeExpiredTrash() }
                 .onFailure { logProblem("trash not purged", it) }.getOrDefault(0)
             if (purged > 0) reloadRecords()
@@ -64,7 +65,7 @@ class LibraryController(private val ctx: ControllerContext) {
     /** Dalla selezione escono i documenti che non ci sono più. */
     suspend fun reloadRecords() {
         val archive = runCatchingCancellable { repo.loadArchive() }
-            .getOrDefault(DocumentRepository.ArchiveContents())
+            .getOrDefault(ArchiveContents())
         val ids = archive.records.mapTo(HashSet()) { it.id }
         ctx.updateLibrary {
             copy(
@@ -139,7 +140,7 @@ class LibraryController(private val ctx: ControllerContext) {
 
     fun createFolder(name: String) {
         ctx.launchSafely {
-            val folders = repo.addFolder(name) ?: return@launchSafely ctx.toast(strings.get(R.string.msg_name_invalid))
+            val folders = repo.folders.add(name) ?: return@launchSafely ctx.toast(strings.get(R.string.msg_name_invalid))
             ctx.updateLibrary { copy(folders = folders) }
             ctx.updateDialogs { copy(creatingFolder = false) }
             ctx.toast(strings.get(R.string.msg_folder_created, name.trim()))
@@ -149,7 +150,7 @@ class LibraryController(private val ctx: ControllerContext) {
     /** La cartella aperta è una copia presa all'apertura, quindi si aggiorna anche lei. */
     fun renameFolder(folder: Folder, newName: String) {
         ctx.launchSafely {
-            val folders = repo.renameFolder(folder.id, newName)
+            val folders = repo.folders.rename(folder.id, newName)
                 ?: return@launchSafely ctx.toast(strings.get(R.string.msg_name_invalid))
             val renamed = folders.firstOrNull { it.id == folder.id }
             ctx.updateLibrary {
@@ -161,7 +162,7 @@ class LibraryController(private val ctx: ControllerContext) {
     }
 
     /** "Da ordinare" raccoglie i documenti delle cartelle eliminate, quindi resta. */
-    fun canDeleteFolder(folder: Folder): Boolean = folder.id != DocumentRepository.FOLDER_UNSORTED
+    fun canDeleteFolder(folder: Folder): Boolean = folder.id != FolderStore.UNSORTED_ID
 
     fun askDeleteFolder(folder: Folder) {
         if (!canDeleteFolder(folder)) return
@@ -176,7 +177,7 @@ class LibraryController(private val ctx: ControllerContext) {
      */
     fun deleteFolder(folder: Folder) {
         ctx.scope.launch {
-            val folders = runCatchingCancellable { repo.deleteFolder(folder.id) }.getOrElse {
+            val folders = runCatchingCancellable { repo.folders.delete(folder.id) }.getOrElse {
                 ctx.toast(strings.get(R.string.msg_change_failed))
                 reloadRecords()
                 return@launch
@@ -198,7 +199,7 @@ class LibraryController(private val ctx: ControllerContext) {
 
     fun moveFolder(folder: Folder, delta: Int) {
         ctx.launchSafely {
-            val folders = repo.moveFolder(folder.id, delta)
+            val folders = repo.folders.move(folder.id, delta)
             ctx.updateLibrary { copy(folders = folders) }
         }
     }

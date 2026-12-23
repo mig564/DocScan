@@ -5,21 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,11 +17,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,18 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import it.example.docscan.R
@@ -67,13 +49,12 @@ import it.example.docscan.ui.theme.PaperEdge
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.ToastBg
 import it.example.docscan.ui.theme.ToastText
-import kotlin.math.roundToInt
 
 /** Larghezza divisa per altezza di un A4. */
 internal const val A4_RATIO = 210f / 297f
-private const val MAX_ZOOM = 4f
-private val PageMargin = 12.dp
-private const val DOUBLE_TAP_ZOOM = 2.5f
+
+/** Margine intorno a ogni pagina. */
+internal val PageMargin = 12.dp
 
 /**
  * Le pagine scorrono in orizzontale o in verticale e si ingrandiscono con due dita
@@ -273,80 +254,6 @@ private fun HighlightLayer(highlights: PageHighlights) {
             val isCurrent = i == highlights.current
             drawPath(path, if (isCurrent) strong else fill)
             if (isCurrent) drawPath(path, edge, style = Stroke(width = 2.dp.toPx()))
-        }
-    }
-}
-
-/**
- * Contenitore con le proporzioni della pagina, il più grande che ci sta,
- * ingrandibile da 1× a 4×. A 1× il gesto con un dito passa allo scorrimento
- * delle pagine. Il doppio tocco ingrandisce sul punto toccato o torna a 1×.
- */
-@Composable
-private fun Zoomable(ratio: Float, onZoomChange: (Boolean) -> Unit, content: @Composable () -> Unit) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    // Se la pagina esce dalla vista ancora ingrandita, smette di bloccare lo scorrimento.
-    DisposableEffect(Unit) { onDispose { if (scale > 1f) onZoomChange(false) } }
-
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val density = LocalDensity.current
-        val place = PagePlacement.fit(
-            viewWidth = constraints.maxWidth.toFloat(),
-            viewHeight = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else null,
-            ratio = ratio,
-            margin = with(density) { PageMargin.toPx() },
-        )
-        fun Float.dp() = with(density) { this@dp.toDp() }
-
-        Box(
-            Modifier
-                .size(place.viewWidth.dp(), place.viewHeight.dp())
-                .pointerInput(place) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        do {
-                            val event = awaitPointerEvent()
-                            if (event.changes.size > 1 || scale > 1f) {
-                                val newScale = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
-                                offset = if (newScale == 1f) Offset.Zero else place.clamp(offset + event.calculatePan(), newScale)
-                                if (newScale != scale) {
-                                    scale = newScale
-                                    onZoomChange(scale > 1f)
-                                }
-                                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            }
-                        } while (event.changes.any { it.pressed })
-                    }
-                }
-                .pointerInput(place) {
-                    detectTapGestures(
-                        onDoubleTap = { tap ->
-                            if (scale > 1f) {
-                                scale = 1f
-                                offset = Offset.Zero
-                            } else {
-                                scale = DOUBLE_TAP_ZOOM
-                                offset = place.clamp((place.center - tap) * (DOUBLE_TAP_ZOOM - 1f), DOUBLE_TAP_ZOOM)
-                            }
-                            onZoomChange(scale > 1f)
-                        },
-                    )
-                },
-        ) {
-            Box(
-                Modifier
-                    .offset { IntOffset(place.left.roundToInt(), place.top.roundToInt()) }
-                    .size(place.width.dp(), place.height.dp())
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offset.x,
-                        translationY = offset.y,
-                    ),
-            ) {
-                content()
-            }
         }
     }
 }

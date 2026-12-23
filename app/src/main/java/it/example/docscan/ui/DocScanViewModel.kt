@@ -27,6 +27,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
 
     private val strings = AppStrings(app) { _state.value.settings.language }
     private val ocr = Ocr()
+    private val scanCache = ScanCache(app.cacheDir)
     private val ctx = ControllerContext(
         state = _state,
         scope = viewModelScope,
@@ -37,17 +38,17 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsController(ctx, SettingsStore(app))
     val library = LibraryController(ctx)
     val documents = DocumentController(ctx, library, ocr)
-    val scan = ScanController(
+    private val scanPages = ScanPages(ctx, scanCache)
+    val scan = ScanController(ctx, app, ocr, scanPages, DocumentImporter(app))
+    val export = ScanExportController(
         ctx = ctx,
         library = library,
         appContext = app,
-        ocr = ocr,
-        scanCache = ScanCache(app.cacheDir),
-        importer = DocumentImporter(app),
+        scanPages = scanPages,
         forgetDefaultFolder = settings::clearDefaultFolder,
         prepareThumbnail = { documents.thumbnail(it) },
     )
-    val pages = PageEditController(ctx, library, ocr, ScanCache(app.cacheDir))
+    val pages = PageEditController(ctx, library, ocr, scanCache)
 
     init {
         settings.load()
@@ -55,7 +56,7 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(locked = it.settings.appLock) }
         library.refresh()
         library.maintainArchive()
-        scan.sweepStalePages()
+        scanPages.sweepStale()
     }
 
     private val lockPolicy = LockPolicy()
@@ -96,8 +97,8 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
             d.actionsFor != null -> documents.hideActions()
             d.showSettings -> settings.closeSettings()
             s.scan.exportStage == ExportStage.BUSY -> Unit
-            s.scan.exportStage == ExportStage.FOLDERS -> scan.backToDestinations()
-            s.scan.exportStage != ExportStage.CLOSED -> scan.closeExport()
+            s.scan.exportStage == ExportStage.FOLDERS -> export.backToDestinations()
+            s.scan.exportStage != ExportStage.CLOSED -> export.closeExport()
             s.scan.showModes -> scan.closeScanModes()
             s.library.selected.isNotEmpty() -> library.clearSelection()
             s.screen == Screen.LIBRARY && s.library.query.isNotBlank() -> library.setQuery("")
@@ -152,10 +153,10 @@ class DocScanViewModel(app: Application) : AndroidViewModel(app) {
      * firma passa spesso da un'app all'altra, e l'altra app può leggere il
      * file anche più tardi.
      */
-    fun clearShareCache() = ctx.repo.clearShareCache()
+    fun clearShareCache() = ctx.repo.pdf.clearShareCache()
 
     override fun onCleared() {
-        scan.deletePagesNow()
+        scanPages.deleteAllNow()
         ocr.close()
         super.onCleared()
     }

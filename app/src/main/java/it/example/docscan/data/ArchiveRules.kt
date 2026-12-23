@@ -25,7 +25,7 @@ object ArchiveRules {
         Folder(FolderId.RECEIPTS, "", 2, FolderKey.RECEIPTS),
         Folder(FolderId.INVOICES, "", 3, FolderKey.INVOICES),
         Folder(FolderId.CONTRACTS, "", 4, FolderKey.CONTRACTS),
-        Folder(DocumentRepository.FOLDER_UNSORTED, "", 5, FolderKey.UNSORTED),
+        Folder(FolderStore.UNSORTED_ID, "", 5, FolderKey.UNSORTED),
     )
 
     /**

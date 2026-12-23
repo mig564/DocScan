@@ -8,7 +8,7 @@ import java.util.Locale
 
 enum class ThemeMode { LIGHT, DARK, SYSTEM }
 
-/** Lingua dell'interfaccia. Le parole che l'estrattore cerca nei documenti restano italiane. */
+/** Lingua dell'interfaccia. Le parole cercate nei documenti per proporre il nome restano italiane. */
 enum class AppLanguage(val tag: String?) {
     SYSTEM(null),
     ITALIAN("it"),

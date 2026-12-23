@@ -3,9 +3,9 @@
   Testi dell'interfaccia in italiano, lingua predefinita.
   La traduzione inglese sta in values-en/strings.xml, con le stesse chiavi.
 
-  Nota: le parole che l'estrattore cerca dentro i documenti (fattura,
-  imponibile, partita IVA...) NON stanno qui. Servono a riconoscere documenti
-  italiani, non a parlare con l'utente, e restano nel codice.
+  Le parole cercate nei documenti per proporre il nome (fattura, imponibile,
+  partita IVA...) stanno in TitleSuggester: servono a riconoscere documenti
+  italiani, non a parlare con l'utente.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:locale="it">
@@ -109,7 +109,11 @@
     <string name="open_with">Apri con…</string>
     <string name="edit_pages">Modifica pagine</string>
     <string name="edit_done">Fatto</string>
-    <string name="edit_selected">%1$d selezionate su %2$d</string>
+    <plurals name="edit_selected">
+        <item quantity="one">%1$d selezionata su %2$d</item>
+        <item quantity="many">%1$d selezionate su %2$d</item>
+        <item quantity="other">%1$d selezionate su %2$d</item>
+    </plurals>
     <string name="edit_hint">Tocca per selezionare. Tieni premuto e trascina per cambiare l\'ordine.</string>
     <string name="rotate">Ruota</string>
     <string name="retake">Rifai</string>
@@ -164,6 +168,7 @@
     <string name="msg_text_read_changed">Il documento è cambiato mentre si leggeva: testo non salvato</string>
     <plurals name="msg_text_missing_pages">
         <item quantity="one">Testo non letto su %d pagina</item>
+        <item quantity="many">Testo non letto su %d pagine</item>
         <item quantity="other">Testo non letto su %d pagine</item>
     </plurals>
     <string name="msg_read_text_failed">Testo non letto, riprova</string>
@@ -282,7 +287,8 @@
     <!-- Cestino -->
     <string name="trash">Cestino</string>
     <string name="trash_empty">Il cestino è vuoto</string>
-    <string name="trash_hint">I documenti restano qui per %1$d giorni, poi vengono eliminati per sempre.</string>
+    <!-- Qui il numero è sempre 30, quindi non serve il singolare. -->
+    <string name="trash_hint" tools:ignore="PluralsCandidate">I documenti restano qui per %1$d giorni, poi vengono eliminati per sempre.</string>
     <string name="empty_trash">Svuota</string>
     <string name="restore">Ripristina</string>
     <string name="delete_forever">Elimina per sempre</string>
@@ -332,5 +338,6 @@
         <item quantity="many">%d file non importati</item>
         <item quantity="other">%d file non importati</item>
     </plurals>
-    <string name="msg_import_truncated">Importate solo le prime %1$d pagine</string>
+    <!-- Qui il numero è sempre 50, quindi non serve il singolare. -->
+    <string name="msg_import_truncated" tools:ignore="PluralsCandidate">Importate solo le prime %1$d pagine</string>
 </resources>

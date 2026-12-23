@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import it.example.docscan.data.DocumentRepository
+import it.example.docscan.data.FolderStore
 import it.example.docscan.data.FolderId
 
 private val Blue = Color(0xFF2B4C8C)
@@ -30,7 +30,7 @@ fun folderColor(folderId: String): Color = when (folderId) {
     FolderId.CONTRACTS -> Rust
     FolderId.CARDS -> Plum
     FolderId.DOCUMENTS -> Teal
-    DocumentRepository.FOLDER_UNSORTED -> Slate
+    FolderStore.UNSORTED_ID -> Slate
     else -> customColors[Math.floorMod(folderId.hashCode(), customColors.size)]
 }
 

@@ -2,12 +2,12 @@ package it.example.docscan.data
 
 import android.content.ContentResolver
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -131,7 +131,7 @@ class DocumentImporter(private val context: Context) {
                     checkActive()
                     pdf.openPage(i).use { page ->
                         val (width, height) = renderSize(page.width, page.height)
-                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        val bitmap = createBitmap(width, height)
                         try {
                             bitmap.eraseColor(Color.WHITE)
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

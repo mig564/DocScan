@@ -5,18 +5,12 @@ import android.net.Uri
 import it.example.docscan.R
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentImporter
-import it.example.docscan.data.DocumentRecord
-import it.example.docscan.data.DocumentRepository
 import it.example.docscan.data.FitMode
-import it.example.docscan.data.Folder
-import it.example.docscan.data.ScanCache
 import it.example.docscan.data.ScanMode
-import it.example.docscan.data.runCatchingCancellable
-import it.example.docscan.ocr.FieldExtractor
 import it.example.docscan.ocr.Ocr
+import it.example.docscan.ocr.TitleSuggester
 import it.example.docscan.ocr.allLines
-import java.io.File
-import kotlin.coroutines.cancellation.CancellationException
+import it.example.docscan.ocr.searchText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
@@ -26,48 +20,29 @@ import kotlinx.coroutines.withContext
 /** Lunghezza massima dei titoli proposti dall'OCR, più corti di quelli scritti a mano. */
 private const val SUGGESTED_TITLE_LENGTH = 60
 
-/** Età oltre la quale una pagina dello scanner rimasta in cache appartiene a una sessione persa. */
-private const val STALE_SCAN_MS = 60L * 60 * 1000
-
 private const val DOCUMENT_PAGE_LIMIT = 10
 
 /**
- * Sessione di scansione: pagine in revisione, lettura, condivisione e salvataggio.
+ * Sessione di scansione: pagine in revisione e lettura del testo. Condivisione e
+ * salvataggio stanno in [ScanExportController].
+ *
  * Le pagine sono in chiaro nella cache e si cancellano appena la scansione è
  * salvata o scartata.
  */
 class ScanController(
     private val ctx: ControllerContext,
-    private val library: LibraryController,
     private val appContext: Context,
     private val ocr: Ocr,
-    private val scanCache: ScanCache,
+    private val scanPages: ScanPages,
     private val importer: DocumentImporter,
-    private val forgetDefaultFolder: () -> Unit,
-    private val prepareThumbnail: suspend (DocumentRecord) -> Unit,
 ) {
 
-    private val repo get() = ctx.repo
     private val strings get() = ctx.strings
     private val scan get() = ctx.state.value.scan
 
     private var ocrJob: Job? = null
 
     private var importJob: Job? = null
-
-    /**
-     * Pagine da cancellare quando finisce la condivisione in corso, che le sta
-     * ancora leggendo. La usa solo il thread principale.
-     */
-    private val deferredDeletes = mutableListOf<File>()
-
-    fun sweepStalePages() {
-        ctx.scope.launch(Dispatchers.IO) { scanCache.sweepStale(STALE_SCAN_MS) }
-    }
-
-    fun deletePagesNow() {
-        scanCache.delete(localFiles(scan.pending?.pageUris.orEmpty()) + deferredDeletes)
-    }
 
     fun openScanModes() = ctx.updateScan { copy(showModes = true) }
 
@@ -158,8 +133,8 @@ class ScanController(
     }
 
     /**
-     * L'OCR riparte su tutte le pagine, perché la MRZ o il totale possono stare su
-     * quella appena aggiunta.
+     * L'OCR riparte su tutte le pagine, perché il nome da proporre può stare su quella
+     * appena aggiunta.
      */
     fun onScanned(newPages: List<Uri>) {
         if (newPages.isEmpty()) return
@@ -237,7 +212,7 @@ class ScanController(
                 toast = strings.get(R.string.msg_page_deleted),
             )
         }
-        deletePages(listOf(removed))
+        scanPages.delete(listOf(removed))
         analyzePending()
     }
 
@@ -252,7 +227,7 @@ class ScanController(
                 scan = it.scan.copy(pending = null, reading = false, exportStage = ExportStage.CLOSED),
             )
         }
-        pending?.let { deletePages(it.pageUris) }
+        pending?.let { scanPages.delete(it.pageUris) }
     }
 
     /**
@@ -282,7 +257,7 @@ class ScanController(
         ctx.updateScan { copy(reading = true) }
         ocrJob = ctx.scope.launch {
             val read = withContext(Dispatchers.Default) { ocr.readPages(appContext, pages) }
-            val result = FieldExtractor.extract(read.pages.allLines())
+            val suggestedTitle = TitleSuggester.suggest(read.pages.allLines())
             ctx.updateScan {
                 val current = pending
                 when {
@@ -294,13 +269,12 @@ class ScanController(
                         pending = current.copy(
                             pageText = read.pages,
                             pageTextFor = pages,
-                            searchText = result.searchableText,
-                            kind = result.kind,
+                            searchText = read.pages.searchText(),
                             analyzed = true,
                             fileName = if (current.fileNameEdited || current.fileName.isNotBlank()) {
                                 current.fileName
                             } else {
-                                suggestedFileName(result.suggestedTitle)
+                                suggestedFileName(suggestedTitle)
                             },
                         ),
                     )
@@ -316,178 +290,4 @@ class ScanController(
         ArchiveRules.cleanTitle(raw, maxLength = SUGGESTED_TITLE_LENGTH)
             .ifBlank { strings.get(R.string.scan_default_name) }
 
-    /** Se intanto la scansione è stata scartata, il selettore non si apre. */
-    fun shareScan() {
-        val pending = scan.pending ?: return
-        ctx.scope.launch {
-            ctx.updateScan { copy(sharing = true) }
-            val uri = try {
-                repo.pdfForSharing(
-                    pageUris = pending.pageUris,
-                    scanMode = pending.scanMode,
-                    fitMode = pending.fitMode,
-                    fileName = pending.fileName,
-                    pageText = pending.textForPdf,
-                )
-            } finally {
-                ctx.updateScan { copy(sharing = false) }
-                flushDeferredDeletes()
-            }
-            ctx.state.update {
-                if (it.scan.pending == null) it
-                else it.copy(
-                    pendingShareUris = listOfNotNull(uri?.toString()),
-                    toast = if (uri == null) strings.get(R.string.msg_pdf_failed) else it.toast,
-                )
-            }
-        }
-    }
-
-    fun openExport() = ctx.updateScan { copy(exportStage = ExportStage.DESTINATIONS) }
-
-    fun closeExport() = ctx.updateScan { copy(exportStage = ExportStage.CLOSED) }
-
-    fun showFolderPicker() = ctx.updateScan { copy(exportStage = ExportStage.FOLDERS) }
-
-    fun backToDestinations() = ctx.updateScan { copy(exportStage = ExportStage.DESTINATIONS) }
-
-    fun saveToFolder(folder: Folder) = savePending(folder.id) {
-        strings.get(R.string.msg_saved_in, folderName(strings.resources, folder))
-    }
-
-    /** Il nome proposto è quello che il documento avrà in archivio, già ripulito e numerato. */
-    fun requestExternalExport() {
-        val pending = scan.pending ?: return
-        ctx.launchSafely {
-            val title = repo.uniqueTitle(pending.fileName, unsortedFolderId())
-            ctx.updateScan {
-                if (this.pending == null || exportStage == ExportStage.CLOSED) this
-                else copy(pendingExportName = "$title.pdf")
-            }
-        }
-    }
-
-    fun consumeExportName() = ctx.updateScan { copy(pendingExportName = null) }
-
-    /** Il selettore ha già creato il file, che si cancella se il salvataggio fallisce. */
-    fun onExternalDestinationChosen(destination: Uri) = savePending(
-        folderId = unsortedFolderId(),
-        onSaveFailed = { repo.discardIfEmpty(destination) },
-    ) { record ->
-        if (repo.exportPdfTo(record, destination)) {
-            strings.get(R.string.msg_exported)
-        } else {
-            strings.get(R.string.msg_export_failed)
-        }
-    }
-
-    /**
-     * Se il permesso sulla cartella non c'è più, la cartella si dimentica e si apre
-     * il selettore. Se si perde durante la copia, il documento resta in archivio.
-     */
-    fun exportToDefaultFolder(treeUri: Uri) {
-        if (!canWriteTo(treeUri)) {
-            forgetDefaultFolder()
-            ctx.toast(strings.get(R.string.msg_folder_access_lost))
-            requestExternalExport()
-            return
-        }
-        savePending(unsortedFolderId()) { record ->
-            val label = ctx.state.value.settings.defaultFolderLabel ?: strings.get(R.string.export_folder)
-            when (repo.exportPdfToTree(record, treeUri, "${record.title}.pdf")) {
-                is DocumentRepository.TreeExport.Written -> strings.get(R.string.msg_exported_in, label)
-                DocumentRepository.TreeExport.FolderLost -> {
-                    forgetDefaultFolder()
-                    strings.get(R.string.msg_permission_lost)
-                }
-                DocumentRepository.TreeExport.Failed -> strings.get(R.string.msg_export_failed)
-            }
-        }
-    }
-
-    private fun canWriteTo(treeUri: Uri): Boolean =
-        appContext.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
-
-    /**
-     * Salva la scansione nella cartella [folderId] e apre il documento con il
-     * messaggio di [afterSave]. Se il salvataggio fallisce la revisione resta
-     * aperta.
-     */
-    private fun savePending(
-        folderId: String,
-        onSaveFailed: suspend () -> Unit = {},
-        afterSave: suspend (DocumentRecord) -> String,
-    ) {
-        val pending = scan.pending ?: return
-        ctx.scope.launch {
-            ctx.updateScan { copy(exportStage = ExportStage.BUSY) }
-            val record = try {
-                repo.save(
-                    title = pending.fileName,
-                    folderId = folderId,
-                    pageUris = pending.pageUris,
-                    searchText = pending.searchText,
-                    kind = pending.kind,
-                    scanMode = pending.scanMode,
-                    fitMode = pending.fitMode,
-                    pageText = pending.textForPdf,
-                    textRead = pending.readText,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ctx.updateScan { copy(exportStage = ExportStage.CLOSED) }
-                ctx.toast(strings.get(R.string.msg_save_failed, e.message.orEmpty()))
-                runCatchingCancellable { onSaveFailed() }
-                return@launch
-            }
-            // Il documento è già in archivio. Se il passo successivo fallisce,
-            // lo si segnala e il salvataggio resta valido.
-            val message = runCatchingCancellable { afterSave(record) }
-                .getOrElse { strings.get(R.string.msg_export_failed) }
-            deletePages(pending.pageUris)
-            library.reloadRecords()
-            // Il documento si apre subito con la miniatura al posto della pagina,
-            // che va ancora decifrata. Se non riesce si vede solo un attimo dopo.
-            runCatchingCancellable { prepareThumbnail(record) }
-            ctx.state.update {
-                it.copy(
-                    screen = Screen.DETAIL,
-                    scan = it.scan.copy(pending = null, exportStage = ExportStage.CLOSED),
-                    library = it.library.copy(openDoc = record),
-                    toast = message,
-                )
-            }
-        }
-    }
-
-    /** "Da ordinare" o, se manca, la prima cartella. */
-    private fun unsortedFolderId(): String {
-        val folders = ctx.state.value.library.folders
-        return folders.firstOrNull { it.id == DocumentRepository.FOLDER_UNSORTED }?.id
-            ?: folders.firstOrNull()?.id
-            ?: DocumentRepository.FOLDER_UNSORTED
-    }
-
-    /** Se è in corso una condivisione, aspetta che finisca. */
-    private fun deletePages(uris: List<Uri>) {
-        val files = localFiles(uris)
-        if (files.isEmpty()) return
-        if (scan.sharing) {
-            deferredDeletes += files
-            return
-        }
-        ctx.scope.launch(Dispatchers.IO) { scanCache.delete(files) }
-    }
-
-    private fun flushDeferredDeletes() {
-        if (deferredDeletes.isEmpty()) return
-        val files = deferredDeletes.toList()
-        deferredDeletes.clear()
-        ctx.scope.launch(Dispatchers.IO) { scanCache.delete(files) }
-    }
-
-    /** I file locali delle Uri `file://`. Le altre Uri non sono dell'app e si ignorano. */
-    private fun localFiles(uris: List<Uri>): List<File> =
-        uris.mapNotNull { uri -> uri.takeIf { it.scheme == "file" }?.path?.let(::File) }
 }

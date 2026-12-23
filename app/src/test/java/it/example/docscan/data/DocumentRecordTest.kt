@@ -88,14 +88,13 @@ class DocumentRecordTest {
     }
 
     @Test
-    fun `nei metadati su disco non finiscono i campi estratti`() {
-        // Codice fiscale, IBAN e totali trovati dall'OCR restano in memoria.
+    fun `nei metadati su disco finiscono solo le voci previste`() {
         // Chi aggiunge un campo ai metadati deve aggiornare questo elenco, e
         // decidere apposta che cosa si salva.
         val keys = json.parseToJsonElement(json.encodeToString(record())).jsonObject.keys
         assertEquals(
             setOf(
-                "id", "title", "folderId", "createdAtEpochMs", "kind", "pageFiles", "pdfFile",
+                "id", "title", "folderId", "createdAtEpochMs", "pageFiles", "pdfFile",
                 "searchText", "scanMode", "fitMode", "textRead", "modifiedAtEpochMs", "pdfHasText",
                 "deletedAtEpochMs",
             ),

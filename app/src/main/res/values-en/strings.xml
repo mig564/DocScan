@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Testi dell'interfaccia in inglese, con le stesse chiavi di values/strings.xml. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="library_title">Documents</string>
     <string name="search_hint">Search documents</string>
     <string name="group_today">Today</string>
@@ -71,7 +71,10 @@
     <string name="open_with">Open with…</string>
     <string name="edit_pages">Edit pages</string>
     <string name="edit_done">Done</string>
-    <string name="edit_selected">%1$d selected of %2$d</string>
+    <plurals name="edit_selected">
+        <item quantity="one">%1$d selected of %2$d</item>
+        <item quantity="other">%1$d selected of %2$d</item>
+    </plurals>
     <string name="edit_hint">Tap to select. Press and hold, then drag to reorder.</string>
     <string name="rotate">Rotate</string>
     <string name="retake">Retake</string>
@@ -240,7 +243,8 @@
     <!-- Cestino -->
     <string name="trash">Trash</string>
     <string name="trash_empty">The trash is empty</string>
-    <string name="trash_hint">Documents stay here for %1$d days, then they are deleted forever.</string>
+    <!-- Qui il numero è sempre 30, quindi non serve il singolare. -->
+    <string name="trash_hint" tools:ignore="PluralsCandidate">Documents stay here for %1$d days, then they are deleted forever.</string>
     <string name="empty_trash">Empty</string>
     <string name="restore">Restore</string>
     <string name="delete_forever">Delete forever</string>
@@ -282,5 +286,6 @@
         <item quantity="one">%d file not imported</item>
         <item quantity="other">%d files not imported</item>
     </plurals>
-    <string name="msg_import_truncated">Only the first %1$d pages were imported</string>
+    <!-- Qui il numero è sempre 50, quindi non serve il singolare. -->
+    <string name="msg_import_truncated" tools:ignore="PluralsCandidate">Only the first %1$d pages were imported</string>
 </resources>

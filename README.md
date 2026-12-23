@@ -41,7 +41,7 @@ The code is in `app/src/main/java/it/example/docscan/`:
 
 | Folder            | What it holds                                                      |
 |-------------------|--------------------------------------------------------------------|
-| `MainActivity.kt` | startup, navigation, calls to the scanner and other apps           |
+| `MainActivity.kt` | startup; next to it: scanner, fingerprint check, sending PDFs      |
 | `data/`           | encrypted archive, folders, trash, import, PDF files, settings     |
 | `ocr/`            | text recognition, suggested names, search inside a document        |
 | `ui/`             | state, one controller for each area, shared components             |
@@ -77,8 +77,8 @@ without a phone:
 | Folder       | What it checks                                                       |
 |--------------|----------------------------------------------------------------------|
 | `data/`      | encryption, PDF files, card sizes, import, page edits, search, trash |
-| `ocr/`       | tax codes, passports, IBANs, search inside a document                |
-| `ui/`        | sorting, thumbnails, changes to pages, app lock                     |
+| `ocr/`       | suggested names, search inside a document                            |
+| `ui/`        | sorting, thumbnails, changes to pages, app lock                      |
 | `ui/detail/` | page position and search highlights                                  |
 
 To run them from the command line:

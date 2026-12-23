@@ -28,3 +28,7 @@ data class TextLine(
 )
 
 fun List<PageText?>.allLines(): List<String> = flatMap { page -> page?.lines.orEmpty().map { it.text } }
+
+/** Il testo di tutte le pagine per la ricerca, senza righe vuote. */
+fun List<PageText?>.searchText(): String =
+    allLines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")

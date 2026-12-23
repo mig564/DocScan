@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,7 +66,7 @@ object Images {
         if (reqWidth <= 0 || sampled.width <= reqWidth * 5 / 4) return@runCatching sampled
 
         val height = (sampled.height.toLong() * reqWidth / sampled.width).toInt().coerceAtLeast(1)
-        Bitmap.createScaledBitmap(sampled, reqWidth, height, true).also {
+        sampled.scale(reqWidth, height).also {
             if (it !== sampled) sampled.recycle()
         }
     }.getOrNull()
@@ -86,7 +88,7 @@ object Images {
         val upright = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         if (upright !== source) source.recycle()
         val opaque = if (upright.hasAlpha()) {
-            Bitmap.createBitmap(upright.width, upright.height, Bitmap.Config.ARGB_8888).also {
+            createBitmap(upright.width, upright.height).also {
                 it.eraseColor(Color.WHITE)
                 Canvas(it).drawBitmap(upright, 0f, 0f, null)
                 upright.recycle()

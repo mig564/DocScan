@@ -2,7 +2,6 @@ package it.example.docscan.ui
 
 import android.net.Uri
 import it.example.docscan.data.AppSettings
-import it.example.docscan.data.DocKind
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.FitMode
 import it.example.docscan.data.Folder
@@ -22,7 +21,6 @@ data class PendingScan(
     val fitMode: FitMode = FitMode.TRUE_SCALE,
     val pageUris: List<Uri> = emptyList(),
     val searchText: String = "",
-    val kind: DocKind = DocKind.FORM,
     val fileName: String = "",
     val fileNameEdited: Boolean = false,
     /** Vero dopo la prima lettura, o subito se la lettura è spenta. */

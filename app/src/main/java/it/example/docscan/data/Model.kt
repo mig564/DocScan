@@ -3,9 +3,6 @@ package it.example.docscan.data
 import java.text.Normalizer
 import kotlinx.serialization.Serializable
 
-/** Tipo di documento riconosciuto dal testo. */
-enum class DocKind { FORM, RECEIPT }
-
 @Serializable
 data class Folder(
     val id: String,
@@ -32,7 +29,6 @@ data class DocumentRecord(
     val title: String,
     val folderId: String,
     val createdAtEpochMs: Long,
-    val kind: DocKind = DocKind.FORM,
     val pageFiles: List<String> = emptyList(),
     val pdfFile: String? = null,
     /**

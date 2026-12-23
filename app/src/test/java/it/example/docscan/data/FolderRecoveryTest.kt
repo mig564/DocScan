@@ -21,7 +21,7 @@ class FolderRecoveryTest {
 
     @Test
     fun `le cartelle usate dai documenti tornano con lo stesso id`() {
-        val used = listOf("fatture", "uuid-b", "uuid-a", "uuid-b", DocumentRepository.FOLDER_UNSORTED)
+        val used = listOf("fatture", "uuid-b", "uuid-a", "uuid-b", FolderStore.UNSORTED_ID)
         val folders = ArchiveRules.recoverFolders(used, name)
 
         val defaults = ArchiveRules.defaultFolders()

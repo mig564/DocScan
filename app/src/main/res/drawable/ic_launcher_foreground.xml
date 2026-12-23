@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Livello di primo piano: il documento bianco con l'angolo piegato.
-
-     Sta dentro il cerchio di sicurezza di 66 sui 108, che e' la sola zona che
-     ogni launcher mostra per intero. Il mock di partenza lo aveva molto piu'
-     grande, ma li' era un riquadro piatto: qui una maschera circolare gli
-     taglierebbe gli angoli. -->
+<!-- Il disegno in primo piano: un foglio bianco con l'angolo piegato, un titolo e
+     tre righe di testo. Sta nel cerchio centrale di 66 su 108, la parte che ogni
+     telefono mostra per intero. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -13,6 +10,22 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M38,29 H62.4 L73,39 V76 a3,3 0 0,1 -3,3 H38 a3,3 0 0,1 -3,-3 V32 a3,3 0 0,1 3,-3 z" />
-    <!-- L'angolo ripiegato: stessa ombra del disegno originale. -->
-    <path android:fillColor="#3814161A" android:pathData="M62.4,29 L73,39 H62.4 Z" />
+    <!-- L'ombra dell'angolo piegato. -->
+    <path
+        android:fillColor="#3814161A"
+        android:pathData="M62.4,29 L73,39 H62.4 Z" />
+    <!-- Il titolo. -->
+    <path
+        android:fillColor="#2B4C8C"
+        android:pathData="M43.2,42 h10.6 a2.2,2.2 0 0,1 0,4.4 h-10.6 a2.2,2.2 0 0,1 0,-4.4 z" />
+    <!-- Le righe di testo. -->
+    <path
+        android:fillColor="#B9BEC8"
+        android:pathData="M42.7,51.5 h22.6 a1.7,1.7 0 0,1 0,3.4 h-22.6 a1.7,1.7 0 0,1 0,-3.4 z" />
+    <path
+        android:fillColor="#B9BEC8"
+        android:pathData="M42.7,59 h22.6 a1.7,1.7 0 0,1 0,3.4 h-22.6 a1.7,1.7 0 0,1 0,-3.4 z" />
+    <path
+        android:fillColor="#B9BEC8"
+        android:pathData="M42.7,66.5 h13.6 a1.7,1.7 0 0,1 0,3.4 h-13.6 a1.7,1.7 0 0,1 0,-3.4 z" />
 </vector>
