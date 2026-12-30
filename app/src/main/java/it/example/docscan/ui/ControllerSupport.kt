@@ -3,6 +3,7 @@ package it.example.docscan.ui
 import androidx.annotation.StringRes
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRepository
+import it.example.docscan.data.logProblem
 import it.example.docscan.data.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,6 +34,9 @@ class ControllerContext(
      */
     fun launchSafely(@StringRes failure: Int = R.string.msg_change_failed, block: suspend () -> Unit): Job =
         scope.launch {
-            runCatchingCancellable { block() }.onFailure { toast(strings.get(failure)) }
+            runCatchingCancellable { block() }.onFailure {
+                logProblem("action failed", it)
+                toast(strings.get(failure))
+            }
         }
 }

@@ -37,7 +37,6 @@ object SearchablePdfBuilder {
         scanMode: ScanMode,
         fitMode: FitMode,
         text: List<PageText?>?,
-        title: String?,
         language: String?,
     ): ByteArray? = build(
         pages = pageUris.map { uri ->
@@ -46,7 +45,6 @@ object SearchablePdfBuilder {
         scanMode = scanMode,
         fitMode = fitMode,
         text = text,
-        title = title,
         language = language,
     )
 
@@ -63,7 +61,6 @@ object SearchablePdfBuilder {
         scanMode: ScanMode,
         fitMode: FitMode,
         text: List<PageText?>?,
-        title: String?,
         language: String?,
     ): ByteArray? = withContext(Dispatchers.IO) {
         val format = scanMode.format
@@ -97,7 +94,6 @@ object SearchablePdfBuilder {
         }
         PdfWriter.write(
             pages = pdfPages,
-            title = title,
             language = language,
             createdAt = System.currentTimeMillis(),
             timeZone = TimeZone.getDefault(),

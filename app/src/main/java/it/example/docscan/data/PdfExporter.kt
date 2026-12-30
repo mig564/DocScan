@@ -125,7 +125,7 @@ class PdfExporter(private val context: Context, private val files: ArchiveFiles)
         fileName: String,
         pageText: List<PageText?>? = null,
     ): Uri? = withContext(Dispatchers.IO) {
-        val bytes = files.buildPdf(pageUris, scanMode, fitMode, pageText, fileName)
+        val bytes = files.buildPdf(pageUris, scanMode, fitMode, pageText)
             ?: return@withContext null
         runCatching { writeShareCopy(fileName, bytes) }
             .onFailure { logProblem("plain PDF copy not prepared", it) }.getOrNull()

@@ -6,6 +6,7 @@ import java.util.TimeZone
 import javax.imageio.ImageIO
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,9 +23,8 @@ class PdfWriterTest {
         return out.toByteArray()
     }
 
-    private fun pdf(pages: List<PdfWriter.Page>, title: String? = "Fattura (2)") = PdfWriter.write(
+    private fun pdf(pages: List<PdfWriter.Page>) = PdfWriter.write(
         pages = pages,
-        title = title,
         language = "it-IT",
         createdAt = 1_765_000_000_000L,
         timeZone = TimeZone.getTimeZone("Europe/Rome"),
@@ -65,8 +65,11 @@ class PdfWriterTest {
         assertTrue(text.contains("/CreationDate (D:20251206"))
         assertTrue(text.contains("+01'00'"))
         assertTrue(text.contains("/Lang <FEFF"))
-        // Il titolo in UTF-16: "F" è 0046.
-        assertTrue(text.contains("/Title <FEFF0046"))
+    }
+
+    @Test
+    fun `senza titolo, così i lettori mostrano il nome del file`() {
+        assertFalse(latin1(pdf(listOf(page()))).contains("/Title"))
     }
 
     @Test
@@ -106,6 +109,6 @@ class PdfWriterTest {
     @Test
     fun `una pagina senza testo non dichiara il font`() {
         val text = latin1(pdf(listOf(page())))
-        assertTrue(!text.contains("/Font << /F1"))
+        assertFalse(text.contains("/Font << /F1"))
     }
 }

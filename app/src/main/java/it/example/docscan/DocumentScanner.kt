@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import it.example.docscan.data.logProblem
 import it.example.docscan.ui.DocScanViewModel
 import it.example.docscan.ui.PageScanRequest
 
@@ -79,9 +80,10 @@ class DocumentScanner(
                 launcher.launch(IntentSenderRequest.Builder(intentSender).build())
             }
             .addOnFailureListener {
+                logProblem("scanner not opened", it)
                 Toast.makeText(
                     activity,
-                    strings().getString(R.string.msg_scanner_unavailable, it.message ?: ""),
+                    strings().getString(R.string.msg_scanner_unavailable),
                     Toast.LENGTH_LONG,
                 ).show()
             }

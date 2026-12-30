@@ -2,11 +2,15 @@ package it.example.docscan.ui
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import it.example.docscan.R
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.Folder
 import it.example.docscan.data.FolderStore
 import it.example.docscan.data.PdfExporter
+import it.example.docscan.data.UnreadablePageException
+import it.example.docscan.data.isStorageFull
+import it.example.docscan.data.logProblem
 import it.example.docscan.data.runCatchingCancellable
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.update
@@ -146,7 +150,8 @@ class ScanExportController(
                 throw e
             } catch (e: Exception) {
                 ctx.updateScan { copy(exportStage = ExportStage.CLOSED) }
-                ctx.toast(strings.get(R.string.msg_save_failed, e.message.orEmpty()))
+                logProblem("scan not saved", e)
+                ctx.toast(strings.get(saveErrorMessage(e)))
                 runCatchingCancellable { onSaveFailed() }
                 return@launch
             }
@@ -168,6 +173,13 @@ class ScanExportController(
                 )
             }
         }
+    }
+
+    @StringRes
+    private fun saveErrorMessage(error: Exception): Int = when {
+        error is UnreadablePageException -> R.string.msg_save_failed_pages
+        error.isStorageFull() -> R.string.msg_save_failed_space
+        else -> R.string.msg_save_failed
     }
 
     /** "Da ordinare" o, se manca, la prima cartella. */

@@ -1,6 +1,9 @@
 package it.example.docscan.data
 
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
+import java.io.IOException
 
 private const val TAG = "DocScan"
 
@@ -12,3 +15,10 @@ private const val TAG = "DocScan"
 fun logProblem(what: String, error: Throwable? = null) {
     Log.w(TAG, what, error)
 }
+
+/** Una pagina non si legge, o con quelle pagine non si riesce a creare il PDF. */
+class UnreadablePageException : IOException("page unreadable or PDF not generated")
+
+/** Vero se una scrittura è fallita perché sul telefono non c'è più spazio. */
+fun Throwable.isStorageFull(): Boolean =
+    generateSequence(this) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }

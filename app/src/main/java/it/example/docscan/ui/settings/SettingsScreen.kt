@@ -97,8 +97,8 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .background(Surface)
-                // La schermata sta fuori dal Box di MainActivity che applica il
-                // padding delle barre di sistema, quindi lo applica da sé.
+                // Lo spazio delle barre di sistema lo mette ScreenContent, che qui non
+                // c'è: le impostazioni stanno sopra la schermata.
                 .windowInsetsPadding(WindowInsets.systemBars)
                 // Consuma i tocchi, perché sotto c'è ancora la libreria e un tocco
                 // su una zona vuota arriverebbe a lei.

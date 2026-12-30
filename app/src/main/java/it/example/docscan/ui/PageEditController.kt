@@ -99,24 +99,21 @@ class PageEditController(
     }
 
     /**
-     * Se intanto si sta salvando, o in quella posizione c'è un'altra pagina, la
-     * scansione si scarta.
+     * Se intanto la modifica è finita, si sta salvando, o in quella posizione c'è
+     * un'altra pagina, la scansione si scarta.
      */
     fun onScanned(request: PageScanRequest, uris: List<Uri>) {
         val paths = uris.mapNotNull { uri -> uri.takeIf { it.scheme == "file" }?.path }
         if (paths.isEmpty()) return
-        when (request) {
-            PageScanRequest.Add -> edit { append(paths) }
-            is PageScanRequest.Retake -> {
-                val current = ui ?: return
-                val replaced = current.edit.entries.getOrNull(request.index)
-                if (current.saving || replaced != request.target) {
-                    deleteFresh(paths.map { PageEntry.Fresh(it) })
-                    return
-                }
+        val scanned = paths.map { PageEntry.Fresh(it) }
+        val current = ui
+        when {
+            current == null || current.saving -> deleteFresh(scanned)
+            request !is PageScanRequest.Retake -> edit { append(paths) }
+            current.edit.entries.getOrNull(request.index) != request.target -> deleteFresh(scanned)
+            else -> {
                 edit { replace(request.index, paths.first()) }
-                deleteFresh(listOf(request.target))
-                deleteFresh(paths.drop(1).map { PageEntry.Fresh(it) })
+                deleteFresh(scanned.drop(1) + request.target)
             }
         }
     }

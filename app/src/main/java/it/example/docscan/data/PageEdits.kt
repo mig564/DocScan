@@ -76,7 +76,7 @@ class PageEdits(private val context: Context, private val files: ArchiveFiles) {
         try {
             files.store.write(journalFile, EditJournal(id, plan.newFiles, plan.oldFiles).encode())
             val pages = writePages(before, entries, plan, oldText, readText, work)
-            val pdf = files.buildPdf(pages.uris, before.scanMode, before.fitMode, pages.text, before.title)
+            val pdf = files.buildPdf(pages.uris, before.scanMode, before.fitMode, pages.text)
                 ?: throw IOException("PDF not generated")
             files.store.write(plan.newPdf, pdf)
 

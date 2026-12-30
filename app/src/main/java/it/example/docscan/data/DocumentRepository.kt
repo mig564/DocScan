@@ -3,7 +3,6 @@ package it.example.docscan.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import it.example.docscan.R
 import it.example.docscan.ocr.PageText
 import it.example.docscan.ocr.searchText
 import java.io.IOException
@@ -83,6 +82,7 @@ class DocumentRepository(
      *
      * Il titolo definitivo è quello del record restituito.
      *
+     * @throws UnreadablePageException se una pagina non si legge o il PDF non si crea
      * @param pageText testo con le posizioni, per il PDF; null se non è stato letto
      * @param searchText testo per la ricerca
      */
@@ -96,14 +96,14 @@ class DocumentRepository(
         pageText: List<PageText?>?,
         textRead: Boolean,
     ): DocumentRecord = withContext(Dispatchers.IO) {
-        val pdfBytes = files.buildPdf(pageUris, scanMode, fitMode, pageText, title)
-            ?: throw IOException(files.strings().getString(R.string.save_error_pages))
+        val pdfBytes = files.buildPdf(pageUris, scanMode, fitMode, pageText)
+            ?: throw UnreadablePageException()
         val id = UUID.randomUUID().toString()
         val written = mutableListOf<String>()
         try {
             val pageFiles = pageUris.mapIndexed { index, uri ->
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IOException(files.strings().getString(R.string.save_error_pages))
+                    ?: throw UnreadablePageException()
                 val name = "$id.p$index.enc"
                 files.store.write(name, bytes)
                 written += name
@@ -277,7 +277,6 @@ class DocumentRepository(
             scanMode = before.scanMode,
             fitMode = before.fitMode,
             text = pageText,
-            title = files.fileTitle(before.title),
             language = files.pdfLanguage(),
         ) ?: throw IOException("PDF not generated")
         files.lock.withLock {

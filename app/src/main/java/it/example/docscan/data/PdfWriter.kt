@@ -55,7 +55,6 @@ object PdfWriter {
      */
     fun write(
         pages: List<Page>,
-        title: String?,
         language: String?,
         createdAt: Long,
         timeZone: TimeZone,
@@ -88,8 +87,9 @@ object PdfWriter {
         out.obj(font) { "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>" }
         out.obj(info) {
             val date = pdfDate(createdAt, timeZone)
-            val titleEntry = title?.takeIf { it.isNotBlank() }?.let { " /Title ${textString(it)}" }.orEmpty()
-            "<<$titleEntry /Producer (DocScan) /Creator (DocScan) /CreationDate ($date) /ModDate ($date) >>"
+            // Niente titolo: alcuni lettori lo mostrano al posto del nome del file, e dopo
+            // una rinomina sarebbe quello vecchio.
+            "<< /Producer (DocScan) /Creator (DocScan) /CreationDate ($date) /ModDate ($date) >>"
         }
 
         pages.forEachIndexed { p, page ->

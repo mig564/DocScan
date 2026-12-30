@@ -1,7 +1,6 @@
 package it.example.docscan.ui
 
 import it.example.docscan.R
-import it.example.docscan.data.ArchiveContents
 import it.example.docscan.data.ArchiveRules
 import it.example.docscan.data.DocumentRecord
 import it.example.docscan.data.FolderStore
@@ -46,10 +45,9 @@ class LibraryController(private val ctx: ControllerContext) {
     }
 
     /**
-     * Chiude le modifiche pagine rimaste a metà e svuota il cestino dai
-     * documenti scaduti. Parte in sottofondo dopo il
-     * caricamento della libreria, per non rallentarlo; quello che non riesce
-     * si riprova al prossimo avvio.
+     * Chiude le modifiche pagine rimaste a metà e toglie dal cestino i documenti
+     * scaduti. Parte in sottofondo dopo il caricamento della libreria, per non
+     * rallentarlo; quello che non riesce si riprova al prossimo avvio.
      */
     fun maintainArchive() {
         val after = refreshJob
@@ -62,10 +60,14 @@ class LibraryController(private val ctx: ControllerContext) {
         }
     }
 
-    /** Dalla selezione escono i documenti che non ci sono più. */
+    /**
+     * Dalla selezione escono i documenti che non ci sono più. Se l'archivio non si
+     * rilegge l'elenco resta com'era: vuoto, sembrerebbe che i documenti siano spariti.
+     */
     suspend fun reloadRecords() {
         val archive = runCatchingCancellable { repo.loadArchive() }
-            .getOrDefault(ArchiveContents())
+            .onFailure { logProblem("archive not reloaded", it) }
+            .getOrNull() ?: return ctx.updateLibrary { copy(loaded = true) }
         val ids = archive.records.mapTo(HashSet()) { it.id }
         ctx.updateLibrary {
             copy(

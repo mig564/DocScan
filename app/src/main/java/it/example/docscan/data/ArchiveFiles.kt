@@ -144,14 +144,12 @@ class ArchiveFiles(private val context: Context, val strings: () -> Context) {
         scanMode: ScanMode,
         fitMode: FitMode,
         pageText: List<PageText?>?,
-        title: String,
     ): ByteArray? = SearchablePdfBuilder.build(
         context = context,
         pageUris = pageUris,
         scanMode = scanMode,
         fitMode = fitMode,
         text = pageText,
-        title = fileTitle(title),
         language = pdfLanguage(),
     )
 

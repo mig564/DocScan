@@ -198,15 +198,16 @@
     <string name="msg_moved_to">Moved to %1$s</string>
     <string name="msg_pdf_failed">The PDF could not be prepared</string>
     <string name="msg_pdf_unavailable">No PDF available for this document</string>
-    <string name="msg_scanner_unavailable">Scanner unavailable: %1$s</string>
+    <string name="msg_scanner_unavailable">Scanner unavailable. It has to be downloaded the first time: check your internet and try again</string>
     <string name="msg_no_app">No app available</string>
     <plurals name="msg_purged">
         <item quantity="one">Removed %1$d damaged file</item>
         <item quantity="other">Removed %1$d damaged files</item>
     </plurals>
     <string name="msg_default_folder">Default folder: %1$s</string>
-    <string name="msg_save_failed">Save failed: %1$s</string>
-    <string name="save_error_pages">a page can\'t be read or the PDF can\'t be created</string>
+    <string name="msg_save_failed">Document not saved, try again</string>
+    <string name="msg_save_failed_pages">Document not saved: a page can\'t be read</string>
+    <string name="msg_save_failed_space">Document not saved: your phone is out of storage</string>
     <string name="msg_change_failed">Change not saved, try again</string>
     <string name="msg_delete_failed">Couldn\'t delete</string>
     <string name="msg_ocr_failed">Text not read. Try again from the document menu</string>

@@ -52,6 +52,7 @@ import it.example.docscan.ui.theme.TextBody
 import it.example.docscan.ui.theme.TextLabel
 import it.example.docscan.ui.theme.TextTitle
 
+/** Il pannello "Salva sul telefono": dove salvare, in quale cartella, salvataggio in corso. */
 @Composable
 internal fun ExportSheet(
     pending: PendingScan,
@@ -63,6 +64,7 @@ internal fun ExportSheet(
     onExportExternal: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val pages = pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)
     BottomSheet(
         onDismiss = onDismiss,
         dismissible = stage != ExportStage.BUSY,
@@ -73,97 +75,100 @@ internal fun ExportSheet(
         // passando dalla destinazione alla cartella al salvataggio.
         Column(Modifier.heightIn(min = 248.dp)) {
             when (stage) {
-                ExportStage.DESTINATIONS -> {
-                    Text(
-                        stringResource(R.string.save_sheet_title, pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)),
-                        fontSize = TextTitle,
-                        color = OnSurface,
-                    )
-                    Text(
-                        stringResource(R.string.save_sheet_subtitle),
-                        fontSize = TextLabel,
-                        color = OnSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 16.dp),
-                    )
-                    DestinationRow(
-                        icon = Icons.Default.Folder,
-                        label = stringResource(R.string.dest_archive),
-                        sub = stringResource(R.string.dest_archive_desc),
-                        onClick = onShowFolders,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DestinationRow(
-                        icon = Icons.Default.Download,
-                        label = stringResource(R.string.dest_external),
-                        sub = stringResource(R.string.dest_external_desc),
-                        onClick = onExportExternal,
-                    )
-                    Text(
-                        stringResource(R.string.save_sheet_note),
-                        fontSize = TextLabel,
-                        color = OnSurfaceVariant,
-                        modifier = Modifier.padding(top = 14.dp),
-                    )
-                }
-
-                ExportStage.FOLDERS -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BackButton(onClick = onBackToDestinations)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(stringResource(R.string.choose_folder), fontSize = TextTitle, color = OnSurface)
-                            Text(stringResource(R.string.choose_folder_subtitle), fontSize = TextLabel, color = OnSurfaceVariant)
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .heightIn(max = 186.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        folders.forEach { folder ->
-                            DestinationRow(
-                                icon = Icons.Default.Folder,
-                                label = folderName(folder),
-                                onClick = { onSaveToFolder(folder) },
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                                .clip(CornerMedium)
-                                .border(1.dp, OutlineDashed, CornerMedium)
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Icon(Icons.Default.CreateNewFolder, null, Modifier.size(22.dp), Accent)
-                            Text(stringResource(R.string.folders_from_archive), fontSize = TextBody, color = OnSurfaceFaint)
-                        }
-                    }
-                }
-
-                ExportStage.BUSY -> {
-                    Text(stringResource(R.string.saving), fontSize = TextTitle, color = OnSurface)
-                    Text(
-                        "${pending.fileName}.pdf · ${pendingPageLabel(pending.pageCount, pending.scanMode.isTwoSided)}",
-                        fontSize = TextLabel,
-                        color = OnSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 20.dp),
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CornerSmall),
-                        color = Accent,
-                    )
-                    Spacer(Modifier.height(26.dp))
-                }
-
+                ExportStage.DESTINATIONS -> Destinations(pages, onShowFolders, onExportExternal)
+                ExportStage.FOLDERS -> FolderChoice(folders, onBackToDestinations, onSaveToFolder)
+                ExportStage.BUSY -> Saving(pending.fileName, pages)
                 ExportStage.CLOSED -> Unit
             }
         }
     }
+}
+
+/** [pages] dice quante pagine ha la scansione, per esempio "3 pagine". */
+@Composable
+private fun Destinations(pages: String, onArchive: () -> Unit, onExternal: () -> Unit) {
+    Text(stringResource(R.string.save_sheet_title, pages), fontSize = TextTitle, color = OnSurface)
+    Text(
+        stringResource(R.string.save_sheet_subtitle),
+        fontSize = TextLabel,
+        color = OnSurfaceVariant,
+        modifier = Modifier.padding(bottom = 16.dp),
+    )
+    DestinationRow(
+        icon = Icons.Default.Folder,
+        label = stringResource(R.string.dest_archive),
+        sub = stringResource(R.string.dest_archive_desc),
+        onClick = onArchive,
+    )
+    Spacer(Modifier.height(8.dp))
+    DestinationRow(
+        icon = Icons.Default.Download,
+        label = stringResource(R.string.dest_external),
+        sub = stringResource(R.string.dest_external_desc),
+        onClick = onExternal,
+    )
+    Text(
+        stringResource(R.string.save_sheet_note),
+        fontSize = TextLabel,
+        color = OnSurfaceVariant,
+        modifier = Modifier.padding(top = 14.dp),
+    )
+}
+
+@Composable
+private fun FolderChoice(folders: List<DocFolder>, onBack: () -> Unit, onChoose: (DocFolder) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BackButton(onClick = onBack)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(stringResource(R.string.choose_folder), fontSize = TextTitle, color = OnSurface)
+            Text(stringResource(R.string.choose_folder_subtitle), fontSize = TextLabel, color = OnSurfaceVariant)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .heightIn(max = 186.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        folders.forEach { folder ->
+            DestinationRow(
+                icon = Icons.Default.Folder,
+                label = folderName(folder),
+                onClick = { onChoose(folder) },
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(CornerMedium)
+                .border(1.dp, OutlineDashed, CornerMedium)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(Icons.Default.CreateNewFolder, null, Modifier.size(22.dp), Accent)
+            Text(stringResource(R.string.folders_from_archive), fontSize = TextBody, color = OnSurfaceFaint)
+        }
+    }
+}
+
+@Composable
+private fun Saving(fileName: String, pages: String) {
+    Text(stringResource(R.string.saving), fontSize = TextTitle, color = OnSurface)
+    Text(
+        "$fileName.pdf · $pages",
+        fontSize = TextLabel,
+        color = OnSurfaceVariant,
+        modifier = Modifier.padding(bottom = 20.dp),
+    )
+    LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CornerSmall),
+        color = Accent,
+    )
+    Spacer(Modifier.height(26.dp))
 }
 
 @Composable

@@ -251,7 +251,7 @@
     <string name="msg_moved_to">Spostato in %1$s</string>
     <string name="msg_pdf_failed">Non è stato possibile preparare il PDF</string>
     <string name="msg_pdf_unavailable">PDF non disponibile per questo documento</string>
-    <string name="msg_scanner_unavailable">Scanner non disponibile: %1$s</string>
+    <string name="msg_scanner_unavailable">Scanner non disponibile. La prima volta va scaricato: controlla internet e riprova</string>
     <string name="msg_no_app">Nessuna app disponibile</string>
     <plurals name="msg_purged">
         <item quantity="one">Rimosso %1$d file danneggiato</item>
@@ -259,8 +259,9 @@
         <item quantity="other">Rimossi %1$d file danneggiati</item>
     </plurals>
     <string name="msg_default_folder">Cartella predefinita: %1$s</string>
-    <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
-    <string name="save_error_pages">una pagina non si legge o il PDF non si può creare</string>
+    <string name="msg_save_failed">Documento non salvato, riprova</string>
+    <string name="msg_save_failed_pages">Documento non salvato: una pagina non si legge</string>
+    <string name="msg_save_failed_space">Documento non salvato: spazio esaurito sul telefono</string>
     <string name="msg_change_failed">Modifica non salvata, riprova</string>
     <string name="msg_delete_failed">Eliminazione non riuscita</string>
     <string name="msg_ocr_failed">Testo non letto. Riprova dal menu del documento</string>

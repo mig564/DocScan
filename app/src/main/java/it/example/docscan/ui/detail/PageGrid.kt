@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,6 +61,34 @@ import kotlin.math.roundToInt
 
 private const val COLUMNS = 3
 
+/** Spazio fra le miniature. */
+private val GridGap = 16.dp
+
+/** Spazio sotto ogni miniatura per il numero della pagina. */
+private val LabelHeight = 26.dp
+
+/** La miniatura che si sta trascinando, se c'è, e di quanto si è spostata. */
+private class PageDrag {
+    var index by mutableStateOf<Int?>(null)
+        private set
+    var offset by mutableStateOf(Offset.Zero)
+        private set
+
+    fun start(page: Int) {
+        index = page
+        offset = Offset.Zero
+    }
+
+    fun moveBy(amount: Offset) {
+        offset += amount
+    }
+
+    fun stop() {
+        index = null
+        offset = Offset.Zero
+    }
+}
+
 /**
  * Griglia a tre colonne. Il trascinamento sposta la miniatura sotto il dito
  * e, al rilascio, la porta nella casella più vicina.
@@ -74,89 +102,46 @@ internal fun PageGrid(
     onAdd: () -> Unit,
 ) {
     val edit = ui.edit
-    val gap = 16.dp
-    var dragging by remember { mutableIntStateOf(-1) }
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    val drag = remember { PageDrag() }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val density = LocalDensity.current
-        val cellWidth = (maxWidth - gap * (COLUMNS - 1)) / COLUMNS
-        val cellWidthPx = with(density) { (cellWidth + gap).toPx() }
-        val cellHeightPx = with(density) { (cellWidth / A4_RATIO + 26.dp + gap).toPx() }
+        val cellWidth = (maxWidth - GridGap * (COLUMNS - 1)) / COLUMNS
+        // Da una casella alla successiva, spazio compreso.
+        val step = with(LocalDensity.current) {
+            Size((cellWidth + GridGap).toPx(), (cellWidth / A4_RATIO + LabelHeight + GridGap).toPx())
+        }
 
+        // Dopo l'ultima pagina c'è la casella per aggiungerne, tranne nelle tessere.
         val cells = edit.entries.size + if (edit.isCard) 0 else 1
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            for (row in 0 until (cells + COLUMNS - 1) / COLUMNS) {
+        Column(verticalArrangement = Arrangement.spacedBy(GridGap)) {
+            (0 until cells).chunked(COLUMNS).forEach { row ->
                 // La riga e la casella trascinate stanno sopra le altre, altrimenti
                 // la miniatura passerebbe sotto le caselle che attraversa.
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    modifier = Modifier.zIndex(if (dragging >= 0 && dragging / COLUMNS == row) 1f else 0f),
+                    horizontalArrangement = Arrangement.spacedBy(GridGap),
+                    modifier = Modifier.zIndex(if (drag.index in row) 1f else 0f),
                 ) {
-                    for (col in 0 until COLUMNS) {
-                        val index = row * COLUMNS + col
-                        Box(Modifier.width(cellWidth).zIndex(if (dragging == index) 1f else 0f)) {
-                            when {
-                                index < edit.entries.size -> {
-                                    val entry = edit.entries[index]
-                                    val label = when {
-                                        edit.isCard && index == 0 -> stringResource(R.string.front)
-                                        edit.isCard -> stringResource(R.string.back_side)
-                                        else -> (index + 1).toString()
-                                    }
-                                    val isDragged = dragging == index
-                                    Thumbnail(
-                                        entry = entry,
-                                        label = label,
-                                        selected = index in edit.selected,
-                                        enabled = !ui.saving,
-                                        loadThumb = loadThumb,
-                                        onToggle = { onToggle(index) },
-                                        modifier = Modifier
-                                            .graphicsLayer {
-                                                if (isDragged) {
-                                                    translationX = dragOffset.x
-                                                    translationY = dragOffset.y
-                                                    scaleX = 1.05f
-                                                    scaleY = 1.05f
-                                                }
-                                            }
-                                            .pointerInput(
-                                                index,
-                                                edit.entries.size,
-                                                edit.isCard,
-                                                ui.saving,
-                                                cellWidthPx,
-                                                cellHeightPx,
-                                            ) {
-                                                if (edit.isCard || ui.saving) return@pointerInput
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = {
-                                                        dragging = index
-                                                        dragOffset = Offset.Zero
-                                                    },
-                                                    onDrag = { change, amount ->
-                                                        change.consume()
-                                                        dragOffset += amount
-                                                    },
-                                                    onDragEnd = {
-                                                        val dx = (dragOffset.x / cellWidthPx).roundToInt()
-                                                        val dy = (dragOffset.y / cellHeightPx).roundToInt()
-                                                        val target = (index + dx + dy * COLUMNS)
-                                                            .coerceIn(0, edit.entries.size - 1)
-                                                        dragging = -1
-                                                        dragOffset = Offset.Zero
-                                                        onMoveTo(index, target)
-                                                    },
-                                                    onDragCancel = {
-                                                        dragging = -1
-                                                        dragOffset = Offset.Zero
-                                                    },
-                                                )
-                                            },
-                                    )
-                                }
-                                index == edit.entries.size && !edit.isCard -> AddCell(!ui.saving, onAdd)
+                    row.forEach { index ->
+                        Box(Modifier.width(cellWidth).zIndex(if (drag.index == index) 1f else 0f)) {
+                            if (index == edit.entries.size) {
+                                AddCell(!ui.saving, onAdd)
+                            } else {
+                                Thumbnail(
+                                    entry = edit.entries[index],
+                                    label = pageLabel(index, edit.isCard),
+                                    selected = index in edit.selected,
+                                    enabled = !ui.saving,
+                                    loadThumb = loadThumb,
+                                    onToggle = { onToggle(index) },
+                                    modifier = Modifier.draggablePage(
+                                        drag = drag,
+                                        index = index,
+                                        count = edit.entries.size,
+                                        enabled = !edit.isCard && !ui.saving,
+                                        step = step,
+                                        onMoveTo = onMoveTo,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -164,6 +149,61 @@ internal fun PageGrid(
             }
         }
     }
+}
+
+/** Il numero della pagina o, per una tessera, "Fronte" e "Retro". */
+@Composable
+private fun pageLabel(index: Int, isCard: Boolean): String = when {
+    !isCard -> (index + 1).toString()
+    index == 0 -> stringResource(R.string.front)
+    else -> stringResource(R.string.back_side)
+}
+
+/**
+ * Tenendo premuta la miniatura [index] la si trascina. Al rilascio [onMoveTo] riceve
+ * da dove è partita e la casella in cui è arrivata.
+ *
+ * @param count quante pagine ci sono
+ * @param step distanza fra una casella e la successiva, in orizzontale e in verticale
+ */
+private fun Modifier.draggablePage(
+    drag: PageDrag,
+    index: Int,
+    count: Int,
+    enabled: Boolean,
+    step: Size,
+    onMoveTo: (Int, Int) -> Unit,
+): Modifier = this
+    .graphicsLayer {
+        if (drag.index == index) {
+            translationX = drag.offset.x
+            translationY = drag.offset.y
+            scaleX = 1.05f
+            scaleY = 1.05f
+        }
+    }
+    .pointerInput(index, count, enabled, step) {
+        if (!enabled) return@pointerInput
+        detectDragGesturesAfterLongPress(
+            onDragStart = { drag.start(index) },
+            onDrag = { change, amount ->
+                change.consume()
+                drag.moveBy(amount)
+            },
+            onDragEnd = {
+                val target = dropTarget(index, count, drag.offset, step)
+                drag.stop()
+                onMoveTo(index, target)
+            },
+            onDragCancel = drag::stop,
+        )
+    }
+
+/** La casella in cui finisce la pagina [index] spostata di [offset], fra le [count] che ci sono. */
+internal fun dropTarget(index: Int, count: Int, offset: Offset, step: Size): Int {
+    val columns = (offset.x / step.width).roundToInt()
+    val rows = (offset.y / step.height).roundToInt()
+    return (index + columns + rows * COLUMNS).coerceIn(0, count - 1)
 }
 
 @Composable

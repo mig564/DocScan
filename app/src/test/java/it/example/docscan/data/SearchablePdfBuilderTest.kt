@@ -22,7 +22,6 @@ class SearchablePdfBuilderTest {
             scanMode = mode,
             fitMode = FitMode.TRUE_SCALE,
             text = null,
-            title = "Prova",
             language = "it-IT",
         )
     }
